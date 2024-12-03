@@ -19,17 +19,12 @@ output:
 
 To perform multi-omics integration, using human muscle and blood tissues, in order to characterize the different covariation patterns associated to physical exercise. Then, identify the similarity and differences between the two tissues, and the associated pathways. Compare the muscle results with rat muscles data. Finally, use this data to identify common pathways between physical exercise and LINCS drugs.
 
-- **Part 1: Multi-omics integration**
-
-I selected all the features with a selection_fdr <= 0.05, and perform pathway enrichment analysis with gProfileR2, and focusing on KEGG and Reactome results. For metabolites, I used FELLA package.
-
-
 
 
 
 --------------------------------------------------------------------------------
 
-```{r}
+```{r, eval = FALSE}
 library(cmapR)
 
 ds_path <- '../../../Downloads/level5_beta_trt_misc_n8283x12328.gctx'
@@ -38,6 +33,7 @@ my_ds <- parse_gctx(ds_path)
 my_ds@mat[1:20, 1:5]
 
 my_ds@rid[1:20, 1:5]
+
 ```
 
 
@@ -50,1164 +46,362 @@ my_ds@rid[1:20, 1:5]
 # Loading libraries
 
 library(MotrpacHumanPreSuspension)
-library(UpSetR)
-library(FactoMineR)
-library(factoextra)
-library(gridExtra)
-library(ggplot2)
-library(dplyr)
-library(ggpubr)
-library(VennDiagram)
-library(MOFA2)
-library(pheatmap)
 library(MotrpacRatTraining6moData)
-library(msigdbr)
-library(fgsea)
+
+library(UpSetR)
+library(dplyr)
+library(reticulate)
 library(data.table)
-library(DescTools)
-library(reactome.db)
-library(biomaRt)
-library(GenomicRanges)
-library(limma)
-library(VennDiagram)
-library(TissueEnrich)
-library(FELLA)
-library(gprofiler2)
-library(cowplot)
+library(ggplot2)
 ```
 
 
 
+# Part 1. Human signature
 
-```{r chunk.Load_scripts, message = FALSE, warning = FALSE}
-# Load R scripts
-
-setwd('/Users/paulinebrochet/Desktop/PASS1B_heart_companion/01.Scripts/')
-source('02.R_scripts/config.R')
-source('02.R_scripts/load_data.R')
-#source('02.R_scripts/statistical_tests.R')
-source('02.R_scripts/GSEA_enrichment.R')
-source('02.R_scripts/plots.R')
-source('02.R_scripts/heart_muscle_comparison.R')
-```
-
-```{r chunk.Load_norm_data, message = FALSE, warning = FALSE}
-# Laad normalized data
-
-# Load heart normalized data
-list_available_files <- list(
-  Genes = NORM_DATA_HEART_TRANSCRIPTO_FILE,
-  Protein = NORM_DATA_HEART_PROTEO_PR_FILE,
-  Metabolites = NORM_DATA_HEART_METABOLOMIC_FILE,
-  RRBS = NORM_DATA_HEART_METHYLOMIC_FILE,
-  Atac_seq = NORM_DATA_HEART_ATAC_SEQ_FILE,
-  Acetylation = NORM_DATA_HEART_PROTEO_AC_FILE,
-  Phosphorylation = NORM_DATA_HEART_PROTEO_PH_FILE,
-  Ubiquitination = NORM_DATA_HEART_PROTEO_UB_FILE 
-)
-NORMALIZED_DATA_HEART <- load_norm_data(list_available_files)
-
-# Load muscle SKMGN normalized data # NO acetylation, ubiquitination
-list_available_files <- list(
-  Genes = NORM_DATA_SKMGN_TRANSCRIPTO_FILE,
-  Protein = NORM_DATA_SKMGN_PROTEO_PR_FILE,
-  Metabolites = NORM_DATA_SKMGN_METABOLOMIC_FILE,
-  RRBS = NORM_DATA_SKMGN_METHYLOMIC_FILE,
-  Atac_seq = NORM_DATA_SKMGN_ATAC_SEQ_FILE,
-  Phosphorylation = NORM_DATA_SKMGN_PROTEO_PH_FILE
-)
-NORMALIZED_DATA_SKMGN <- load_norm_data(list_available_files)
-
-# Load muscle SKMVL normalized data # Just transcriptomic
-list_available_files <- list(
-  Genes = NORM_DATA_SKMVL_TRANSCRIPTO_FILE
-)
-NORMALIZED_DATA_SKMVL <- load_norm_data(list_available_files)
-```
-
-```{r chunk.Load_DE_data}
-# Load differential analysis results
-
-# Load heart normalized data
-DE_DATA_HEART <- list(
-  Genes = DE_DATA_HEART_TRANSCRIPTO_FILE,
-  Protein = DE_DATA_HEART_PROTEO_PR_FILE,
-  Metabolites = DE_DATA_HEART_METABOLOMIC_FILE,
-  RRBS = DE_DATA_HEART_METHYLOMIC_FILE,
-  Atac_seq = DE_DATA_HEART_ATAC_SEQ_FILE,
-  Acetylation = DE_DATA_HEART_PROTEO_AC_FILE,
-  Phosphorylation = DE_DATA_HEART_PROTEO_PH_FILE,
-  Ubiquitination = DE_DATA_HEART_PROTEO_UB_FILE 
-)
-
-# Load muscle SKMGN normalized data # NO acetylation, ubiquitination
-DE_DATA_SKMGN <- list(
-  Genes = DE_DATA_SKMGN_TRANSCRIPTO_FILE,
-  Protein = DE_DATA_SKMGN_PROTEO_PR_FILE,
-  Metabolites = DE_DATA_SKMGN_METABOLOMIC_FILE,
-  RRBS = DE_DATA_SKMGN_METHYLOMIC_FILE,
-  Atac_seq = DE_DATA_SKMGN_ATAC_SEQ_FILE,
-  Phosphorylation = DE_DATA_SKMGN_PROTEO_PH_FILE
-)
-
-# Load muscle SKMVL normalized data # Just transcriptomic
-DE_DATA_SKMVL <- list(
-  Genes = DE_DATA_SKMVL_TRANSCRIPTO_FILE
-)
-```
-
-```{r chunk.Load_raw_count_data}
-# Load raw count data (transcriptomic)
-
-COUNT_MATRIX <- list(
-  Heart = COUNT_DATA_HEART_TRANSCRIPTO_FILE,
-  SKMGN = COUNT_DATA_SKMGN_TRANSCRIPTO_FILE,
-  SKMVL = COUNT_DATA_SKMVL_TRANSCRIPTO_FILE
-)
-
-for(i in names(COUNT_MATRIX)){
-  data <- COUNT_MATRIX[[i]]
-  rownames(data) <- data$gene_id
-  data$gene_id <- NULL
-  COUNT_MATRIX[[i]] <- data
-}
-```
-
-```{r}
-listAllInformations <- list(
-  Normalization = list(Heart = NORMALIZED_DATA_HEART,
-                       SKMGN = NORMALIZED_DATA_SKMGN,
-                       SKMVL = NORMALIZED_DATA_SKMVL),
-  Differential_expression = list(Heart = DE_DATA_HEART,
-                       SKMGN = DE_DATA_SKMGN,
-                       SKMVL = DE_DATA_SKMVL)
-)
-
-# List parameters
-
-cutoffFDR = 0.05
-cutoffFC = 0.58
-cutoffZscore = 1
-```
-
-# Part 1. Heart single omics analysis
-
-```{r, eval = FALSE}
-# Prepare KEGG database for FELLA enrichment
-graph <- buildGraphFromKEGGREST(organism = "rno")
-tmpdir <- '../02.Results/02.Single_omics_analysis/02.FELLA_database/'
-unlink(tmpdir, recursive = TRUE)
-buildDataFromGraph(
-  keggdata.graph = graph,
-  databaseDir = tmpdir,
-  internalDir = FALSE,
-  matrices = "diffusion",
-  normality = "diffusion",
-  niter = 50)
-```
-
-
-```{r, message = FALSE, warning = FALSE}
-# Run all enrichment
-list_enrichment <- list()
-
-# Databases for genes/proteins
-msigdbr_df <- msigdbr(species = "Rattus norvegicus", category = "C2")
-pathwaysH = split(x = msigdbr_df$entrez_gene, f = msigdbr_df$gs_name)
-
-# Database for metabolites
-fella_dir <- '../02.Results/02.Single_omics_analysis/02.FELLA_database/'
-fella.data <- loadKEGGdata(
-  databaseDir = fella_dir,
-  internalDir = FALSE,
-  loadMatrix = "diffusion"
-)
-# Run enrichment
-for(omics in names(listAllInformations$Differential_expression$Heart)){
-  data <- listAllInformations$Differential_expression$Heart[[omics]]
-  DE_test <- data[which(data$selection_fdr <= 0.05),]
-  suppressWarnings(DE_test <- left_join(DE_test, FEATURE_TO_GENE))
-
-  for(sex in c('male', 'female')){
-    test_DE <- DE_test[DE_test$sex == sex,]
-    if(omics != 'Metabolites'){
-      features <- na.omit(test_DE$ensembl_gene)
-      enrichment <- data.frame(gost(features, organism = 'rnorvegicus')$result)
-      list_enrichment[[omics]][[sex]] <- enrichment
-    }
-    else{
-      compounds <- na.omit(unique(test_DE$kegg_id))
-      myAnalysis <- enrich(
-                      compounds = compounds, 
-                      method = listMethods(), 
-                      approx = "normality", 
-                      data = fella.data)
-      myTable <- generateResultsTable(
-                    object = myAnalysis, 
-                    method = "diffusion", 
-                    threshold = 0.1, 
-                    data = fella.data,
-                    capPscores = 1e-300)
-      list_enrichment[[omics]][[sex]] <- myTable
-    }
-  }
-}
-```
-
-
-```{r}
-all_enrichment <- data.frame()
-for(omics in names(list_enrichment)){
-  for(sex in names(list_enrichment[[omics]])){
-    if(omics != 'Metabolites'){
-      data <- list_enrichment[[omics]][[sex]]
-      data <- data[data$source %in% c('KEGG', 'REAC'),]
-      if(nrow(data) > 0){
-        data <- data[, c('term_name', 'p_value')]
-        colnames(data)[1:2] <- c('Pathway', 'pvalue')
-        data$Omic <- rep(omics, nrow(data))
-        data$Sex <- rep(sex, nrow(data))
-        all_enrichment <- rbind(all_enrichment, data)
-      }
-    }
-    else{
-      data <- list_enrichment[[omics]][[sex]]
-      data <- data[data$p.score <= 0.05 & data$Entry.type == 'pathway',]
-      if(nrow(data) > 0){
-        data$Pathway <- sapply(strsplit(data$KEGG.name, ' - '), `[`, 1)
-        data <- data[, c('Pathway', 'p.score')]
-        colnames(data)[2] <- 'pvalue'
-        data$Omic <- rep(omics, nrow(data))
-        data$Sex <- rep(sex, nrow(data))
-        all_enrichment <- rbind(all_enrichment, data) 
-      }
-    }
-  }
-}
-```
-
-```{r}
-all_enrichment$Sex <- NULL
-all_enrichment <- unique(all_enrichment)
-stat <- data.frame(table(all_enrichment$Pathway))
-stat <- stat[order(stat$Freq, decreasing = TRUE),]
-```
-
-```{r, width = 50, height = 50}
-energy_metabolism <- c('Propanoate metabolism', 'Pyruvate metabolism', 'The citric acid (TCA) cycle and respiratory electron transport',  'Oxidative phosphorylation', 'Complex I biogenesis')
-
-fatty_acid_metabolism <- c('mitochondrial fatty acid beta-oxidation of saturated fatty acids', 'Fatty acid metabolism', 'Glycerophospholipid metabolism')
-
-cardiac <- c('Cardiac muscle contraction', 'Striated Muscle Contraction', 'Adrenergic signaling in cardiomyocytes')
-
-diseases <- c('Diabetic cardiomyopathy', 'Prion disease', 'Alzheimer disease', 'Dilated cardiomyopathy', 'Hypertrophic cardiomyopathy', 'Central carbon metabolism in cancer', 'Long-term depression', 'Leishmaniasis')
-
-amino_acid_and_protein_metabolism <- c('Valine, leucine, and isoleucine degradation', 'Biosynthesis of amino acids', 'Tryptophan metabolism', 'Ribosome', 'SRP-dependent cotranslational protein targeting to membrane')
-
-cellular_stress_and_response <- c('Autophagy', 'Chemical carcinogenesis - reactive oxygen species', 'HSF1-dependent transactivation')
-
-signaling_and_communication <- c('mTOR signaling pathway', 'HIF-1 signaling pathway', 'PPAR signaling pathway')
-
-
-listPathways <- c(energy_metabolism, fatty_acid_metabolism, cardiac, diseases, amino_acid_and_protein_metabolism, cellular_stress_and_response, signaling_and_communication)
-
-all_enrichment$log10 <- -log10(all_enrichment$pvalue)
-
-my_enrichment <- all_enrichment[all_enrichment$Pathway %in% listPathways,]
-
-dataPlot <- data.frame(matrix(nrow = length(unique(my_enrichment$Pathway)), ncol = length(unique(my_enrichment$Omic))))
-rownames(dataPlot) <- unique(my_enrichment$Pathway)
-colnames(dataPlot) <- unique(my_enrichment$Omic)
-
-for(i in rownames(dataPlot)){
-  for(y in colnames(dataPlot)){
-    value <- my_enrichment$log10[my_enrichment$Pathway == i & my_enrichment$Omic == y]
-    dataPlot[i, y] <- ifelse(length(value) > 0, value, 0)
-  }
-}
-
-dataPlot <- dataPlot[listPathways,]
-# Define the color palette for non-zero values from dark red to light red
-color_palette <- colorRampPalette(c('orangered1', 'darkred'))(99)
-
-# Add black color at the beginning for zero values
-color_palette <- c("white", color_palette)
-pheatmap(na.omit(dataPlot), color = color_palette, cluster_rows = FALSE, cluster_col = FALSE, show_rownames = TRUE)
-
-annotation <- data.frame(Term = listPathways, 
-                         Pathway = c(rep('Energy metabolism', length(energy_metabolism)),
-                                     rep('Fatty acid metabolism', length(fatty_acid_metabolism)),
-                                     rep('Cardiac-related processes', length(cardiac)),
-                                     rep('Diseases-associated processes', length(diseases)),
-                                     rep('Protein metabolism', length(amino_acid_and_protein_metabolism)),
-                                     rep('Cellular stress and response', length(cellular_stress_and_response)),
-                                     rep('Signaling and communication', length(signaling_and_communication))))
-rownames(annotation) <- annotation$Term
-annotation$Term <- NULL
-
-pheatmap(na.omit(dataPlot), color = color_palette, cluster_rows = FALSE, cluster_col = FALSE, show_rownames = TRUE, fontsize = 5, annotation_row = annotation, angle_col = 45)
-
-png('../02.Results/02.Single_omics_analysis/Pheatmap_global_enrichment.png', units = 'in', res = 300, height = 15, width = 20)
-pheatmap(na.omit(dataPlot), color = color_palette, cluster_rows = FALSE, cluster_col = FALSE, show_rownames = TRUE, fontsize = 20, annotation_row = annotation, angle_col = 45)
-dev.off()
-```
-
-
-# Part 2. Heart-muscle comparison
-
-## Genes
-
-### Male
-
-```{r}
-# Options
-selectedOmics <- 'Genes'
-selectedSex <- 'male'
-
-# Run the analysis in the child rmd
-source('02.R_scripts/plots.R')
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_expression_production.Rmd"}
-```
-
-### Female
-
-```{r}
-# Options
-selectedOmics <- 'Genes'
-selectedSex <- 'female'
-
-# Run the analysis in the child rmd
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_expression_production.Rmd"}
-```
-
+## Transcript
 
 ## Protein
 
-### Male
+
+# Part 2. Rat signature
 
 ```{r}
-# Options
-selectedOmics <- 'Protein'
-selectedSex <- 'male'
-
-# Run the analysis in the child rmd
-source('02.R_scripts/plots.R')
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_expression_production.Rmd"}
-```
-
-### Female
-
-```{r}
-# Options
-selectedOmics <- 'Protein'
-selectedSex <- 'female'
-
-# Run the analysis in the child rmd
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_expression_production.Rmd"}
+rat_tissues <- c('ADRNL', 'BAT', 'BLOOD', 'COLON', 'CORTEX', 'HEART', 'HIPPOC', 'HYPOTH', 'KIDNEY', 'LIVER', 'LUNG', 'OVARY', 'SKMGN', 'SKMVL', 'SMLINT', 'SPLEEN', 'TESTES', 'VENACV', 'WATSC')
 ```
 
 
-## Metabolites
+## Transcript
 
-### Male
-
-```{r}
-# Options
-selectedOmics <- 'Metabolites'
-selectedSex <- 'male'
-
-# Run the analysis in the child rmd
-source('02.R_scripts/plots.R')
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_expression_production.Rmd"}
-```
-
-### Female
-
-```{r}
-# Options
-selectedOmics <- 'Metabolites'
-selectedSex <- 'female'
-
-# Run the analysis in the child rmd
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_expression_production.Rmd"}
-```
-
-
-## RRBS
-
-### Male
-
-```{r}
-# Options
-selectedOmics <- 'RRBS'
-selectedSex <- 'male'
-
-# Run the analysis in the child rmd
-source('02.R_scripts/plots.R')
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_epigen_post_translational_modif.Rmd"}
-```
-
-### Female
-
-```{r}
-# Options
-selectedOmics <- 'RRBS'
-selectedSex <- 'female'
-
-# Run the analysis in the child rmd
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_epigen_post_translational_modif.Rmd"}
-```
-
-
-## Atac_seq
-
-### Male
-
-```{r}
-# Options
-selectedOmics <- 'Atac_seq'
-selectedSex <- 'male'
-
-# Run the analysis in the child rmd
-source('02.R_scripts/plots.R')
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_epigen_post_translational_modif.Rmd"}
-```
-
-### Female
-
-```{r}
-# Options
-selectedOmics <- 'Atac_seq'
-selectedSex <- 'female'
-
-# Run the analysis in the child rmd
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_epigen_post_translational_modif.Rmd"}
-```
-
-
-## Phosphorylation
-
-### Male
-
-```{r}
-# Options
-selectedOmics <- 'Phosphorylation'
-selectedSex <- 'male'
-
-# Run the analysis in the child rmd
-source('02.R_scripts/plots.R')
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_epigen_post_translational_modif.Rmd"}
-```
-
-### Female
-
-```{r}
-# Options
-selectedOmics <- 'Phosphorylation'
-selectedSex <- 'female'
-
-# Run the analysis in the child rmd
-```
-
-```{r child = "03.Rmd_scripts/heart_muscle_epigen_post_translational_modif.Rmd"}
-```
-
-## Plot features trends for common features between heart and SKMGN
-
-```{r, eval = FALSE}
-allFeaturesHeart <- c()
-for(i in names(listAllInformations$Differential_expression$Heart)){
-  data <- listAllInformations$Differential_expression$Heart[[i]]
-  features <- unique(data$feature_ID)
-  allFeaturesHeart <- c(allFeaturesHeart, features)
-}
-allFeaturesMuscle <- c()
-for(i in names(listAllInformations$Differential_expression$SKMGN)){
-  data <- listAllInformations$Differential_expression$SKMGN[[i]]
-  features <- unique(data$feature_ID)
-  allFeaturesMuscle <- c(allFeaturesMuscle, features)
-}
-allFeatures <- intersect(allFeaturesHeart, allFeaturesMuscle)
-
-
-
-allHeart <- c()
-
-for(i in names(listAllInformations$Differential_expression$Heart)){
-  data <- listAllInformations$Differential_expression$Heart[[i]]
-  features <- unique(data$feature_ID[data$selection_fdr <= 0.05])
-  allHeart <- c(allHeart, features)
-}
-
-
-allMuscle <- c()
-for(i in names(listAllInformations$Differential_expression$SKMGN)){
-  data <- listAllInformations$Differential_expression$SKMGN[[i]]
-  features <- unique(data$feature_ID[data$selection_fdr <= 0.05])
-  allMuscle <- c(allMuscle, features)
-}
-
-allHeart <- allHeart[allHeart %in% allFeatures]
-allMuscle <- allMuscle[allMuscle %in% allFeatures]
-
-inter <- intersect(allHeart, allMuscle)
-
-uniqueHeart <- length(allHeart[!allHeart %in% inter])
-uniqueMuscle <- length(allMuscle[!allMuscle %in% inter])
-share <- length(inter)
-
-```
-
-```{r, eval = FALSE}
-metadata <- unique(PHENO[c('bid', 'group', 'sex')])
-allNormHeart <- data.frame()
-for(i in names(listAllInformations$Differential_expression$SKMGN)){
-  dataHeart <- listAllInformations$Normalization$Heart[[i]]
-  dataMuscle <- listAllInformations$Normalization$SKMGN[[i]]
-  
-  features <- inter[inter %in% rownames(dataHeart) & inter %in% rownames(dataMuscle)]
-  
-  dataHeart <- dataHeart[features,]
-  dataMuscle <- dataMuscle[features,]
-  
-  colnames(dataHeart) <- paste(colnames(dataHeart), '_Heart', sep = '')
-  colnames(dataMuscle) <- paste(colnames(dataMuscle), '_Muscle', sep = '')
-
-  totalData <- cbind(dataHeart, dataMuscle)
-  
-  for(y in 1:nrow(totalData)){
-    featureName <- rownames(totalData)[y]
-    featureName <- gsub('/', '-', featureName)
-    
-    dataPlot <- data.frame(Feature = as.numeric(totalData[y,]), Sample = colnames(totalData))
-    dataPlot$bid <- sapply(strsplit(dataPlot$Sample, '_'), `[`, 1)
-    dataPlot$bid <- as.numeric(dataPlot$bid)
-    dataPlot <- left_join(dataPlot, metadata)
-    dataPlot <- na.omit(dataPlot)
-    dataPlot$Tissue <- sapply(strsplit(dataPlot$Sample, '_'), `[`, 2)
-    dataPlot$group <- factor(dataPlot$group, levels = c('control', '1w', '2w', '4w', '8w'))
-    
-    p <- ggplot(dataPlot[dataPlot$sex == 'male',], aes(x = group, y = Feature, color = Tissue)) +
-      geom_point() +
-      theme_classic() +
-      #facet_grid(~ sex) +
-      ylab(rownames(totalData)[y]) +
-      suppressWarnings(geom_smooth(aes(group=Tissue))) +
-      xlab('')
-    
-    png(paste('../02.Results/02.Single_omics_analysis/03.Heart_muscles_plot/', featureName, '_male_', i, '.png', sep = ''), units = 'in', width = 6, height = 4, res = 300)
-    plot(p)
-    dev.off()
-    
-    p <- ggplot(dataPlot[dataPlot$sex == 'female',], aes(x = group, y = Feature, color = Tissue)) +
-      geom_point() +
-      theme_classic() +
-      #facet_grid(~ sex) +
-      ylab(rownames(totalData)[y]) +
-      suppressWarnings(geom_smooth(aes(group=Tissue))) +
-      xlab('')
-    
-    png(paste('../02.Results/02.Single_omics_analysis/03.Heart_muscles_plot/', featureName, '_female_', i, '.png', sep = ''), units = 'in', width = 6, height = 4, res = 300)
-    plot(p)
-    dev.off()
-  }
-  
-}
-```
-
-
-# Part 3. Multi-omics integration : controls + cases
-
-## Prepare data
-
-```{r, message = FALSE, warning=FALSE}
-# Select DE features
-DE_features <- list()
-for(omics in names(listAllInformations$Differential_expression$Heart)){
-  data <- listAllInformations$Differential_expression$Heart[[omics]]
-  data <- data[which(data$p_value <= 0.05 & abs(data$logFC) >= 0.58 | data$selection_fdr <= 0.05),]
-  #data <- data[which(data$p_value <= 0.05),]
-  DE_features[[omics]] <- unique(data$feature_ID)
-}
-
-# For epigenomic and post-translationnal modifications, select features in gene/proteins promoter
-for(omics in names(DE_features)){
-  genes <- FEATURE_TO_GENE$gene_symbol[FEATURE_TO_GENE$feature_ID %in% DE_features$Genes]
-  proteins <- FEATURE_TO_GENE$gene_symbol[FEATURE_TO_GENE$feature_ID %in% DE_features$Protein]
-  if(!omics %in% c('Genes', 'Protein', 'Metabolites')){
-    tmp <- data.frame(feature_ID = DE_features[[omics]])
-    tmp <- left_join(tmp, FEATURE_TO_GENE)
-    if(omics %in% c('Atac_seq', 'RRBS')){
-      tmp <- tmp[tmp$custom_annotation %in% c('Promoter (<=1kb)', 'Promoter (1-2kb)'),]
-      tmp <- tmp$feature_ID[tmp$gene_symbol %in% c(genes, proteins)]
-    }
-    else{
-      tmp <- tmp$feature_ID[tmp$gene_symbol %in% c(genes, proteins)]
-    }
-    DE_features[[omics]] <- tmp
-  }
-}
-
-listMOFA <- list()
-
-allSamples <- c()
-for(i in names(DE_features)){
-  data <- NORMALIZED_DATA_HEART[[i]]
-  data <- data[rownames(data) %in% DE_features[[i]], ]
-  
-  allSamples <- unique(c(allSamples, colnames(data)))
-  listMOFA[[i]] <- data
-}
-
-metadata <- data.frame(Sample = allSamples)
-metadata$Sex <- ifelse(metadata$Sample %in% PHENO$bid[PHENO$sex == 'male'], 'male', 'female')
-
-for(i in names(listMOFA)){
-  data <- listMOFA[[i]]
-  missingSamples <- metadata$Sample[!metadata$Sample %in% colnames(data)]
-  for(y in missingSamples){
-    data$newCol <- rep(NA, nrow(data))
-    colnames(data)[ncol(data)] <- y
-  }
-  
-  for(y in 1:ncol(data)){
-    data[,y] <- as.numeric(data[,y])
-  }
-  
-  data <- data[,as.character(metadata$Sample)]
-  colnames(data) <- paste('x', colnames(data), sep = '')
-  listMOFA[[i]] <- as.matrix(data)
-}
-MOFAobject <- create_mofa(listMOFA, groups=metadata$Sex)
-
-```
-
-## Run model
-
-```{r, fig.height = 8}
-plot_data_overview(MOFAobject)
-```
-
-```{r}
-myPHENO <- PHENO[, c('bid', 'group')]
-colnames(myPHENO)[1] <- 'Sample'
-myPHENO$Sample <- as.character(myPHENO$Sample)
-metadata <- unique(left_join(metadata, myPHENO))
-
-for(i in 1:nrow(metadata)){
-  metadata$group[i] <- substr(metadata$group[i], 1, 1)
-}
-metadata$group[metadata$group == 'c'] <- '0'
-
-metadata$group <- as.numeric(metadata$group)
-
-covariate <- metadata[, c('Sample', 'group')]
-covariate$covariate <- rep('Training', nrow(covariate))
-colnames(covariate)[1:2] <- c('sample', 'value')
-covariate$sample <- paste('x', covariate$sample, sep = '')
-
-MOFAobject <- set_covariates(MOFAobject, covariates = covariate)
-```
-
-
-```{r, eval = FALSE}
-library(reticulate)
-reticulate::use_python("/Library/Frameworks/Python.framework/Versions/3.11/bin/python3", required=TRUE)
-
-#/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/site-packages
-reticulate::py_config()
-```
-
-```{r, eval = FALSE}
-for(i in 2:15){
-  data_opts <- get_default_data_options(MOFAobject)
-
-  model_opts <- get_default_model_options(MOFAobject)
-  model_opts$num_factors <- i
-  
-  train_opts <- get_default_training_options(MOFAobject)
-  train_opts$maxiter <- 1000
-  
-  train_opts$stochastic <- FALSE
-  train_opts$convergence_mode <-  'fast'
-  mefisto_opts <- get_default_mefisto_options(MOFAobject)
-  
-  MOFAobject <- prepare_mofa(MOFAobject, model_options = model_opts,
-                     mefisto_options = mefisto_opts,
-                     training_options = train_opts,
-                     data_options = data_opts)
-  
-  outfile = paste('../02.Results/03.Multi_omics/01.MOFA_model/Run_', i, '_male_and_female_with_controls.hdf5', sep = '')
-  sm <- run_mofa(MOFAobject, outfile, use_basilisk = TRUE) 
-}
-```
-
-
-## Select the number of factors
-
-```{r}
-for(i in c(2:15)){
-  print(paste("Factor : ", i ,sep = ""))
-  model <- load_model(paste("../02.Results/03.Multi_omics/01.MOFA_model/Run_", i, "_male_and_female_with_controls.hdf5", sep = ""), remove_inactive_factors = FALSE)
-  print(plot_variance_explained(model, x="view", y="factor"))
-
-  
-  print(get_scales(model))
-}
-```
-
-## Plot samples weights
+### Load data
 
 ```{r, message = FALSE, warnings = FALSE}
-suppressWarnings(model <- load_model(paste("../02.Results/03.Multi_omics/01.MOFA_model/Run_", 4, "_male_and_female_with_controls.hdf5", sep = ""), remove_inactive_factors = FALSE))
+# Gene expression
+rat_transcript_data <- list()
+for(tissue in rat_tissues){
+  file <- paste('TRNSCRPT_', tissue, '_NORM_DATA', sep = '')
+  rat_transcript_data[[tissue]] <- get(file)
+}
 
-plot_factors_vs_cov(model, color_by = "group")
-plot_factor_cor(model, method = "pearson")
+for(tissue in names(rat_transcript_data)){
+  data <- rat_transcript_data[[tissue]]
+  rownames(data) <- data$feature_ID
+  data <- data[, 5:ncol(data)]
+  rat_transcript_data[[tissue]] <- data
+}
 
+# Statistical test
+rat_transcript_test <- list()
+for(tissue in rat_tissues){
+  file <- paste('TRNSCRPT_', tissue, '_DA', sep = '')
+  rat_transcript_test[[tissue]] <- get(file)
+}
 ```
 
-```{r, message = FALSE, warnings = FALSE}
-myFactors <- get_factors(model, factors = "all", scale = TRUE, as.data.frame = TRUE)
-for(i in 1:nrow(myFactors)){
-  myFactors$sample[i] <- substr(myFactors$sample[i], 2, nchar(myFactors$sample[i]))
-}
-colnames(myFactors)[1] <- 'Sample'
-colnames(myFactors)[4] <- 'Sex'
-myFactors$Sample <- as.character(myFactors$Sample)
-myFactors <- left_join(myFactors, metadata[, c('Sample', 'group')])
+### Correlation between feature and VO2 max
 
-p <- ggplot(myFactors, aes(x = group, y = value, color = Sex)) +
+```{r}
+metadata <- PHENO
+metadata$Sample_ID <- rownames(metadata)
+metadata <- unique(metadata[, c('Sample_ID', 'group', 'sex', 'vo2.max.test.vo2_max_1', 'vo2.max.test.vo2_max_2')])
+```
+
+```{r, eval = FALSE}
+correlation_test <- function(x, covariable){
+  test <- cor.test(x, covariable, method = 'pearson')
+  return(c(correlation = test$estimate, p_value = test$p.value))
+}
+
+correlation_VO2_rat <- list()
+
+
+
+for(tissue in names(rat_transcript_data)){
+  data <- rat_transcript_data[[tissue]]
+  
+  ## Male
+  
+  # VO2 max 1
+  phenotype <- metadata[metadata$Sample_ID %in% colnames(data),]
+  phenotype <- phenotype[!is.na(phenotype$vo2.max.test.vo2_max_1),]
+  phenotype <- phenotype[phenotype$sex == 'male',]
+  if(nrow(phenotype) > 0){
+    expression_table <- data[,phenotype$Sample_ID]
+    VO2_max <- phenotype$vo2.max.test.vo2_max_1
+    
+    test <- apply(expression_table, 1, function(x) correlation_test(x, VO2_max))
+    test <- data.frame(t(test))
+    test$feature_ID <- rownames(test)
+    test$padj <- p.adjust(test$p_value, method = 'BH')
+    
+    correlation_VO2_rat[[tissue]][['VO2_max_day1']][['male']] <- test
+  
+    # VO2 max 2
+    phenotype <- metadata[metadata$Sample_ID %in% colnames(data),]
+    phenotype <- phenotype[!is.na(phenotype$vo2.max.test.vo2_max_2),]
+    phenotype <- phenotype[phenotype$sex == 'male',]
+    expression_table <- data[,phenotype$Sample_ID]
+    VO2_max <- phenotype$vo2.max.test.vo2_max_2
+    
+    test <- apply(expression_table, 1, function(x) correlation_test(x, VO2_max))
+    test <- data.frame(t(test))
+    test$feature_ID <- rownames(test)
+    test$padj <- p.adjust(test$p_value, method = 'BH')
+    
+    correlation_VO2_rat[[tissue]][['VO2_max_day2']][['male']] <- test
+  }
+  ## Female
+  
+  # VO2 max 1
+  phenotype <- metadata[metadata$Sample_ID %in% colnames(data),]
+  phenotype <- phenotype[!is.na(phenotype$vo2.max.test.vo2_max_1),]
+  phenotype <- phenotype[phenotype$sex == 'female',]
+  if(nrow(phenotype) > 0){
+    expression_table <- data[,phenotype$Sample_ID]
+    VO2_max <- phenotype$vo2.max.test.vo2_max_1
+    
+    test <- apply(expression_table, 1, function(x) correlation_test(x, VO2_max))
+    test <- data.frame(t(test))
+    test$feature_ID <- rownames(test)
+    test$padj <- p.adjust(test$p_value, method = 'BH')
+    
+    correlation_VO2_rat[[tissue]][['VO2_max_day1']][['female']] <- test
+  
+    # VO2 max 2
+    phenotype <- metadata[metadata$Sample_ID %in% colnames(data),]
+    phenotype <- phenotype[!is.na(phenotype$vo2.max.test.vo2_max_2),]
+    phenotype <- phenotype[phenotype$sex == 'female',]
+    expression_table <- data[,phenotype$Sample_ID]
+    VO2_max <- phenotype$vo2.max.test.vo2_max_2
+    
+    test <- apply(expression_table, 1, function(x) correlation_test(x, VO2_max))
+    test <- data.frame(t(test))
+    test$feature_ID <- rownames(test)
+    test$padj <- p.adjust(test$p_value, method = 'BH')
+    
+    correlation_VO2_rat[[tissue]][['VO2_max_day2']][['female']] <- test
+  }
+}
+saveRDS(correlation_VO2_rat, '../02.Results/02.Rat/01.Correlation_VO2/Correlation_VO2_rat.RDS')
+```
+
+```{r}
+correlation_VO2_rat <- readRDS('../02.Results/02.Rat/01.Correlation_VO2/Correlation_VO2_rat.RDS')
+```
+
+#### VO2 max day 1
+
+##### Male 
+
+```{r, fig.height=10, fig.width=7}
+correlated_features <- list()
+for(tissue in names(correlation_VO2_rat)){
+  data <- correlation_VO2_rat[[tissue]]$VO2_max_day1$male
+  if(!is.null(data)){
+    data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
+    correlated_features[[tissue]] <- data$feature_ID
+  }
+}
+
+upset(fromList(correlated_features), nset = length(correlated_features))
+```
+
+##### Female 
+
+```{r, fig.height=10, fig.width=7}
+correlated_features <- list()
+for(tissue in names(correlation_VO2_rat)){
+  data <- correlation_VO2_rat[[tissue]]$VO2_max_day1$female
+  if(!is.null(data)){
+    data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
+    correlated_features[[tissue]] <- data$feature_ID
+  }
+}
+
+upset(fromList(correlated_features), nset = length(correlated_features))
+```
+
+
+#### VO2 max day 2
+
+##### Male 
+
+```{r, fig.height=10, fig.width=7}
+correlated_features <- list()
+for(tissue in names(correlation_VO2_rat)){
+  data <- correlation_VO2_rat[[tissue]]$VO2_max_day2$male
+  if(!is.null(data)){
+    data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
+    correlated_features[[tissue]] <- data$feature_ID
+  }
+}
+
+upset(fromList(correlated_features), nset = length(correlated_features))
+```
+
+##### Female 
+
+```{r, fig.height=10, fig.width=7}
+correlated_features <- list()
+for(tissue in names(correlation_VO2_rat)){
+  data <- correlation_VO2_rat[[tissue]]$VO2_max_day2$female
+  if(!is.null(data)){
+    data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
+    correlated_features[[tissue]] <- data$feature_ID
+  }
+}
+
+upset(fromList(correlated_features), nset = length(correlated_features))
+```
+
+
+### Select all the features which may be affecting by training with statistical tests (selection FDR or timepoint test)
+
+```{r, fig.height=8, fig.width=7}
+selected_features <- list()
+for(tissue in names(rat_transcript_test)){
+  data <- rat_transcript_test[[tissue]]
+  data <- data[which((data$p_value <= 0.05 & abs(data$logFC) >= 0.58) | data$selection_fdr <= 0.05),]
+  features <- unique(data$feature_ID)
+  selected_features[[tissue]] <- features
+}
+
+stats <- data.frame()
+for(tissue in names(selected_features)){
+  features_cor <- c()
+  
+  # Add correlation VO2 max 1
+  data <- correlation_VO2_rat[[tissue]]$VO2_max_day1$male
+  data2 <- correlation_VO2_rat[[tissue]]$VO2_max_day1$female
+  data <- rbind(data, data2)
+  data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
+  features_cor <- c(features_cor, data$feature_ID)
+  
+  # Add correlation VO2 max 2
+  data <- correlation_VO2_rat[[tissue]]$VO2_max_day2$male
+  data2 <- correlation_VO2_rat[[tissue]]$VO2_max_day2$female
+  data <- rbind(data, data2)
+  data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
+  features_cor <- unique(c(features_cor, data$feature_ID))
+  
+  total <- unique(c(selected_features[[tissue]], features_cor))
+  tmp <- data.frame(Tissue = tissue, 
+                    Nb_features_training = length(selected_features[[tissue]]),
+                    Nb_features_VO2 = length(features_cor),
+                    Total = length(total))
+  stats <- rbind(stats, tmp)
+  
+  selected_features[[tissue]] <- total
+}
+
+knitr::kable(stats)
+
+upset(fromList(selected_features), nset = length(selected_features), order.by = 'freq')
+```
+
+
+### Create a signature for chronic exercise (w = 8), with logistic regression, per sex
+
+```{r}
+# Prepare and write the files
+for(tissue in names(rat_transcript_data)){
+  data <- rat_transcript_data[[tissue]]
+  data <- data[selected_features[[tissue]],]
+  data <- data.frame(t(data))
+  data$Sample_ID <- rownames(data)
+  suppressWarnings(data <- left_join(data, metadata))
+  rownames(data) <- data$Sample_ID
+  myData <- data
+  # Male
+  data <- data[data$sex == 'male',]
+  if(nrow(data) > 1){
+    data$Sample_ID <- data$sex <- data$vo2.max.test.vo2_max_1 <- data$vo2.max.test.vo2_max_2 <- NULL
+    data$group <- substr(data$group, 1, 1)
+    data$group[data$group == 'c'] <- 0
+    data$group <- as.numeric(data$group)
+    data <- data[data$group %in% c(0, 8),]
+    data <- data[order(data$group),]
+    data$group <- ifelse(data$group == 0, 'control', 'training')
+    write.csv(data, paste('../02.Results/02.Rat/04.Files_for_REF_LR/', tissue, '_male.csv', sep = ''), row.names=FALSE)
+  }
+  # Female
+  data <- myData
+  data <- data[data$sex == 'female',]
+  if(nrow(data) > 1){
+    data$Sample_ID <- data$sex <- data$vo2.max.test.vo2_max_1 <- data$vo2.max.test.vo2_max_2 <- NULL
+    data$group <- substr(data$group, 1, 1)
+    data$group[data$group == 'c'] <- 0
+    data <- data[data$group %in% c(0, 8),]
+    data <- data[order(data$group),]
+    data$group <- ifelse(data$group == 0, 'control', 'training')
+    write.csv(data, paste('../02.Results/02.Rat/04.Files_for_REF_LR/', tissue, '_female.csv', sep = ''), row.names=FALSE)
+  }
+}
+```
+
+#### Male
+
+```{r, fig.height = 6, eval = FALSE}
+dataPlot <- data.frame()
+for(tissue in names(rat_transcript_data)){
+  file <- paste('../02.Results/02.Rat/04.Files_for_REF_LR/', tissue, '_male_RFE_accuracy.csv', sep = '')
+  if(file.exists(file)){
+    rfe <- read.table(file, sep = ',', header = TRUE)
+    rfe <- unique(rfe[, 2:3])
+    rfe$Tissue <- rep(tissue, nrow(rfe))
+    dataPlot <- rbind(dataPlot, rfe)
+  }
+}
+
+data_last <- dataPlot %>%
+  group_by(Tissue) %>%
+  filter(Num_Features == min(Num_Features)) %>%
+  ungroup()
+
+p <- ggplot(dataPlot, aes(x = Num_Features, y = R2_Score, group = Tissue, color = Tissue)) +
   geom_point() +
-  theme_minimal() +
-  facet_grid(~ factor) +
-  suppressWarnings(geom_smooth(aes(group=Sex))) +
-  ylab('Sample weights in factor') +
-  xlab('Weeks of physical activity') +
-  theme(
-    axis.line.x = element_line(colour = "grey50"),
-    axis.line.y = element_line(colour = "grey50")
-  )
-  
-
-suppressWarnings(plot(p))
-
-png('../02.Results/03.Multi_omics/02.General_plots/Samples_weights.png', units = 'in', width = 32, height = 8, res = 300)
-plot(p) + theme(text = element_text(size = 40))
-dev.off()
-```
-
-## Compute male-female significant differences in samples weights per factor and per group
-
-```{r}
-stat <- data.frame()
-
-for(i in unique(myFactors$factor)){
-  for(y in unique(myFactors$group)){
-    tmp <- myFactors[myFactors$factor == i & myFactors$group == y,]
-    test <- wilcox.test(tmp$value[tmp$Sex == 'male'], tmp$value[tmp$Sex == 'female'])$p.value
-    tmp <- data.frame(Factor = i, group = y, pvalue = test)
-    stat <- rbind(stat, tmp)
-  }
-}
-
-stat$padj <- p.adjust(stat$pvalue, method = 'BH')
-stat <- stat[order(stat$Factor, stat$group),]
-knitr::kable(stat)
-```
-
-
-## Plot factor correlation with VO2
-
-```{r, message = FALSE, warnings = FALSE}
-colnames(myFactors)[1] <- 'bid'
-myFactors$bid <- as.numeric(myFactors$bid)
-data <- left_join(myFactors, unique(PHENO[, c('bid', 'vo2.max.test.vo2_max_1', 'vo2.max.test.vo2_max_2')]))
-colnames(data)[6:7] <- c('VO2_max_day1', 'VO2_max_day2')
-
-data$VO2_max <- ifelse(data$group %in% c(1, 2), data$VO2_max_day1, data$VO2_max_day2)
-
-stat <- data.frame()
-
-for(i in unique(data$factor)){
-  # Day 1
-  # Global test
-  myData <- data[data$factor == i,]
-  test <- cor.test(myData$value, myData$VO2_max_day1)
-  tmp <- data.frame(Test = 'Global day 1', Factor = i, Cor = test$estimate, Pvalue = test$p.value)
-  stat <- rbind(stat, tmp)
-  
-  # Male
-  myData <- data[data$factor == i & data$Sex == 'male', ]
-  test <- cor.test(myData$value, myData$VO2_max_day1)
-  tmp <- data.frame(Test = 'Male day 1', Factor = i, Cor = test$estimate, Pvalue = test$p.value)
-  stat <- rbind(stat, tmp)
-  
-  # Female
-  myData <- data[data$factor == i & data$Sex == 'female', ]
-  test <- cor.test(myData$value, myData$VO2_max_day1)
-  tmp <- data.frame(Test = 'Female day 1', Factor = i, Cor = test$estimate, Pvalue = test$p.value)
-  stat <- rbind(stat, tmp)
-
-  # Day 2
-  # Global test
-  myData <- data[data$factor == i,]
-  test <- cor.test(myData$value, myData$VO2_max_day2)
-  tmp <- data.frame(Test = 'Global day 2', Factor = i, Cor = test$estimate, Pvalue = test$p.value)
-  stat <- rbind(stat, tmp)
-  
-  # Male
-  myData <- data[data$factor == i & data$Sex == 'male', ]
-  test <- cor.test(myData$value, myData$VO2_max_day2)
-  tmp <- data.frame(Test = 'Male day 2', Factor = i, Cor = test$estimate, Pvalue = test$p.value)
-  stat <- rbind(stat, tmp)
-  
-  # Female
-  myData <- data[data$factor == i & data$Sex == 'female', ]
-  test <- cor.test(myData$value, myData$VO2_max_day2)
-  tmp <- data.frame(Test = 'Female day 2', Factor = i, Cor = test$estimate, Pvalue = test$p.value)
-  stat <- rbind(stat, tmp)
-}
-
-knitr::kable(stat)
-
-# Plots
-
-for(i in unique(data$factor)){
-  # Create dataframe for plot
-  myData <- data[data$factor == i, ]
-  day1 <- myData[, c('bid', 'factor', 'Sex', 'group', 'value', 'VO2_max_day1')]
-  day2 <- myData[, c('bid', 'factor', 'Sex', 'group', 'value', 'VO2_max_day2')]
-  day1$Value <- rep('Value1', nrow(day1))
-  day2$Value <- rep('Value2', nrow(day2))
-  colnames(day1)[6] <- colnames(day2)[6] <- 'VO2_max'
-  dataPlot <- rbind(day1, day2)
-  dataPlot <- na.omit(dataPlot)
-  dataPlot$group <- as.character(dataPlot$group)
-  
-  p <- ggplot(dataPlot, aes(x = value, y = VO2_max, color = Sex, shape = group)) +
-    theme_minimal() +
-    geom_point() +
-    geom_smooth(aes(group=Sex), method = lm) +
-    facet_grid(~ Value) +
-    labs(shape='Week of training') +
-    xlab('Sample weights in factor') +
-    ylab('VO2 max') +
-    theme(
-    axis.line.x = element_line(colour = "grey50"),
-    axis.line.y = element_line(colour = "grey50")
-    )
-
-  suppressWarnings(plot(p + ggtitle(i)))
-  
-  p <- p + theme(text = element_text(size = 20))
-  png(paste('../02.Results/03.Multi_omics/02.General_plots/VO2_cor_', i, '.png', sep = ''), units = 'in', width = 6, height = 4, res = 300)
-  plot(p) 
-  dev.off()
-
-}
-```
-
-
-## Features weights plots
-
-```{r, fig.height = 20, fig.width=20}
-myFeatures <- get_weights(model, views = "all", factors = "all", scale = TRUE, as.data.frame = TRUE)
-
-listPlot <- list()
-
-for(factor in unique(myFeatures$factor)){
-  for(omic in unique(myFeatures$view)){
-    data <- myFeatures[myFeatures$factor == factor & myFeatures$view == omic, ]
-    data <- data[order(data$value),]
-    data$Rank <- c(1:nrow(data))
-    p <- ggplot(data, aes(x = Rank, y = value)) +
-      geom_point() +
-      theme_classic() +
-      ylab('Features weights') +
-      xlab('') +
-      theme(
-        axis.text.y = element_text(size = 20)  # Increase the y-axis tick label size
-      )
-      #+ ylim(c(-1, 1))
-    
-    listPlot[[paste(factor, '_', omic, sep = '')]] <- p
-  }
-}
-
-combined_plot <- plot_grid(plotlist = listPlot, ncol = 4, nrow = 8, align = "hv")
-
-# Create a plot grid for row labels (left side of the grid)
-row_label_plots <- plot_grid(
-  plotlist = lapply(unique(myFeatures$view), function(name) ggdraw() + draw_text(name, hjust = 1, size = 25)),
-  ncol = 1
-)
-
-# Create a plot grid for column labels (top of the grid)
-col_label_plots <- plot_grid(
-  plotlist = lapply(unique(myFeatures$factor), function(name) ggdraw() + draw_text(name, vjust = 1, size = 25)),
-  nrow = 1
-)
-
-# Combine row labels, main plot grid, and column labels
-final_plot <- plot_grid(
-  col_label_plots,                          # Top row (column labels)
-  plot_grid(row_label_plots, combined_plot, ncol = 2, rel_widths = c(0.1, 1)),  # Main grid with row labels
-  nrow = 2,
-  rel_heights = c(0.1, 1)
-)
-
-# Display the final plot with labels
-print(final_plot)
-```
-
-
-```{r}
-myFeatures <- get_weights(model, views = "all", factors = "all", scale = TRUE, as.data.frame = TRUE)
-
-p <- ggplot(myFeatures, aes(x = view, y = value, color = view)) +
-  geom_boxplot() +
+  geom_line() +
   theme_classic() +
-  facet_grid(~ factor) +
-  theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust=1)) +
-  xlab('') +
-  ylab('Features weights in factor') +
-  labs(color='Omic')
-
+  ylim(c(min(dataPlot$R2_Score), 1)) +
+  geom_text_repel(data = data_last, aes(label = Tissue), 
+                  max.overlaps = 100,   # Limit the number of overlaps to avoid clutter
+                  direction = "y") +   # Control text direction (optional)
+  geom_hline(yintercept = 0.8)
 plot(p)
 ```
 
+#### Female
 
-## Perform pathways enrichment per factor
-
-
-```{r, message = FALSE, warnings = FALSE, eval = FALSE}
-# Run all enrichment
-list_enrichment <- list()
-
-# Databases for genes/proteins
-msigdbr_df <- msigdbr(species = "Rattus norvegicus", category = "C2")
-pathwaysH = split(x = msigdbr_df$entrez_gene, f = msigdbr_df$gs_name)
-
-# Database for metabolites
-fella_dir <- '../02.Results/02.Single_omics_analysis/02.FELLA_database/'
-fella.data <- loadKEGGdata(
-  databaseDir = fella_dir,
-  internalDir = FALSE,
-  loadMatrix = "diffusion"
-)
-
-# Prepare dataframe
-myFeatures <- get_weights(model, views = "all", factors = "all", scale = TRUE, as.data.frame = TRUE)
-colnames(myFeatures)[1] <- 'feature_ID'
-suppressWarnings(myFeatures <- left_join(myFeatures, FEATURE_TO_GENE))
-
-# Run enrichment
-for(factor in unique(myFeatures$factor)){
-  for(omic in unique(myFeatures$view)){
-    data <- myFeatures[myFeatures$factor == factor & myFeatures$view == omic,]
-    if(omic != 'Metabolites'){
-      features <- data$value
-      names(features) <- data$entrez_gene
-      features <- features[is.na(names(features)) == FALSE]
-      features <- tapply(features, names(features), function(x) x[which.max(abs(x))])
-      fgseaRes <- suppressWarnings(fgsea(pathways=pathwaysH, features))
-      fgseaRes <- data.frame(fgseaRes)
-      fgseaRes$DB <- sapply(strsplit(fgseaRes$pathway, '_'), `[`, 1)
-      fgseaRes$Process <- sapply(strsplit(fgseaRes$pathway, '_'), function(x) paste(x[-1], collapse = '_'))
-      list_enrichment[[factor]][[omic]] <- fgseaRes
-    }
-    else{
-      # Select top-25% of features
-      data <- data[order(abs(data$value), decreasing = TRUE),]
-      data$Cumsum <- cumsum(data$value)
-      data$Cumpercent <- data$Cumsum * 100 / max(data$Cumsum)
-      data <- data[data$Cumpercent <= 25,]
-      data <- data[is.na(data$kegg_id) == FALSE,]
-      reduced_data <- data.frame(data %>%
-          group_by(kegg_id) %>%
-          slice_max(abs(value), n = 1, with_ties = FALSE) %>%
-          ungroup())
-      # Test for features up
-      compounds <- reduced_data$kegg_id[reduced_data$value > 0]
-      myAnalysis <- enrich(
-                      compounds = compounds, 
-                      method = listMethods(), 
-                      approx = "normality", 
-                      data = fella.data)
-      myTableUp <- generateResultsTable(
-                    object = myAnalysis, 
-                    method = "diffusion", 
-                    threshold = 0.1, 
-                    data = fella.data,
-                    capPscores = 1e-300)
-      
-      # Test for features up
-      compounds <- reduced_data$kegg_id[reduced_data$value < 0]
-      myAnalysis <- enrich(
-                      compounds = compounds, 
-                      method = listMethods(), 
-                      approx = "normality", 
-                      data = fella.data)
-      myTableDown <- generateResultsTable(
-                    object = myAnalysis, 
-                    method = "diffusion", 
-                    threshold = 0.1, 
-                    data = fella.data,
-                    capPscores = 1e-300)
-      
-      # Merge and save
-      myTableUp$NES <- rep(2, nrow(myTableUp))
-      myTableDown$NES <- rep(-2, nrow(myTableDown))
-      myTable <- rbind(myTableUp, myTableDown)
-      list_enrichment[[factor]][[omic]] <- myTable
-    }
+```{r, fig.height = 6}
+dataPlot <- data.frame()
+for(tissue in names(rat_transcript_data)){
+  file <- paste('../02.Results/02.Rat/04.Files_for_REF_LR/', tissue, '_female_RFE_accuracy.csv', sep = '')
+  if(file.exists(file)){
+    rfe <- read.table(file, sep = ',', header = TRUE)
+    rfe <- unique(rfe[, 2:3])
+    rfe$Tissue <- rep(tissue, nrow(rfe))
+    dataPlot <- rbind(dataPlot, rfe)
   }
 }
 
-saveRDS(list_enrichment, '../02.Results/03.Multi_omics/List_enrichment_per_factor.RDS')
-```
+data_last <- dataPlot %>%
+  group_by(Tissue) %>%
+  filter(Num_Features == min(Num_Features)) %>%
+  ungroup()
 
-
-```{r}
-list_enrichment <- readRDS('../02.Results/03.Multi_omics/List_enrichment_per_factor.RDS')
-```
-
-
-```{r}
-all_enrichment <- data.frame()
-for(factor in names(list_enrichment)){
-  for(omics in names(list_enrichment[[factor]])){
-    if(omics != 'Metabolites'){
-      data <- list_enrichment[[factor]][[omics]]
-      data <- data[data$DB %in% c('KEGG', 'REACTOME'),]
-      data <- data[data$padj <= 0.05,]
-      if(nrow(data) > 0){
-        data <- data[, c('Process', 'padj', 'NES')]
-        colnames(data) <- c('Pathway', 'pvalue', 'Sign')
-        data$Pathway <- paste0(toupper(substr(data$Pathway, 1, 1)), tolower(substr(data$Pathway, 2, nchar(data$Pathway))))
-        data$Omic <- rep(omics, nrow(data))
-        data$Factor <- rep(factor, nrow(data))
-        all_enrichment <- rbind(all_enrichment, data)
-      }
-    }
-    else{
-      data <- list_enrichment[[factor]][[omics]]
-      data <- data[data$p.score <= 0.05 & data$Entry.type == 'pathway',]
-      if(nrow(data) > 0){
-        data$Pathway <- sapply(strsplit(data$KEGG.name, ' - '), `[`, 1)
-        data <- data[, c('Pathway', 'p.score', 'NES')]
-        colnames(data)[2:3] <- c('pvalue', 'Sign')
-        data$Omic <- rep(omics, nrow(data))
-        data$Factor <- rep(factor, nrow(data))
-        all_enrichment <- rbind(all_enrichment, data)
-      }
-    }
-  }
-}
-```
-
-
-```{r}
-stat <- data.frame(table(all_enrichment$Pathway))
-stat <- stat[order(stat$Freq, decreasing = TRUE),]
-colnames(stat) <- c('Pathway', 'Count')
-tmp <- left_join(all_enrichment, stat)
-write.table(tmp, '../02.Results/03.Multi_omics/Enrichment_table.txt', sep = '\t', row.names = FALSE)
-```
-
-```{r, eval = FALSE}
-# Term shared between factors
-term_factor <- unique(all_enrichment[, c('Pathway', 'Factor')])
-stat_term_factor <- data.frame(table(term_factor$Pathway))
-stat_term_factor <- stat_term_factor[order(stat_term_factor$Freq, decreasing = TRUE),]
-
-# Term shared between omics
-term_omic <- unique(all_enrichment[, c('Pathway', 'Omic')])
-stat_term_omic <- data.frame(table(term_omic$Pathway))
-stat_term_omic <- stat_term_omic[order(stat_term_omic$Freq, decreasing = TRUE),]
-
-# Select terms specific to max two factor and shared by at least two omics
-terms <- intersect(stat_term_factor$Var1[stat_term_factor$Freq < 4], 
-                   stat_term_omic$Var1[stat_term_omic$Freq > 1])
-```
-
-
-```{r}
-keepTerms <- c(
-'Autophagy', 'cAMP signaling pathway', 'Cholesterol metabolism', 'Citrate cycle (TCA cycle)', 'Citrate_cycle_tca_cycle', 'Complement_cascade', 'Cytoskeleton in muscle cells', 'Mitochondrial_fatty_acid_beta_oxidation', 'mTOR signaling pathway', 'Oxidative_phosphorylation', 'PI3K-Akt signaling pathway', 'Regulation of lipolysis in adipocytes', 'T cell receptor signaling pathway', 'Toll_like_receptor_cascades', 'Toll-like receptor signaling pathway', 'Vascular smooth muscle contraction', 'Wnt signaling pathway', 'Hsf1_activation'
-)
-```
-
-
-
-```{r, fig.width = 10}
-all_enrichment$log10 <- -log10(all_enrichment$pvalue)
-
-my_enrichment <- all_enrichment[all_enrichment$Pathway %in% keepTerms,]
-my_enrichment <- my_enrichment[my_enrichment$Omic != 'Acetylation',]
-my_enrichment$Pathway[my_enrichment$Pathway == 'Citrate_cycle_tca_cycle'] <- 'Citrate cycle (TCA cycle)'
-my_enrichment$Pathway[my_enrichment$Pathway == 'Toll_like_receptor_cascades'] <- 'Toll-like receptor signaling pathway'
-my_enrichment$Pathway[my_enrichment$Pathway == 'T cell receptor signaling pathway'] <- 'B/T cell receptor signaling pathway'
-
-my_enrichment$Pathway <- factor(my_enrichment$Pathway, levels = rev(c(
-          'B/T cell receptor signaling pathway',
-          'Complement_cascade',
-          'Toll-like receptor signaling pathway',
-          'Wnt signaling pathway',
-          'PI3K-Akt signaling pathway',
-          'Oxidative_phosphorylation',
-          'Mitochondrial_fatty_acid_beta_oxidation',
-          'Citrate cycle (TCA cycle)',
-          'Cholesterol metabolism',
-          'Regulation of lipolysis in adipocytes',
-          'cAMP signaling pathway',
-          'mTOR signaling pathway',
-          'Vascular smooth muscle contraction',
-          'Cytoskeleton in muscle cells',
-          'Hsf1_activation',
-          'Autophagy'
-          )))
-p <- ggplot(my_enrichment, aes(x = Omic, y = Pathway, size = log10, color = Sign)) +
+p <- ggplot(dataPlot, aes(x = Num_Features, y = Accuracy, group = Tissue, color = Tissue)) +
   geom_point() +
-  theme_minimal() +
-  facet_grid(~Factor) +
-  theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust=1)) +
-  xlab('') +
-  ylab('') +
-  scale_colour_gradient(low = 'green3', high = 'red3') +
-  theme(
-    axis.line.x = element_line(colour = "grey50"),
-    axis.line.y = element_line(colour = "grey50")
-  ) +
-  labs(color='NES', size = '-log10(pvalue)')
-
-
+  geom_line() +
+  theme_classic() +
+  ylim(c(min(dataPlot$Accuracy), 1)) +
+  geom_hline(yintercept = 0.8) +
+  geom_hline(yintercept=0.6, linetype='dotted')+
+  facet_wrap(~Tissue, ncol = 4)
 plot(p)
-
-png('../02.Results/03.Multi_omics/Enrichment_factor_plot.png', units = 'in', width = 6, height = 5, res = 300)
-plot(p)
-dev.off()
 ```
+
+
+
+
+## Protein
 
