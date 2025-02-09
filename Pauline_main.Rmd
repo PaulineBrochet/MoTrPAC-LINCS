@@ -20,388 +20,417 @@ output:
 To perform multi-omics integration, using human muscle and blood tissues, in order to characterize the different covariation patterns associated to physical exercise. Then, identify the similarity and differences between the two tissues, and the associated pathways. Compare the muscle results with rat muscles data. Finally, use this data to identify common pathways between physical exercise and LINCS drugs.
 
 
-
-
 --------------------------------------------------------------------------------
-
-```{r, eval = FALSE}
-library(cmapR)
-
-ds_path <- '../../../Downloads/level5_beta_trt_misc_n8283x12328.gctx'
-my_ds <- parse_gctx(ds_path)
-
-my_ds@mat[1:20, 1:5]
-
-my_ds@rid[1:20, 1:5]
-
-```
-
-
-\newline
 
 
 # Prepare working environment
 
 ```{r chunk.Load_libraries, message = FALSE, warning = FALSE}
 # Loading libraries
-
 library(MotrpacHumanPreSuspension)
 library(MotrpacRatTraining6moData)
-
-library(UpSetR)
 library(dplyr)
-library(reticulate)
-library(data.table)
 library(ggplot2)
+library(qs)
+library(patchwork)
+library(data.table)
+library(tidyr)
 ```
 
+# Prepare data
 
+## Human
 
-# Part 1. Human signature
+```{r, message = FALSE, warning = FALSE}
+human_tissue <- list()
 
-## Transcript
+blood <- read.table('../00.Data/01.MoTrPAC/transcriptomics/qc-norm/human-precovid-sed-adu_t04-blood-rna_transcript-rna-seq_qc-norm_log-cpm_v1.0.txt', sep = '\t', header = TRUE, check.names = FALSE)
+muscle <- read.table('../00.Data/01.MoTrPAC/transcriptomics/qc-norm/human-precovid-sed-adu_t06-muscle_transcript-rna-seq_qc-norm_log-cpm_v1.0.txt', sep = '\t', header = TRUE, check.names = FALSE)
+adipose <- read.table('../00.Data/01.MoTrPAC/transcriptomics/qc-norm/human-precovid-sed-adu_t11-adipose_transcript-rna-seq_qc-norm_log-cpm_v1.0.txt', sep = '\t', header = TRUE, check.names = FALSE)
 
-## Protein
+metadata <- read.table('../00.Data/01.MoTrPAC/Control_list.csv', sep = ',', header = TRUE)
+metadata2 <- read.table('../00.Data/01.MoTrPAC/phenotype/curated/data_sets/human-precovid-sed-adu_clinical_biospecimen_ds_crf-curated_v1.txt', sep = '\t', header = TRUE)
+metadata2 <- metadata2[,c('pid', 'vialLabel')]
+metadata2 <- unique(metadata2)
+suppressWarnings(metadata <- left_join(metadata, metadata2))
 
+metadata <- metadata[metadata$timepoint == 'warm-up',]
 
-# Part 2. Rat signature
+human_tissue[['BLOOD']] <- blood
+human_tissue[['MUSCLE']] <- muscle
+human_tissue[['ADIPOSE']] <- adipose
+```
+
+## LINCS 
 
 ```{r}
-rat_tissues <- c('ADRNL', 'BAT', 'BLOOD', 'COLON', 'CORTEX', 'HEART', 'HIPPOC', 'HYPOTH', 'KIDNEY', 'LIVER', 'LUNG', 'OVARY', 'SKMGN', 'SKMVL', 'SMLINT', 'SPLEEN', 'TESTES', 'VENACV', 'WATSC')
+normalized_data <- qread("../02.Results/00.LINCS/01.Signatures/Non_normalized_count_matrix.qs", nthreads = 7)
+normalized_data <- log1p(normalized_data)
+cell_metadata <- read.table('../00.Data/02.LINCS/02.Metadata/Cell_lines_infos_counts.txt', sep = '\t', header = TRUE)
 ```
-
-
-## Transcript
-
-### Load data
-
-```{r, message = FALSE, warnings = FALSE}
-# Gene expression
-rat_transcript_data <- list()
-for(tissue in rat_tissues){
-  file <- paste('TRNSCRPT_', tissue, '_NORM_DATA', sep = '')
-  rat_transcript_data[[tissue]] <- get(file)
-}
-
-for(tissue in names(rat_transcript_data)){
-  data <- rat_transcript_data[[tissue]]
-  rownames(data) <- data$feature_ID
-  data <- data[, 5:ncol(data)]
-  rat_transcript_data[[tissue]] <- data
-}
-
-# Statistical test
-rat_transcript_test <- list()
-for(tissue in rat_tissues){
-  file <- paste('TRNSCRPT_', tissue, '_DA', sep = '')
-  rat_transcript_test[[tissue]] <- get(file)
-}
-```
-
-### Correlation between feature and VO2 max
 
 ```{r}
-metadata <- PHENO
-metadata$Sample_ID <- rownames(metadata)
-metadata <- unique(metadata[, c('Sample_ID', 'group', 'sex', 'vo2.max.test.vo2_max_1', 'vo2.max.test.vo2_max_2')])
+gene_metadata <- read.table('../00.Data/02.LINCS/00.Raw_data/geneinfo_beta.txt', sep = '\t', header = TRUE)
+rownames(gene_metadata) <- gene_metadata$gene_id
+gene_metadata <- gene_metadata[rownames(normalized_data),]
+rownames(normalized_data) <- gene_metadata$ensembl_id
 ```
+
+```{r, message = FALSE, warning = FALSE}
+human_tissue_ok <- list()
+for(i in names(human_tissue)){
+  data <- human_tissue[[i]]
+  suppressWarnings(data <- left_join(data, HUMAN_FEATURE_TO_GENE[, c('feature_id', 'ensembl_gene')]))
+  data <- data[data$ensembl_gene %in% rownames(normalized_data),]
+  rownames(data) <- data$ensembl_gene
+  data$feature_id <- data$ensembl_gene <- NULL
+  human_tissue_ok[[i]] <- data
+}
+```
+
+# LINCS cell lines and MoTrPAC tissue association
+
+Here I just computed the mean gene expression per cell line and per tissue, and compute the correlation between them.
+
+## Human
 
 ```{r, eval = FALSE}
-correlation_test <- function(x, covariable){
-  test <- cor.test(x, covariable, method = 'pearson')
-  return(c(correlation = test$estimate, p_value = test$p.value))
+# Lincs aggregate
+lincs_transpose <- as.data.frame(t(normalized_data))
+lincs_transpose$inst_id <- rownames(lincs_transpose)
+lincs_transpose <- left_join(lincs_transpose, cell_metadata[, c('inst_id', 'cell_id')])
+lincs_transpose$inst_id <- NULL
+cell_line_aggregated <- aggregate(. ~ cell_id, data = lincs_transpose, FUN = mean)
+rownames(cell_line_aggregated) <- cell_line_aggregated$cell_id
+cell_line_aggregated$cell_id <- NULL
+cell_line_aggregated <- data.frame(t(cell_line_aggregated))
+```
+
+```{r, message = FALSE, warning = FALSE}
+cell_line_aggregated <- read.table('../02.Results/00.LINCS/01.Signatures/LINCS_aggregates.txt', sep = '\t', header = TRUE)
+```
+
+```{r, message = FALSE, warnings = FALSE}
+# Function to compute correlation and p-value
+correlation_test <- function(cell_lines, tissue) {
+  result <- cor.test(cell_lines, tissue, method = "spearman", use = "pairwise.complete.obs")
+  return(c(correlation = result$estimate, p_value = result$p.value))
 }
 
-correlation_VO2_rat <- list()
-
-
-
-for(tissue in names(rat_transcript_data)){
-  data <- rat_transcript_data[[tissue]]
+tissue_lincs_correlation <- list()
+for(i in names(human_tissue_ok)){
+  data <- human_tissue_ok[[i]]
+  commonGenes <- intersect(rownames(data), rownames(cell_line_aggregated))
+  data <- data[commonGenes,]
+  data <- data[,colnames(data) %in% metadata$vialLabel]
+  data$Mean <- rowMeans(data)
   
-  ## Male
+  lincs <- cell_line_aggregated[commonGenes,]
   
-  # VO2 max 1
-  phenotype <- metadata[metadata$Sample_ID %in% colnames(data),]
-  phenotype <- phenotype[!is.na(phenotype$vo2.max.test.vo2_max_1),]
-  phenotype <- phenotype[phenotype$sex == 'male',]
-  if(nrow(phenotype) > 0){
-    expression_table <- data[,phenotype$Sample_ID]
-    VO2_max <- phenotype$vo2.max.test.vo2_max_1
-    
-    test <- apply(expression_table, 1, function(x) correlation_test(x, VO2_max))
-    test <- data.frame(t(test))
-    test$feature_ID <- rownames(test)
-    test$padj <- p.adjust(test$p_value, method = 'BH')
-    
-    correlation_VO2_rat[[tissue]][['VO2_max_day1']][['male']] <- test
+  suppressWarnings(cor_results <- apply(lincs, 2, function(x) correlation_test(x, data$Mean)))
+  cor_results_df <- as.data.frame(t(cor_results))
+
+  cor_results_df$cell_id <- rownames(cor_results_df)
+  cor_results_df <- left_join(cor_results_df, cell_metadata[, c('cell_id', 'primary_site')])
+  tissue_lincs_correlation[[i]] <- cor_results_df
+}
+```
+
+```{r, message = FALSE, warning = FALSE}
+# For each tissue, print top-10 associations
+dataPlot <- data.frame()
+for(i in names(tissue_lincs_correlation)){
+  data <- tissue_lincs_correlation[[i]]
+  data <- data[order(data$correlation.rho, decreasing = TRUE),]
+  data <- unique(data)
+  data$adjusted_pvalue <- p.adjust(data$p_value, method = 'BH')
+  data$Tissue <- rep(i, nrow(data))
+  data <- data[1:10,]
+  dataPlot <- rbind(dataPlot, data)
+}
+
+dataPlot$Tissue_cell_line <- paste(dataPlot$primary_site, ' (', dataPlot$cell_id, ')', sep = '')
+dataPlot <- dataPlot[order(dataPlot$Tissue_cell_line, decreasing = TRUE),]
+dataPlot$Tissue_cell_line <- factor(dataPlot$Tissue_cell_line, levels = unique(dataPlot$Tissue_cell_line))
+dataPlot$Log <- -log10(dataPlot$adjusted_pvalue)
+p <- ggplot(dataPlot, aes(x = Tissue, y = Tissue_cell_line, size = Log, color = correlation.rho)) +
+  geom_point() +
+  theme_classic() +
+  scale_size_continuous(name = "-log10(adjusted p_value)", range = c(2, 8)) +
+  scale_color_gradient(name = "Spearman Correlation", low = "grey", high = "blue")
+
+plot(p)
+```
+
+## Rat
+
+```{r, message = FALSE, warning=FALSE}
+tissues <- c('ADRNL', 'BAT', 'BLOOD', 'COLON', 'CORTEX', 'HEART', 'HIPPOC', 'HYPOTH', 'KIDNEY', 'LIVER', 'LUNG', 'OVARY', 'SKMGN', 'SKMVL', 'SMLINT', 'SPLEEN', 'TESTES', 'VENACV', 'WATSC')
+
+rat_norm <- list()
+for(i in tissues){
+  data <- paste('TRNSCRPT_', i, '_NORM_DATA', sep = '') 
+  data <- get(data) # 17444
+  colnames(data)[colnames(data) == 'feature_ID'] <- 'RAT_ENSEMBL_ID'
+  suppressWarnings(data <- left_join(data, RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_ENSEMBL_ID')]))
+  colnames(data)[colnames(data) == 'HUMAN_ORTHOLOG_ENSEMBL_ID'] <- 'feature_id'
+  suppressWarnings(data <- left_join(data, HUMAN_FEATURE_TO_GENE[, c('feature_id', 'ensembl_gene')]))
+  data <- data[!is.na(data$ensembl_gene),] # 13760
   
-    # VO2 max 2
-    phenotype <- metadata[metadata$Sample_ID %in% colnames(data),]
-    phenotype <- phenotype[!is.na(phenotype$vo2.max.test.vo2_max_2),]
-    phenotype <- phenotype[phenotype$sex == 'male',]
-    expression_table <- data[,phenotype$Sample_ID]
-    VO2_max <- phenotype$vo2.max.test.vo2_max_2
-    
-    test <- apply(expression_table, 1, function(x) correlation_test(x, VO2_max))
-    test <- data.frame(t(test))
-    test$feature_ID <- rownames(test)
-    test$padj <- p.adjust(test$p_value, method = 'BH')
-    
-    correlation_VO2_rat[[tissue]][['VO2_max_day2']][['male']] <- test
+  data <- data[data$ensembl_gene %in% rownames(cell_line_aggregated),]
+  data$feature <- data$RAT_ENSEMBL_ID <- data$tissue <- data$assay <- data$feature_id <- NULL
+  data <- aggregate(. ~ ensembl_gene, data = data, FUN = mean)
+  rownames(data) <- data$ensembl_gene # 938, we lose 40 genes
+  
+  data <- data[,colnames(data) %in% PHENO$viallabel[PHENO$group == 'control']]
+  data$MeanMale <- rowMeans(data[, colnames(data)  %in% PHENO$viallabel[PHENO$sex == 'male']])
+  data$MeanFemale <- rowMeans(data[, colnames(data)  %in% PHENO$viallabel[PHENO$sex == 'female']])
+  
+  rat_norm[[i]] <- data
+}
+```
+
+```{r, message = FALSE, warnings = FALSE}
+# Function to compute correlation and p-value
+correlation_test <- function(cell_lines, tissue) {
+  result <- cor.test(cell_lines, tissue, method = "spearman", use = "pairwise.complete.obs")
+  return(c(correlation = result$estimate, p_value = result$p.value))
+}
+
+tissue_lincs_correlation_rat <- list()
+for(i in names(rat_norm)){
+  data <- rat_norm[[i]]
+  commonGenes <- intersect(rownames(data), rownames(cell_line_aggregated))
+  data <- data[commonGenes,]
+  
+  lincs <- cell_line_aggregated[commonGenes,]
+  
+  if(i != 'OVARY'){
+      suppressWarnings(cor_results_male <- apply(lincs, 2, function(x) correlation_test(x, data$MeanMale)))
+      cor_results_df_male <- as.data.frame(t(cor_results_male))
+      cor_results_df_male$cell_id <- rownames(cor_results_df_male)
+      colnames(cor_results_df_male)[1:2] <- c('Corr_male', 'pvalue_male')
   }
-  ## Female
-  
-  # VO2 max 1
-  phenotype <- metadata[metadata$Sample_ID %in% colnames(data),]
-  phenotype <- phenotype[!is.na(phenotype$vo2.max.test.vo2_max_1),]
-  phenotype <- phenotype[phenotype$sex == 'female',]
-  if(nrow(phenotype) > 0){
-    expression_table <- data[,phenotype$Sample_ID]
-    VO2_max <- phenotype$vo2.max.test.vo2_max_1
-    
-    test <- apply(expression_table, 1, function(x) correlation_test(x, VO2_max))
-    test <- data.frame(t(test))
-    test$feature_ID <- rownames(test)
-    test$padj <- p.adjust(test$p_value, method = 'BH')
-    
-    correlation_VO2_rat[[tissue]][['VO2_max_day1']][['female']] <- test
-  
-    # VO2 max 2
-    phenotype <- metadata[metadata$Sample_ID %in% colnames(data),]
-    phenotype <- phenotype[!is.na(phenotype$vo2.max.test.vo2_max_2),]
-    phenotype <- phenotype[phenotype$sex == 'female',]
-    expression_table <- data[,phenotype$Sample_ID]
-    VO2_max <- phenotype$vo2.max.test.vo2_max_2
-    
-    test <- apply(expression_table, 1, function(x) correlation_test(x, VO2_max))
-    test <- data.frame(t(test))
-    test$feature_ID <- rownames(test)
-    test$padj <- p.adjust(test$p_value, method = 'BH')
-    
-    correlation_VO2_rat[[tissue]][['VO2_max_day2']][['female']] <- test
+
+  if(i != 'TESTES'){
+    suppressWarnings(cor_results_female <- apply(lincs, 2, function(x) correlation_test(x, data$MeanFemale)))
+    cor_results_df_female <- as.data.frame(t(cor_results_male))
+    cor_results_df_female$cell_id <- rownames(cor_results_df_female)
+    colnames(cor_results_df_female)[1:2] <- c('Corr_female', 'pvalue_female')
   }
-}
-saveRDS(correlation_VO2_rat, '../02.Results/02.Rat/01.Correlation_VO2/Correlation_VO2_rat.RDS')
-```
-
-```{r}
-correlation_VO2_rat <- readRDS('../02.Results/02.Rat/01.Correlation_VO2/Correlation_VO2_rat.RDS')
-```
-
-#### VO2 max day 1
-
-##### Male 
-
-```{r, fig.height=10, fig.width=7}
-correlated_features <- list()
-for(tissue in names(correlation_VO2_rat)){
-  data <- correlation_VO2_rat[[tissue]]$VO2_max_day1$male
-  if(!is.null(data)){
-    data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
-    correlated_features[[tissue]] <- data$feature_ID
-  }
-}
-
-upset(fromList(correlated_features), nset = length(correlated_features))
-```
-
-##### Female 
-
-```{r, fig.height=10, fig.width=7}
-correlated_features <- list()
-for(tissue in names(correlation_VO2_rat)){
-  data <- correlation_VO2_rat[[tissue]]$VO2_max_day1$female
-  if(!is.null(data)){
-    data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
-    correlated_features[[tissue]] <- data$feature_ID
-  }
-}
-
-upset(fromList(correlated_features), nset = length(correlated_features))
-```
-
-
-#### VO2 max day 2
-
-##### Male 
-
-```{r, fig.height=10, fig.width=7}
-correlated_features <- list()
-for(tissue in names(correlation_VO2_rat)){
-  data <- correlation_VO2_rat[[tissue]]$VO2_max_day2$male
-  if(!is.null(data)){
-    data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
-    correlated_features[[tissue]] <- data$feature_ID
-  }
-}
-
-upset(fromList(correlated_features), nset = length(correlated_features))
-```
-
-##### Female 
-
-```{r, fig.height=10, fig.width=7}
-correlated_features <- list()
-for(tissue in names(correlation_VO2_rat)){
-  data <- correlation_VO2_rat[[tissue]]$VO2_max_day2$female
-  if(!is.null(data)){
-    data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
-    correlated_features[[tissue]] <- data$feature_ID
-  }
-}
-
-upset(fromList(correlated_features), nset = length(correlated_features))
-```
-
-
-### Select all the features which may be affecting by training with statistical tests (selection FDR or timepoint test)
-
-```{r, fig.height=8, fig.width=7}
-selected_features <- list()
-for(tissue in names(rat_transcript_test)){
-  data <- rat_transcript_test[[tissue]]
-  data <- data[which((data$p_value <= 0.05 & abs(data$logFC) >= 0.58) | data$selection_fdr <= 0.05),]
-  features <- unique(data$feature_ID)
-  selected_features[[tissue]] <- features
-}
-
-stats <- data.frame()
-for(tissue in names(selected_features)){
-  features_cor <- c()
   
-  # Add correlation VO2 max 1
-  data <- correlation_VO2_rat[[tissue]]$VO2_max_day1$male
-  data2 <- correlation_VO2_rat[[tissue]]$VO2_max_day1$female
-  data <- rbind(data, data2)
-  data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
-  features_cor <- c(features_cor, data$feature_ID)
-  
-  # Add correlation VO2 max 2
-  data <- correlation_VO2_rat[[tissue]]$VO2_max_day2$male
-  data2 <- correlation_VO2_rat[[tissue]]$VO2_max_day2$female
-  data <- rbind(data, data2)
-  data <- data[which(abs(data$correlation.cor) >= 0.6 & data$p_value <= 0.05),]
-  features_cor <- unique(c(features_cor, data$feature_ID))
-  
-  total <- unique(c(selected_features[[tissue]], features_cor))
-  tmp <- data.frame(Tissue = tissue, 
-                    Nb_features_training = length(selected_features[[tissue]]),
-                    Nb_features_VO2 = length(features_cor),
-                    Total = length(total))
-  stats <- rbind(stats, tmp)
-  
-  selected_features[[tissue]] <- total
+  if(i != 'OVARY' & i != 'TESTES'){
+      suppressWarnings(cor_results_df <- left_join(cor_results_df_male, cor_results_df_female))
+      suppressWarnings(cor_results_df <- left_join(cor_results_df, cell_metadata[, c('cell_id', 'primary_site')]))
+  } else if(i == 'OVARY'){
+    suppressWarnings(cor_results_df <- left_join(cor_results_df_female, cell_metadata[, c('cell_id', 'primary_site')]))
+  } else{
+    suppressWarnings(cor_results_df <- left_join(cor_results_df_male, cell_metadata[, c('cell_id', 'primary_site')]))
+  }
+
+  tissue_lincs_correlation_rat[[i]] <- cor_results_df
 }
-
-knitr::kable(stats)
-
-upset(fromList(selected_features), nset = length(selected_features), order.by = 'freq')
 ```
 
-
-### Create a signature for chronic exercise (w = 8), with logistic regression, per sex
-
-```{r}
-# Prepare and write the files
-for(tissue in names(rat_transcript_data)){
-  data <- rat_transcript_data[[tissue]]
-  data <- data[selected_features[[tissue]],]
-  data <- data.frame(t(data))
-  data$Sample_ID <- rownames(data)
-  suppressWarnings(data <- left_join(data, metadata))
-  rownames(data) <- data$Sample_ID
-  myData <- data
+```{r, message = FALSE, warning = FALSE, fig.height=10, fig.width=10}
+# For each tissue, print top-10 associations
+dataPlotMale <- data.frame()
+dataPlotFemale <- data.frame()
+for(i in names(tissue_lincs_correlation_rat)){
   # Male
-  data <- data[data$sex == 'male',]
-  if(nrow(data) > 1){
-    data$Sample_ID <- data$sex <- data$vo2.max.test.vo2_max_1 <- data$vo2.max.test.vo2_max_2 <- NULL
-    data$group <- substr(data$group, 1, 1)
-    data$group[data$group == 'c'] <- 0
-    data$group <- as.numeric(data$group)
-    data <- data[data$group %in% c(0, 8),]
-    data <- data[order(data$group),]
-    data$group <- ifelse(data$group == 0, 'control', 'training')
-    write.csv(data, paste('../02.Results/02.Rat/04.Files_for_REF_LR/', tissue, '_male.csv', sep = ''), row.names=FALSE)
+  data <- tissue_lincs_correlation_rat[[i]]
+  if('Corr_male' %in% colnames(data)){
+    data <- data[order(data$Corr_male, decreasing = TRUE),]
+    data$adjusted_pvalue <- p.adjust(data$pvalue_male, method = 'BH')
+    data$Tissue <- rep(i, nrow(data))
+    data <- data[, c('Corr_male', 'adjusted_pvalue', 'cell_id', 'primary_site', 'Tissue')]
+    data <- unique(data)
+    data <- data[1:10,]
+    dataPlotMale <- rbind(dataPlotMale, data)
   }
+
   # Female
-  data <- myData
-  data <- data[data$sex == 'female',]
-  if(nrow(data) > 1){
-    data$Sample_ID <- data$sex <- data$vo2.max.test.vo2_max_1 <- data$vo2.max.test.vo2_max_2 <- NULL
-    data$group <- substr(data$group, 1, 1)
-    data$group[data$group == 'c'] <- 0
-    data <- data[data$group %in% c(0, 8),]
-    data <- data[order(data$group),]
-    data$group <- ifelse(data$group == 0, 'control', 'training')
-    write.csv(data, paste('../02.Results/02.Rat/04.Files_for_REF_LR/', tissue, '_female.csv', sep = ''), row.names=FALSE)
-  }
-}
-```
-
-#### Male
-
-```{r, fig.height = 6, eval = FALSE}
-dataPlot <- data.frame()
-for(tissue in names(rat_transcript_data)){
-  file <- paste('../02.Results/02.Rat/04.Files_for_REF_LR/', tissue, '_male_RFE_accuracy.csv', sep = '')
-  if(file.exists(file)){
-    rfe <- read.table(file, sep = ',', header = TRUE)
-    rfe <- unique(rfe[, 2:3])
-    rfe$Tissue <- rep(tissue, nrow(rfe))
-    dataPlot <- rbind(dataPlot, rfe)
+  data <- tissue_lincs_correlation_rat[[i]]
+  if('Corr_female' %in% colnames(data)){
+    data <- data[order(data$Corr_female, decreasing = TRUE),]
+    data$adjusted_pvalue <- p.adjust(data$pvalue_female, method = 'BH')
+    data$Tissue <- rep(i, nrow(data))
+    data <- data[, c('Corr_female', 'adjusted_pvalue', 'cell_id', 'primary_site', 'Tissue')]
+    data <- unique(data)
+    data <- data[1:10,]
+    dataPlotFemale <- rbind(dataPlotFemale, data)
   }
 }
 
-data_last <- dataPlot %>%
-  group_by(Tissue) %>%
-  filter(Num_Features == min(Num_Features)) %>%
-  ungroup()
-
-p <- ggplot(dataPlot, aes(x = Num_Features, y = R2_Score, group = Tissue, color = Tissue)) +
+# Plot male
+dataPlotMale$Tissue_cell_line <- paste(dataPlotMale$primary_site, ' (', dataPlotMale$cell_id, ')', sep = '')
+dataPlotMale <- dataPlotMale[order(dataPlotMale$Tissue_cell_line, decreasing = TRUE),]
+dataPlotMale$Tissue_cell_line <- factor(dataPlotMale$Tissue_cell_line, levels = unique(dataPlotMale$Tissue_cell_line))
+dataPlotMale$Log <- -log10(dataPlotMale$adjusted_pvalue)
+p <- ggplot(dataPlotMale, aes(x = Tissue, y = Tissue_cell_line, size = Log, color = Corr_male)) +
   geom_point() +
-  geom_line() +
   theme_classic() +
-  ylim(c(min(dataPlot$R2_Score), 1)) +
-  geom_text_repel(data = data_last, aes(label = Tissue), 
-                  max.overlaps = 100,   # Limit the number of overlaps to avoid clutter
-                  direction = "y") +   # Control text direction (optional)
-  geom_hline(yintercept = 0.8)
+  scale_size_continuous(name = "-log10(adjusted p_value)", range = c(2, 8)) +
+  scale_color_gradient(name = "Spearman Correlation", low = "grey", high = "blue") +
+  ggtitle('Male') +
+  theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust=1))
+plot(p)
+
+# Plot female
+dataPlotFemale$Tissue_cell_line <- paste(dataPlotFemale$primary_site, ' (', dataPlotFemale$cell_id, ')', sep = '')
+dataPlotFemale <- dataPlotFemale[order(dataPlotFemale$Tissue_cell_line, decreasing = TRUE),]
+dataPlotFemale$Tissue_cell_line <- factor(dataPlotFemale$Tissue_cell_line, levels = unique(dataPlotFemale$Tissue_cell_line))
+dataPlotFemale$Log <- -log10(dataPlotFemale$adjusted_pvalue)
+p <- ggplot(dataPlotFemale, aes(x = Tissue, y = Tissue_cell_line, size = Log, color = Corr_female)) +
+  geom_point() +
+  theme_classic() +
+  scale_size_continuous(name = "-log10(adjusted p_value)", range = c(2, 8)) +
+  scale_color_gradient(name = "Spearman Correlation", low = "grey", high = "blue") +
+  ggtitle('Female') +
+  theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust=1))
 plot(p)
 ```
 
-#### Female
+# Drug-exercise association
 
-```{r, fig.height = 6}
-dataPlot <- data.frame()
-for(tissue in names(rat_transcript_data)){
-  file <- paste('../02.Results/02.Rat/04.Files_for_REF_LR/', tissue, '_female_RFE_accuracy.csv', sep = '')
-  if(file.exists(file)){
-    rfe <- read.table(file, sep = ',', header = TRUE)
-    rfe <- unique(rfe[, 2:3])
-    rfe$Tissue <- rep(tissue, nrow(rfe))
-    dataPlot <- rbind(dataPlot, rfe)
+For now, I just try with male rat muscle tissue (SKMGN). According to the LINCS cell lines - MoTrPAC tissue association, I used the following cell lines :
+
+- SKB
+
+- SKL.C
+
+```{r}
+# Check the compounds
+compounds_SKB <- cell_metadata[cell_metadata$cell_id == 'SKB',]
+compounds_SKL.C <- cell_metadata[cell_metadata$cell_id == 'SKL.C',]
+print(paste('The cell line SKB contains expression profile for ', length(unique(compounds_SKB$pert_id)), ' compounds', sep = ''))
+print(paste('The cell line SKL.C contains expression profile for ', length(unique(compounds_SKL.C$pert_id)), ' compounds', sep = ''))
+print(paste('A total of ', length(intersect(compounds_SKB$pert_id, compounds_SKL.C$pert_id)), ' compoounds are shared by the two cell lines', sep = ''))
+```
+
+To test the different methods, I focused on SKL.C data (less compounds, faster computational time).
+
+## Method 1: General correlation between FC
+
+```{r}
+# Get rat DA files
+tissues <- c('ADRNL', 'BAT', 'BLOOD', 'COLON', 'CORTEX', 'HEART', 'HIPPOC', 'HYPOTH', 'KIDNEY', 'LIVER', 'LUNG', 'OVARY', 'SKMGN', 'SKMVL', 'SMLINT', 'SPLEEN', 'TESTES', 'VENACV', 'WATSC')
+
+rat_FC <- list()
+for(i in tissues){
+  data <- paste('TRNSCRPT_', i, '_DA', sep = '') 
+  data <- get(data) # 17444
+  data$Phenotype <- paste(data$sex, data$comparison_group, sep = '_')
+  data <- data[, c('feature_ID', 'Phenotype', 'logFC')]
+  data <- data %>% pivot_wider(names_from = Phenotype, values_from = logFC)
+  data <- data.frame(data)
+  
+  colnames(data)[colnames(data) == 'feature_ID'] <- 'RAT_ENSEMBL_ID'
+  suppressWarnings(data <- left_join(data, RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_ENSEMBL_ID')]))
+  colnames(data)[colnames(data) == 'HUMAN_ORTHOLOG_ENSEMBL_ID'] <- 'feature_id'
+  suppressWarnings(data <- left_join(data, HUMAN_FEATURE_TO_GENE[, c('feature_id', 'ensembl_gene')]))
+  data <- data[!is.na(data$ensembl_gene),] # 13760
+  
+  data <- data[data$ensembl_gene %in% rownames(cell_line_aggregated),]
+  data$RAT_ENSEMBL_ID <- data$feature_id <- NULL
+  data <- aggregate(. ~ ensembl_gene, data = data, FUN = mean)
+  rownames(data) <- data$ensembl_gene # 938, we lose 40 genes
+  data$ensembl_gene <- NULL
+  
+  rat_FC[[i]] <- data
+}
+```
+
+```{r}
+# Step 0. Read the cell line file and normalize the expression
+cell_line <- 'SKL.C'
+cell_line_count <- data.frame(fread(paste('../00.Data/02.LINCS/03.Cell_lines_raw_counts_expression/', cell_line, '.csv', sep = ''), sep = ',', header = TRUE), check.names = FALSE)
+colnames(cell_line_count)[1] <- 'gene_id'
+suppressWarnings(cell_line_count <- left_join(cell_line_count, gene_metadata[, c('gene_id', 'ensembl_id')]))
+rownames(cell_line_count) <- cell_line_count$ensembl_id
+cell_line_count$ensembl_id <- cell_line_count$gene_id <- NULL
+cell_line_norm <- log1p(cell_line_count)
+
+# Step 1. Generate FC per compound concentration
+lincs_compounds <- list()
+
+## 1.1. Generate mean value for controls
+control_cells <-  cell_metadata$inst_id[cell_metadata$cell_id == cell_line & cell_metadata$pert_id == 'DMSO']
+cell_line_norm_ctrl <- cell_line_norm[, control_cells]
+cell_line_norm_ctrl$Mean <- rowMeans(cell_line_norm_ctrl)
+
+## 1.2. Generate mean value for each compound and each dose
+mean_case <- data.frame(Gene = rownames(cell_line_norm))
+for(compound in unique(compounds_SKL.C$pert_id)){
+  if(compound != 'DMSO'){
+    compound_cell <- cell_metadata[cell_metadata$cell_id == cell_line & cell_metadata$pert_id == compound,]
+    for(dose in unique(compound_cell$pert_dose)){
+      cell_id_selected <- compound_cell$inst_id[compound_cell$pert_dose == dose]
+      cell_line_norm_case <- cell_line_norm[, cell_id_selected]
+      if(class(cell_line_norm_case) == 'numeric'){
+        mean_case <- cbind(mean_case, cell_line_norm_case)
+        colnames(mean_case)[ncol(mean_case)] <- paste(compound, dose, sep = '_')
+      }
+      else{
+        cell_line_norm_case$Mean <- rowMeans(cell_line_norm_case)
+        mean_case <- cbind(mean_case, cell_line_norm_case[, 'Mean'])
+        colnames(mean_case)[ncol(mean_case)] <- paste(compound, dose, sep = '_')
+      }
+    }
   }
 }
+rownames(mean_case) <- mean_case$Gene
+mean_case$Gene <- NULL
 
-data_last <- dataPlot %>%
-  group_by(Tissue) %>%
-  filter(Num_Features == min(Num_Features)) %>%
-  ungroup()
+# 2. Compute the fold change
+fold_change_lincs <- data.frame(matrix(ncol = length(colnames(mean_case)), nrow = nrow(mean_case)))
+colnames(fold_change_lincs) <- colnames(mean_case)
+for(case in colnames(mean_case)){
+  fc <- mean_case[[case]] / cell_line_norm_ctrl$Mean
+  log2FC <- log2(fc)
+  fold_change_lincs[[case]] <- log2FC
+}
+rownames(fold_change_lincs) <- rownames(mean_case)
 
-p <- ggplot(dataPlot, aes(x = Num_Features, y = Accuracy, group = Tissue, color = Tissue)) +
-  geom_point() +
-  geom_line() +
-  theme_classic() +
-  ylim(c(min(dataPlot$Accuracy), 1)) +
-  geom_hline(yintercept = 0.8) +
-  geom_hline(yintercept=0.6, linetype='dotted')+
-  facet_wrap(~Tissue, ncol = 4)
-plot(p)
+# 3. Compute correlation between each LINCS FC and each PASS1b heart FC
+pass1b <- rat_FC$SKMGN
+common_genes <- intersect(rownames(fold_change_lincs), rownames(pass1b))
+
+pass1b <- pass1b[common_genes,]
+fold_change_lincs <- fold_change_lincs[common_genes,]
+
+pass1b <- pass1b[, c('male_1w', 'male_2w', 'male_4w', 'male_8w')]
+
+# Initialize an empty dataframe to store the correlation results
+cor_results <- data.frame(matrix(ncol = 4))
+colnames(cor_results) <- c('Compound', 'PASS1b', 'Correlation', 'pvalue')
+# Loop through each column of fold_change_lincs
+for (col_fc in colnames(fold_change_lincs)) {
+  # Loop through each column of pass1b
+  for (col_pass1b in colnames(pass1b)) {
+    
+    # Compute the correlation and p-value
+    cor_test <- cor.test(fold_change_lincs[[col_fc]], pass1b[[col_pass1b]])
+    
+    # Store the results in the dataframe
+    cor_test <- data.frame(
+      fold_change_column = col_fc,
+      pass1b_column = col_pass1b,
+      correlation = cor_test$estimate,
+      p_value = cor_test$p.value
+    )
+    colnames(cor_test) <- c('Compound', 'PASS1b', 'Correlation', 'pvalue')
+    cor_results <- rbind(cor_results, cor_test)
+    
+  }
+}
 ```
 
 
+## Method 2: Gene-gene network correlation/fusion (WGCNA?)
 
+## Method 3: Matrix-factorization based approach (NMF, CCA)
 
-## Protein
+## Method 4: Clustering (PCA, UMAP)?
 
+# Method 5: Trends clustering?

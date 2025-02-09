@@ -7,11 +7,13 @@ from sklearn.model_selection import train_test_split
 import os
 
 # Define the path to your data
-path = '/Users/paulinebrochet/Desktop/MoTrPAC_LINCS/02.Results/02.Rat/04.Files_for_REF_LR/'
+path = '/Users/paulinebrochet/Desktop/MoTrPAC_LINCS/02.Results/02.Rat/02.Files_for_RFE/'
+path_results = '/Users/paulinebrochet/Desktop/MoTrPAC_LINCS/02.Results/02.Rat/03.RFE_results/'
 
 list_tissues = ['ADRNL', 'BAT', 'BLOOD', 'COLON', 'CORTEX', 'HEART', 'HIPPOC', 'HYPOTH', 'KIDNEY', 'LIVER', 'LUNG', 'OVARY', 'SKMGN', 'SKMVL', 'SMLINT', 'SPLEEN', 'TESTES', 'VENACV', 'WATSC']
 
-sex = 'female'
+sex = 'male'
+test = 'training'
 
 # Define the function to apply RFE, fit the logistic regression model, and calculate accuracy
 def apply_rfe(tissue, X, y, n_features):
@@ -40,7 +42,7 @@ def apply_rfe(tissue, X, y, n_features):
 
 # Iterate over tissues
 for tissue in list_tissues:
-    file = path + tissue + '_' + sex + '.csv'
+    file = path + tissue + '_' + test + '_' + sex + '.csv'
     if os.path.exists(file):
 
         data = pd.read_csv(file)
@@ -50,11 +52,11 @@ for tissue in list_tissues:
 
         # Run RFE in parallel for selecting different numbers of features
         result = Parallel(n_jobs=6)(delayed(apply_rfe)(tissue, X, y, n_features)
-                                    for n_features in [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000])  # Adjust n_features as needed
+                                    for n_features in [20, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000])  # Adjust n_features as needed
         
         # Flatten the results
         selected_features_df = [item for sublist in result for item in sublist]
 
         # Convert the results into a DataFrame and save
         selected_features_df = pd.DataFrame(selected_features_df, columns=["Feature", "Num_Features", "Accuracy"])
-        selected_features_df.to_csv(path + tissue + '_' + sex + '_RFE_accuracy.csv', index=False)
+        selected_features_df.to_csv(path_results + tissue + '_' + test + '_' + sex + '_RFE_accuracy.csv', index=False)
