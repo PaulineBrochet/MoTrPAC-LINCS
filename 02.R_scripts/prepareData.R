@@ -1,8 +1,8 @@
 library(data.table)
 library(dplyr)
 library(tidyr)
-library(tools)  # Add this line to load the tools package
-
+library(tools)
+library(purrr)  # Required for vectorized operations
 
 compute_zscore <- function(expression_data_file, metadata_file, data_type, output_file) {
     print(paste("Running compute_zscore with data_type:", data_type))
@@ -12,7 +12,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     }
 
     # Read expression data
-    ext <- file_ext(expression_data_file)
+    ext <- tools::file_ext(expression_data_file)
     sep_char <- ifelse(ext == 'csv', ',', '\t')
     data <- fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE)
 
@@ -23,7 +23,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     }
 
     # Read metadata
-    ext_meta <- file_ext(metadata_file)
+    ext_meta <- tools::file_ext(metadata_file)
     sep_meta <- ifelse(ext_meta == 'csv', ',', '\t')
     metadata <- fread(metadata_file, sep = sep_meta, header = TRUE, check.names = FALSE)
 
@@ -50,26 +50,30 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     # Initialize Z-score matrix
     z_scores_matrix <- data.table(Gene_ID = rownames(data))
 
-    # Efficiently compute case means and z-scores using dplyr
+    # Efficiently compute case means and z-scores using dplyr and purrr
     case_metadata <- metadata %>%
         filter(Group != "control") %>%
         group_by(Group, Covariables, Sex) %>%
         summarise(case_samples = list(Sample), .groups = "drop")
 
+    # Compute z-scores correctly for each case group
     case_metadata <- case_metadata %>%
-        rowwise() %>%
         mutate(
-            case_mean = ifelse(
-                length(intersect(colnames(data), unlist(case_samples))) > 0,
-                rowMeans(data[, colnames(data) %in% unlist(case_samples), with = FALSE], na.rm = TRUE),
-                NA
-            ),
-            z_scores = (case_mean - control_mean) / control_sd
+            case_mean = map(case_samples, function(samples) {
+                sample_cols <- intersect(colnames(data), unlist(samples))
+                if (length(sample_cols) > 0) {
+                    rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE)
+                } else {
+                    rep(NA, length(control_mean))
+                }
+            }),
+            z_scores = map(case_mean, ~ (.x - control_mean) / control_sd)
         ) %>%
         select(Group, Covariables, Sex, z_scores)
 
-    # Reshape into wide format
+    # Convert z-score list into a dataframe and reshape it
     z_scores_wide <- case_metadata %>%
+        unnest(z_scores) %>%
         pivot_wider(names_from = c(Sex, Group, Covariables), values_from = z_scores)
 
     # Merge with Gene_ID and save output
