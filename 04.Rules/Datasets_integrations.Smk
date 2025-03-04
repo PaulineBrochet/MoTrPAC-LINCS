@@ -6,7 +6,7 @@ from parse_snakemake_inputs import get_expression_path
 # Rule to compute Z-scores
 rule compute_z_scores:
     input:
-        expression_data_file=get_expression_path,  # Uses function to select correct file
+        expression_data_file=lambda wildcards: get_expression_path(wildcards, config),  # Pass config here
         metadata_file=lambda wildcards: (
             f"{config['path']['data']['LINCS']['metadata']}" 
             if wildcards.dataset == "LINCS" 

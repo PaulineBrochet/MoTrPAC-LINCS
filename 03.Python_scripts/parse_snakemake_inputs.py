@@ -20,13 +20,13 @@ def get_bulk(wildcards):
 def get_bulk_gse_map():
     return dict(zip(df_associations["Bulk_data"], df_associations["Origine_bulk"]))
 
-# Function to determine the correct expression file path
-def get_expression_path(wildcards):
+# Function to determine the correct expression file path (NOW REQUIRES `config`)
+def get_expression_path(wildcards, config):
     bulk_gse_map = get_bulk_gse_map()  # Get the mapping between bulk data and GSE datasets
 
     # If LINCS, use normal structure
     if wildcards.dataset == "LINCS":
-        base_path = config['path']['data'][wildcards.dataset]['expression_data'].rstrip("/")
+        base_path = config['path']['data']['LINCS']['expression_data'].rstrip("/")
         txt_path = f"{base_path}/{wildcards.value}.txt"
         csv_path = f"{base_path}/{wildcards.value}.csv"
 
