@@ -1,0 +1,235 @@
+---
+output: html_document
+      
+---
+
+## LINCS 
+
+```{r}
+normalized_data <- qread("../02.Results/00.LINCS/01.Signatures/Non_normalized_count_matrix.qs", nthreads = 7)
+normalized_data <- log1p(normalized_data)
+cell_metadata <- read.table('../00.Data/02.LINCS/02.Metadata/Cell_lines_infos_counts.txt', sep = '\t', header = TRUE)
+```
+
+```{r}
+gene_metadata <- read.table('../00.Data/02.LINCS/00.Raw_data/geneinfo_beta.txt', sep = '\t', header = TRUE)
+rownames(gene_metadata) <- gene_metadata$gene_id
+gene_metadata <- gene_metadata[rownames(normalized_data),]
+rownames(normalized_data) <- gene_metadata$ensembl_id
+```
+
+```{r, message = FALSE, warning = FALSE}
+human_tissue_ok <- list()
+for(i in names(human_tissue)){
+  data <- human_tissue[[i]]
+  suppressWarnings(data <- left_join(data, HUMAN_FEATURE_TO_GENE[, c('feature_id', 'ensembl_gene')]))
+  data <- data[data$ensembl_gene %in% rownames(normalized_data),]
+  rownames(data) <- data$ensembl_gene
+  data$feature_id <- data$ensembl_gene <- NULL
+  human_tissue_ok[[i]] <- data
+}
+```
+
+
+## Human
+
+```{r, eval = FALSE}
+# Lincs aggregate
+lincs_transpose <- as.data.frame(t(normalized_data))
+lincs_transpose$inst_id <- rownames(lincs_transpose)
+lincs_transpose <- left_join(lincs_transpose, cell_metadata[, c('inst_id', 'cell_id')])
+lincs_transpose$inst_id <- NULL
+cell_line_aggregated <- aggregate(. ~ cell_id, data = lincs_transpose, FUN = mean)
+rownames(cell_line_aggregated) <- cell_line_aggregated$cell_id
+cell_line_aggregated$cell_id <- NULL
+cell_line_aggregated <- data.frame(t(cell_line_aggregated))
+```
+
+```{r, message = FALSE, warning = FALSE}
+cell_line_aggregated <- read.table('../02.Results/00.LINCS/01.Signatures/LINCS_aggregates.txt', sep = '\t', header = TRUE)
+```
+
+```{r, message = FALSE, warnings = FALSE}
+top_genes <- 50
+
+# Function to compute correlation and p-value
+correlation_test <- function(cell_lines, tissue) {
+  result <- cor.test(cell_lines, tissue, method = "spearman", use = "pairwise.complete.obs")
+  return(c(correlation = result$estimate, p_value = result$p.value))
+}
+
+tissue_lincs_correlation <- list()
+for(i in names(human_tissue_ok)){
+  data <- human_tissue_ok[[i]]
+  commonGenes <- intersect(rownames(data), rownames(cell_line_aggregated))
+  data <- data[commonGenes,]
+  data <- data[,colnames(data) %in% metadata$vialLabel]
+  data$Mean <- rowMeans(data)
+  data <- data[order(data$Mean, decreasing = TRUE),]
+  data <- data[1:top_genes,]
+  
+  
+  lincs <- cell_line_aggregated[rownames(data),]
+  
+  suppressWarnings(cor_results <- apply(lincs, 2, function(x) correlation_test(x, data$Mean)))
+  cor_results_df <- as.data.frame(t(cor_results))
+
+  cor_results_df$cell_id <- rownames(cor_results_df)
+  cor_results_df <- left_join(cor_results_df, cell_metadata[, c('cell_id', 'primary_site')])
+  tissue_lincs_correlation[[i]] <- cor_results_df
+}
+```
+
+```{r, message = FALSE, warning = FALSE}
+# For each tissue, print top-10 associations
+dataPlot <- data.frame()
+for(i in names(tissue_lincs_correlation)){
+  data <- tissue_lincs_correlation[[i]]
+  data <- data[order(data$correlation.rho, decreasing = TRUE),]
+  data <- unique(data)
+  data$adjusted_pvalue <- p.adjust(data$p_value, method = 'BH')
+  data$Tissue <- rep(i, nrow(data))
+  data <- data[1:10,]
+  dataPlot <- rbind(dataPlot, data)
+}
+
+dataPlot$Tissue_cell_line <- paste(dataPlot$primary_site, ' (', dataPlot$cell_id, ')', sep = '')
+dataPlot <- dataPlot[order(dataPlot$Tissue_cell_line, decreasing = TRUE),]
+dataPlot$Tissue_cell_line <- factor(dataPlot$Tissue_cell_line, levels = unique(dataPlot$Tissue_cell_line))
+dataPlot$Log <- -log10(dataPlot$adjusted_pvalue)
+p <- ggplot(dataPlot, aes(x = Tissue, y = Tissue_cell_line, size = Log, color = correlation.rho)) +
+  geom_point() +
+  theme_classic() +
+  scale_size_continuous(name = "-log10(adjusted p_value)", range = c(2, 8)) +
+  scale_color_gradient(name = "Spearman Correlation", low = "grey", high = "blue")
+
+plot(p)
+```
+
+## Rat
+
+
+
+```{r, message = FALSE, warnings = FALSE}
+top_genes <- 25
+
+# Function to compute correlation and p-value
+correlation_test <- function(cell_lines, tissue) {
+  result <- cor.test(cell_lines, tissue, method = "spearman", use = "pairwise.complete.obs")
+  return(c(correlation = result$estimate, p_value = result$p.value))
+}
+
+tissue_lincs_correlation_rat <- list()
+for(i in names(rat_norm_control)){
+  data <- rat_norm_control[[i]]
+  commonGenes <- intersect(rownames(data), rownames(cell_line_aggregated))
+  data <- data[commonGenes,]
+  data$General_mean <- rowMeans(data[, c('MeanMale', 'MeanFemale')])
+  data <- data[order(data$General_mean, decreasing = TRUE),]
+  data$General_mean <- NULL
+  
+  lincs <- cell_line_aggregated[rownames(data),]
+  
+  if(i != 'OVARY'){
+      suppressWarnings(cor_results_male <- apply(lincs, 2, function(x) correlation_test(x, data$MeanMale)))
+      cor_results_df_male <- as.data.frame(t(cor_results_male))
+      cor_results_df_male$cell_id <- rownames(cor_results_df_male)
+      colnames(cor_results_df_male)[1:2] <- c('Corr_male', 'pvalue_male')
+  }
+
+  if(i != 'TESTES'){
+    suppressWarnings(cor_results_female <- apply(lincs, 2, function(x) correlation_test(x, data$MeanFemale)))
+    cor_results_df_female <- as.data.frame(t(cor_results_male))
+    cor_results_df_female$cell_id <- rownames(cor_results_df_female)
+    colnames(cor_results_df_female)[1:2] <- c('Corr_female', 'pvalue_female')
+  }
+  
+  if(i != 'OVARY' & i != 'TESTES'){
+      suppressWarnings(cor_results_df <- left_join(cor_results_df_male, cor_results_df_female))
+      suppressWarnings(cor_results_df <- left_join(cor_results_df, cell_metadata[, c('cell_id', 'primary_site')]))
+  } else if(i == 'OVARY'){
+    suppressWarnings(cor_results_df <- left_join(cor_results_df_female, cell_metadata[, c('cell_id', 'primary_site')]))
+  } else{
+    suppressWarnings(cor_results_df <- left_join(cor_results_df_male, cell_metadata[, c('cell_id', 'primary_site')]))
+  }
+
+  tissue_lincs_correlation_rat[[i]] <- cor_results_df
+}
+```
+
+```{r, message = FALSE, warning = FALSE, fig.height=10, fig.width=10}
+# For each tissue, print top-10 associations
+dataPlotMale <- data.frame()
+dataPlotFemale <- data.frame()
+for(i in names(tissue_lincs_correlation_rat)){
+  # Male
+  data <- tissue_lincs_correlation_rat[[i]]
+  if('Corr_male' %in% colnames(data)){
+    data <- data[order(data$Corr_male, decreasing = TRUE),]
+    data$adjusted_pvalue <- p.adjust(data$pvalue_male, method = 'BH')
+    data$Tissue <- rep(i, nrow(data))
+    data <- data[, c('Corr_male', 'adjusted_pvalue', 'cell_id', 'primary_site', 'Tissue')]
+    data <- unique(data)
+    data <- data[1:5,]
+    dataPlotMale <- rbind(dataPlotMale, data)
+  }
+
+  # Female
+  data <- tissue_lincs_correlation_rat[[i]]
+  if('Corr_female' %in% colnames(data)){
+    data <- data[order(data$Corr_female, decreasing = TRUE),]
+    data$adjusted_pvalue <- p.adjust(data$pvalue_female, method = 'BH')
+    data$Tissue <- rep(i, nrow(data))
+    data <- data[, c('Corr_female', 'adjusted_pvalue', 'cell_id', 'primary_site', 'Tissue')]
+    data <- unique(data)
+    data <- data[1:10,]
+    dataPlotFemale <- rbind(dataPlotFemale, data)
+  }
+}
+
+# Plot male
+dataPlotMale$Tissue_cell_line <- paste(dataPlotMale$primary_site, ' (', dataPlotMale$cell_id, ')', sep = '')
+dataPlotMale <- dataPlotMale[order(dataPlotMale$Tissue_cell_line, decreasing = TRUE),]
+dataPlotMale$Tissue_cell_line <- factor(dataPlotMale$Tissue_cell_line, levels = unique(dataPlotMale$Tissue_cell_line))
+dataPlotMale$Log <- -log10(dataPlotMale$adjusted_pvalue)
+p <- ggplot(dataPlotMale, aes(x = Tissue, y = Tissue_cell_line, size = Log, color = Corr_male)) +
+  geom_point() +
+  theme_classic() +
+  scale_size_continuous(name = "-log10(adjusted p_value)", range = c(2, 8)) +
+  scale_color_gradient(name = "Spearman Correlation", low = "grey", high = "blue") +
+  ggtitle('Male') +
+  theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust=1))
+plot(p)
+
+# Plot female
+dataPlotFemale$Tissue_cell_line <- paste(dataPlotFemale$primary_site, ' (', dataPlotFemale$cell_id, ')', sep = '')
+dataPlotFemale <- dataPlotFemale[order(dataPlotFemale$Tissue_cell_line, decreasing = TRUE),]
+dataPlotFemale$Tissue_cell_line <- factor(dataPlotFemale$Tissue_cell_line, levels = unique(dataPlotFemale$Tissue_cell_line))
+dataPlotFemale$Log <- -log10(dataPlotFemale$adjusted_pvalue)
+p <- ggplot(dataPlotFemale, aes(x = Tissue, y = Tissue_cell_line, size = Log, color = Corr_female)) +
+  geom_point() +
+  theme_classic() +
+  scale_size_continuous(name = "-log10(adjusted p_value)", range = c(2, 8)) +
+  scale_color_gradient(name = "Spearman Correlation", low = "grey", high = "blue") +
+  ggtitle('Female') +
+  theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust=1))
+plot(p)
+```
+
+
+```{r}
+for(i in names(tissue_lincs_correlation_rat)){
+  data <- tissue_lincs_correlation_rat[[i]]
+  if('pvalue_male' %in% colnames(data)){
+    data <- data[order(data$pvalue_male),]
+  }
+  else{
+    data <- data[order(data$pvalue_female),]
+  }
+  print(i)
+  print(data[1:3,])
+}
+```
+
+
+

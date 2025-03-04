@@ -1,0 +1,23 @@
+#################
+#     Path      #
+#################
+
+
+path:
+  # Raw data
+  data:
+    # LINCS
+    LINCS: 
+      expression_data: 00.Data/02.LINCS/Cell_lines_level_3/
+      metadata: 00.Data/02.LINCS/02.Metadata/Cell_lines_infos_counts.txt
+      compounds_metadata: 00.Data/02.LINCS/02.Metadata/compoundinfo_beta.txt
+      gene_metadata: 00.Data/02.LINCS/02.Metadata/geneinfo_beta.txt
+    # MoTrPAC
+    # Controks
+    Controls:
+      metadata: 00.Data/03.Controls_data/metadata_controls.txt
+      expression_data: 00.Data/03.Controls_data/
+  # Results
+  results:
+    z_scores_matrix: 02.Results/01.Z_scores_matrix/
+

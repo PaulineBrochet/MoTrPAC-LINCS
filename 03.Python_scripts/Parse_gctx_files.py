@@ -1,38 +1,104 @@
 import pandas as pd
 from cmapPy.pandasGEXpress import parse
+import os
+
+# Define file paths
+gctx_file = "../../00.Data/02.LINCS/01.Raw_data/level3_beta_trt_cp_n1805898x12328.gctx"
+metadata_file = "../../00.Data/02.LINCS/02.Metadata/Cell_lines_infos_counts.txt"
+output_dir = "../../00.Data/02.LINCS/04.Cell_lines_total_normalized_expression/02.Compounds/"
+
+# Ensure output directory exists
+os.makedirs(output_dir, exist_ok=True)
+
+# Load cell line metadata and filter
+cell_info = pd.read_csv(metadata_file, sep="\t")
+selected_cell_lines = ['ASC.C','ASC','CD34','THP1','PL21','JURKAT','NOMO1','SKM1','U937','WSUDLCL2','AGS','MNEU.E','NEU','SKL.C','SKB','PHH','HUH7','HEPG2','HUVEC']
+
+# Filter metadata for selected cell lines
+filtered_info = cell_info[cell_info['cell_id'].isin(selected_cell_lines)]
+
+# Group inst_ids by cell_id
+cell_id_to_inst_ids = filtered_info.groupby('cell_id')['inst_id'].apply(list).to_dict()
+
+# Process each cell line individually (reducing memory load)
+chunk_size = 500  # Adjust based on memory
+
+for cell_id, inst_ids in cell_id_to_inst_ids.items():
+    print(f"Processing cell line: {cell_id}")
+
+    # Process in chunks to reduce memory usage
+    for start in range(0, len(inst_ids), chunk_size):
+        chunk_ids = inst_ids[start:start + chunk_size]
+
+        # Parse only these columns from the GCTX file
+        try:
+            gex_chunk = parse.parse(gctx_file, cid=chunk_ids).data_df
+            gex_chunk.to_csv(f"{output_dir}{cell_id}.csv", mode='a', sep=",", index=True)
+            del gex_chunk
+        except Exception as e:
+            print(f"Error processing chunk for cell line {cell_id}: {e}")
+
+    print(f"Finished processing {cell_id}")
+
+print("All selected cell lines processed.")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+##########
+
+
+import pandas as pd
+from cmapPy.pandasGEXpress import parse
 import numpy as np
 
 # Define file paths
-files = [
-    "../../00.Data/02.LINCS/00.Raw_data/GSE92742_Broad_LINCS_Level2_GEX_epsilon_n1269922x978.gctx",
-    "../../00.Data/02.LINCS/00.Raw_data/GSE70138_Broad_LINCS_Level2_GEX_n345976x978_2017-03-06.gctx"
-]
+files = ["../../00.Data/02.LINCS/01.Raw_data/level3_beta_trt_cp_n1805898x12328.gctx"]
 
 
 # Load the GCTX files
 gex_data1 = parse.parse(files[0])
 gex_data1 = gex_data1.data_df
-gex_data2 = parse.parse(files[1])
-gex_data2 = gex_data2.data_df
+# gex_data2 = parse.parse(files[1])
+# gex_data2 = gex_data2.data_df
 
 
 # Load the cell line metadata file
 cell_info = pd.read_csv("../../00.Data/02.LINCS/02.Metadata/Cell_lines_infos_counts.txt", sep="\t")  # Adjust separator if needed
 
 # Merge the two datasets based on 'cid'
-merged_gex = pd.merge(gex_data1, gex_data2, on='rid', how='outer')
+# merged_gex = pd.merge(gex_data1, gex_data2, on='rid', how='outer')
 
 # Ensure 'inst_id' is treated as a string
-merged_gex.columns = merged_gex.columns.astype(str)
+# merged_gex.columns = merged_gex.columns.astype(str)
 
 # Filter cell_info to only keep matching inst_id
-cell_info = cell_info[cell_info['inst_id'].isin(merged_gex.columns)]
+cell_info = cell_info[cell_info['inst_id'].isin(gex_data1.columns)]
+
+# Cell infos:
+selected_cell_lines = ['ASC.C','ASC','CD34','THP1','PL21','JURKAT','NOMO1','SKM1','U937','WSUDLCL2','AGS','MNEU.E','NEU','SKL.C','SKB','PHH','HUH7','HEPG2','HUVEC']
+
+cell_info = cell_info[cell_info['cell_id'].isin(selected_cell_lines)]
 
 # Group by 'cell_id' and create one file per unique cell_id
-output_dir = "../../00.Data/02.LINCS/03.Cell_lines_raw_counts_expression/"
+output_dir = "../../00.Data/02.LINCS/04.Cell_lines_total_normalized_expression/02.Compounds/"
+
+
 for cell_id, group in cell_info.groupby('cell_id'):
     inst_ids = group['inst_id'].values
-    subset = merged_gex[inst_ids]  # Select corresponding columns
+    subset = gex_data1[inst_ids]  # Select corresponding columns
     subset.to_csv(f"{output_dir}{cell_id}.csv", sep=",", index=True)
 
 

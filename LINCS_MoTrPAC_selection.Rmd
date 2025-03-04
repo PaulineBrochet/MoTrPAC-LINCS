@@ -1,0 +1,1053 @@
+---
+title: MoTrPAC-LINCS integration
+subtitle: Multi-omics integration
+author: Pauline Brochet
+date: "`r Sys.Date()`"
+output:
+  rmdformats::readthedown:
+    css: styles.css
+    code_folding: hide
+    toc_collapsed: false
+    toc_depth: 6
+    number_sections: true
+      
+---
+
+# Summary
+
+Public LINCS data are available in 5 different levels:
+
+- Level 1: Raw unprocessed flow cytometry data from Luminex (LXB)
+
+- Level 2: Gene expression values per 1000 genes after deconvolution (GEX)
+
+- Level 3: Quantile-normalized gene expression profiles of landmark genes and imputed transcripts (Q2NORM or INF (inferred))
+
+- Level 4: Gene signatures computed using z-scores relative to the plate population as control (ZSPCINF) or relative to the plate vehicle control (ZSVCINF)
+
+- Level 5: Differential gene expression signatures
+
+
+The level 2 data are available on two GEO repositories (Phase I : [GSE92742](!https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE92742), Phase II : [GSE70138](!https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi)). 
+
+The level 3 data are available in the same repositories, but also directly merged on [Clue.io](!https://clue.io/data/CMap2020#LINCS2020).
+
+```{r, eval = FALSE, message=FALSE, warnings=FALSE}
+library(dplyr)
+
+metadata_cell <- data.frame(fread('../00.Data/02.LINCS/03.Metadata/cellinfo_beta.txt', sep = '\t', quote = "'"))
+cellosaurus <- read.table('../00.Data/cellosaurus_parsed.csv', sep = ',', header = TRUE)
+colnames(cellosaurus)[1] <- 'cellosaurus_id'
+
+metadata_cell <- left_join(metadata_cell, cellosaurus)
+
+phase1 <- read.table('../00.Data/02.LINCS/03.Metadata/GSE92742_Broad_LINCS_cell_info.txt', sep = '\t', quote = '"', header = TRUE)
+
+for(i in 1:nrow(metadata_cell)){
+  if(is.na(metadata_cell$Tissue[i]) == TRUE | metadata_cell$Tissue[i] == 'Unknown'){
+    if(metadata_cell$cell_iname[i] %in% phase1$base_cell_id){
+      metadata_cell$Tissue[i] <- phase1$primary_site[phase1$base_cell_id == metadata_cell$cell_iname[i]]
+    }
+  }
+}
+
+for(i in 1:nrow(metadata_cell)){
+  if(is.na(metadata_cell$Tissue[i]) == TRUE | metadata_cell$Tissue[i] == 'Unknown'){
+    if(metadata_cell$cell_iname[i] %in% phase1$cell_id){
+      metadata_cell$Tissue[i] <- phase1$primary_site[phase1$cell_id == metadata_cell$cell_iname[i]]
+    }
+  }
+}
+
+phase2 <- read.table('../00.Data/02.LINCS/03.Metadata/GSE70138_Broad_LINCS_cell_info_2017-04-28.txt', sep = '\t', quote = '"', header = TRUE)
+for(i in 1:nrow(metadata_cell)){
+  if(is.na(metadata_cell$Tissue[i]) == TRUE | metadata_cell$Tissue[i] == 'Unknown'){
+    if(metadata_cell$cell_iname[i] %in% phase2$base_cell_id){
+      metadata_cell$Tissue[i] <- phase2$primary_site[phase2$base_cell_id == metadata_cell$cell_iname[i]]
+    }
+  }
+}
+
+for(i in 1:nrow(metadata_cell)){
+  if(is.na(metadata_cell$Tissue[i]) == TRUE | metadata_cell$Tissue[i] == 'Unknown'){
+    if(metadata_cell$cell_iname[i] %in% phase2$cell_id){
+      metadata_cell$Tissue[i] <- phase2$primary_site[phase2$cell_id == metadata_cell$cell_iname[i]]
+    }
+  }
+}
+write.table(metadata_cell, '../00.Data/LINCS_cellosaurus.csv', sep = ',', row.names=FALSE)
+```
+
+
+
+```{r, message=FALSE, warnings=FALSE}
+library(multcomp)
+library(ggplot2)
+library(umap)
+library(ggrepel)
+library(dplyr)
+library(MotrpacRatTraining6moData)
+library(dplyr)
+library(tidyr)
+library(pheatmap)
+library(UpSetR)
+
+metadata_gene <- read.table('../00.Data/02.LINCS/03.Metadata/geneinfo_beta.txt', sep = '\t', header = TRUE)
+metadata_cell <- read.table('../00.Data/02.LINCS/03.Metadata/LINCS_cellosaurus.csv', sep = ',', header = TRUE)
+```
+
+# Compute global gene correlation between each MoTrPAC tissues and LINCS cell lines
+
+```{r, message=FALSE, warnings=FALSE}
+tissues <- c('ADRNL', 'BAT', 'BLOOD', 'COLON', 'CORTEX', 'HEART', 'HIPPOC', 'HYPOTH', 'KIDNEY', 'LIVER', 'LUNG', 'OVARY', 'SKMGN', 'SKMVL', 'SMLINT', 'SPLEEN', 'TESTES', 'VENACV', 'WATSC')
+
+## Normalization data
+rat_norm <- list()
+for(i in tissues){
+  data <- paste('TRNSCRPT_', i, '_NORM_DATA', sep = '') 
+  data <- get(data) # 17444
+  colnames(data)[colnames(data) == 'feature_ID'] <- 'RAT_ENSEMBL_ID'
+  suppressWarnings(data <- left_join(data, RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_NCBI_GENE_ID')]))
+  data <- data[!is.na(data$HUMAN_ORTHOLOG_NCBI_GENE_ID),] # 13760
+  #data <- data[data$ensembl_gene %in% rownames(cell_line_aggregated),]
+  data$feature <- data$RAT_ENSEMBL_ID <- data$tissue <- data$assay <- data$feature_id <- NULL
+  data <- aggregate(. ~ HUMAN_ORTHOLOG_NCBI_GENE_ID, data = data, FUN = mean)
+  rownames(data) <- data$HUMAN_ORTHOLOG_NCBI_GENE_ID # 938, we lose 40 genes
+  
+  data <- data[,colnames(data) %in% PHENO$viallabel[PHENO$group == 'control']]
+  #data$MeanMale <- rowMeans(data[, colnames(data)  %in% PHENO$viallabel[PHENO$sex == 'male']])
+  #data$MeanFemale <- rowMeans(data[, colnames(data)  %in% PHENO$viallabel[PHENO$sex == 'female']])
+  data <- data[rownames(data) %in% metadata_gene$gene_id[metadata_gene$feature_space == 'landmark'],]
+  #male <- data$MeanMale
+  #names(male) <- rownames(data)
+  rat_norm[[i]][['male']] <- data[,colnames(data) %in% PHENO$viallabel[PHENO$sex == 'male']]
+  
+  #female <- data$MeanFemale
+  #names(female) <- rownames(data)
+  rat_norm[[i]][['female']] <- data[,colnames(data) %in% PHENO$viallabel[PHENO$sex == 'female']]
+}
+```
+
+```{r, message=FALSE, warnings=FALSE}
+library(data.table)
+metadata_cell <- read.table('../00.Data/02.LINCS/03.Metadata/LINCS_cellosaurus.csv', sep = ',', header=TRUE, quote = '"')
+metadata_cell <- metadata_cell[metadata_cell$Selection == 'x',]
+metadata_gene <- data.frame(fread('../00.Data/02.LINCS/03.Metadata/geneinfo_beta.txt', sep = '\t', quote = "'"))
+
+compute_mean_expression <- list()
+
+for(cell_id in unique(metadata_cell$cell_iname)){
+  data <- data.frame(fread(paste('../00.Data/02.LINCS/02.Cell_lines_total_normalized_expression/01.Cell_lines_level_3/', cell_id, '.csv', sep = ''), sep = ',', header = TRUE))
+  rownames(data) <- data$rid
+  data$rid <- NULL
+ # colnames(data)[1] <- 'gene_id'
+  #data <- left_join(data, metadata_gene[, c('gene_id', 'ensembl_id')])
+
+  #rownames(data) <- make.unique(data$ensembl_id)
+  #data$gene_id <- data$ensembl_id <- NULL
+  expr_mean <- rowMeans(data)
+  names(expr_mean) <- rownames(data)
+  compute_mean_expression[[cell_id]] <- expr_mean
+}
+```
+
+
+
+## Male
+
+```{r, message=FALSE, warnings=FALSE}
+# Compute MoTrPAC expression mean
+motrpac_mean_expression <- list()
+for (tissue in names(rat_norm)) {
+  data <- rat_norm[[tissue]]$male  # Extract expression
+  #data <- data[global_marker_genes,]
+  if (ncol(data) > 1) {  # Ensure more than one sample exists
+    motrpac_mean_expression[[tissue]] <- rowMeans(data, na.rm = TRUE)
+  }
+}
+
+
+similarity_results <- list()
+
+# Compute correlation
+for(tissue in names(motrpac_mean_expression)){
+  for(cell_id in names(compute_mean_expression)){
+    motrpac <- motrpac_mean_expression[[tissue]]
+    lincs <- compute_mean_expression[[cell_id]]
+    common <- intersect(names(motrpac), names(lincs))
+    common <- common[common %in% metadata_gene$gene_id[metadata_gene$feature_space == 'landmark']]
+    motrpac <- motrpac[common]
+    lincs <- lincs[common]
+    
+    suppressWarnings(similarity_score <- cor.test(as.numeric(motrpac), as.numeric(lincs), method = "spearman", use = "complete.obs"))
+    similarity_results[[paste(cell_id, tissue, sep = "_")]] <- data.frame(
+          Cell_Line = cell_id,
+          Tissue = tissue,
+          Correlation = similarity_score$estimate,
+          Pvalue = similarity_score$p.value)
+  }
+}
+
+cell_tissue_similarity <- bind_rows(similarity_results)
+cell_tissue_similarity$Padj <- p.adjust(cell_tissue_similarity$Pvalue, method = 'BH')
+#cell_tissue_similarity_sign <- cell_tissue_similarity[cell_tissue_similarity$Padj <= 0.05,]
+
+colnames(cell_tissue_similarity)[1] <- 'cell_iname'
+cell_tissue_similarity <- left_join(cell_tissue_similarity, metadata_cell[, c('cell_iname', 'Tissue_resume')])
+cell_tissue_similarity_male <- cell_tissue_similarity[order(cell_tissue_similarity$Correlation, decreasing = TRUE),]
+
+print(paste(nrow(cell_tissue_similarity_male), ' LINCS-MoTrPAC comparisons were computed and ', nrow(cell_tissue_similarity_male[cell_tissue_similarity_male$Padj <= 0.05,]), ' are significantly correlated.', sep = ''))
+```
+
+
+## Female
+
+```{r, message=FALSE, warnings=FALSE}
+# Compute MoTrPAC expression mean
+motrpac_mean_expression <- list()
+for (tissue in names(rat_norm)) {
+  data <- rat_norm[[tissue]]$female  # Extract expression
+  #data <- data[global_marker_genes,]
+  if (ncol(data) > 1) {  # Ensure more than one sample exists
+    motrpac_mean_expression[[tissue]] <- rowMeans(data, na.rm = TRUE)
+  }
+}
+
+
+similarity_results <- list()
+
+# Compute correlation
+for(tissue in names(motrpac_mean_expression)){
+  for(cell_id in names(compute_mean_expression)){
+    motrpac <- motrpac_mean_expression[[tissue]]
+    lincs <- compute_mean_expression[[cell_id]]
+    common <- intersect(names(motrpac), names(lincs))
+    common <- common[common %in% metadata_gene$gene_id[metadata_gene$feature_space == 'landmark']]
+    motrpac <- motrpac[common]
+    lincs <- lincs[common]
+    
+    suppressWarnings(similarity_score <- cor.test(as.numeric(motrpac), as.numeric(lincs), method = "spearman", use = "complete.obs"))
+    similarity_results[[paste(cell_id, tissue, sep = "_")]] <- data.frame(
+          Cell_Line = cell_id,
+          Tissue = tissue,
+          Correlation = similarity_score$estimate,
+          Pvalue = similarity_score$p.value)
+  }
+}
+
+cell_tissue_similarity <- bind_rows(similarity_results)
+cell_tissue_similarity$Padj <- p.adjust(cell_tissue_similarity$Pvalue, method = 'BH')
+#cell_tissue_similarity_sign <- cell_tissue_similarity[cell_tissue_similarity$Padj <= 0.05,]
+
+colnames(cell_tissue_similarity)[1] <- 'cell_iname'
+cell_tissue_similarity <- left_join(cell_tissue_similarity, metadata_cell[, c('cell_iname', 'Tissue_resume')])
+cell_tissue_similarity_female <- cell_tissue_similarity[order(cell_tissue_similarity$Correlation, decreasing = TRUE),]
+
+print(paste(nrow(cell_tissue_similarity_female), ' LINCS-MoTrPAC comparisons were computed and ', nrow(cell_tissue_similarity_female[cell_tissue_similarity_female$Padj <= 0.05,]), ' are significantly correlated.', sep = ''))
+```
+
+
+# Select MoTrPAC tissue markers
+
+I first selected the top 25% most highly expressed genes per tissue, defined as those with expression levels above the 75th percentile of total expression. Among these high-expression genes, I then identified the top 25% with the lowest variability, meaning those with variance below the 25th percentile of total variance. Selecting genes with both high expression and low variability may help identify strongly conserved, tissue-specific genes.
+
+## Male
+
+```{r, message=FALSE, warnings=FALSE}
+# Convert list to long format with individual samples
+rat_long <- bind_rows(lapply(names(rat_norm), function(tissue) {
+  tissue_data <- as.data.frame(rat_norm[[tissue]]$male)  # Extract data
+  tissue_data$Gene <- rownames(tissue_data)  # Add gene column
+  tissue_data$Tissue <- tissue  # Add tissue label
+  return(tissue_data)
+}))
+
+# Reshape data into long format
+rat_long <- tidyr::pivot_longer(rat_long, cols = -c(Gene, Tissue), names_to = "Sample", values_to = "Expression")
+rat_long <- na.omit(rat_long)
+rat_long_male <- rat_long
+```
+
+```{r, message=FALSE, warnings=FALSE}
+# Function to perform ANOVA for each gene
+anova_results <- lapply(unique(rat_long$Gene), function(gene) {
+  gene_data <- rat_long %>% filter(Gene == gene)
+
+  # Ensure at least 2 replicates per tissue
+  if (min(table(gene_data$Tissue)) < 2) return(NULL)
+
+  # Run ANOVA
+  suppressWarnings(aov_model <- aov(Expression ~ Tissue, data = gene_data))
+  p_value <- summary(aov_model)[[1]][["Pr(>F)"]][1]
+
+  # Return gene if p-value is significant
+  if (p_value < 0.01) {
+    return(data.frame(Gene = gene, ANOVA_p = p_value))
+  } else {
+    return(NULL)
+  }
+})
+
+# Combine significant genes
+anova_filtered_genes <- do.call(rbind, anova_results)
+
+print(paste('The ANOVA removed ', length(unique(rat_long$Gene)) - length(unique(anova_filtered_genes$Gene)), ' genes.' ,sep = ''))
+
+# **STEP 2: Compute gene variance per tissue**
+gene_variability <- rat_long %>%
+  group_by(Gene, Tissue) %>%
+  summarise(Variance = var(Expression, na.rm = TRUE), .groups = "drop")
+
+# **STEP 3: Compute gene mean expression per tissue**
+gene_mean_expression <- rat_long %>%
+  group_by(Gene, Tissue) %>%
+  summarise(Mean_Expression = mean(Expression, na.rm = TRUE), .groups = "drop")
+
+# **STEP 4: Merge variance and mean expression data**
+suppressWarnings(gene_stats <- inner_join(gene_variability, gene_mean_expression, by = c("Gene", "Tissue")))
+
+# **STEP 5: Filter genes that are significantly different among tissues (ANOVA)**
+suppressWarnings(gene_stats <- inner_join(gene_stats, anova_filtered_genes, by = "Gene"))
+
+# **Select the top 40-50% most expressed genes per tissue**
+expression_threshold <- 0.75  # Adjust to 0.40 or 0.50 for tuning
+
+gene_stats_filtered <- gene_stats %>%
+  group_by(Tissue) %>%
+  mutate(exp_cutoff = quantile(Mean_Expression, expression_threshold, na.rm = TRUE)) %>%
+  filter(Mean_Expression >= exp_cutoff) %>%  
+  ungroup()
+
+print(paste('The top-expressed genes filter removed ', length(unique(anova_filtered_genes$Gene)) - length(unique(gene_stats_filtered$Gene)), ' more genes.' ,sep = ''))
+
+
+# **STEP 6: Compute the number of genes to retain per tissue (30% lowest variance)**
+variance_threshold <- 0.25  # Adjust to 0.20 or 0.30 for tuning
+
+top_low_variance_per_tissue <- gene_stats_filtered %>%
+  group_by(Tissue) %>%
+  mutate(var_cutoff = quantile(Variance, variance_threshold, na.rm = TRUE)) %>%
+  filter(Variance <= var_cutoff) %>%  
+  ungroup()
+
+# **Final Output**
+final_tissue_specific_genes <- data.frame(top_low_variance_per_tissue)
+
+print(paste('The top low-variable genes filter removed ', length(unique(gene_stats_filtered$Gene)) - length(unique(final_tissue_specific_genes$Gene)), ' more genes, for a total of ', length(unique(final_tissue_specific_genes$Gene)), ' genes.', sep = ''))
+
+stat <- data.frame(table(final_tissue_specific_genes$Tissue))
+colnames(stat) <- c('Description', 'Number of genes')
+knitr::kable(stat)
+
+# Confirm with a UMAP
+expression_data <- data.frame(Gene = unique(final_tissue_specific_genes$Gene))
+for(i in names(rat_norm)){
+  data <- rat_norm[[i]]$male
+  if(ncol(data) > 0){
+    data$Gene <- rownames(data)
+    expression_data <- left_join(expression_data, data)
+  }
+}
+rownames(expression_data) <- expression_data$Gene
+expression_data$Gene <- NULL
+
+expression_data[is.na(expression_data)] <- 0
+
+
+# Transpose so samples are rows, genes are columns
+expression_matrix <- t(expression_data)
+
+# Ensure sample-to-tissue mapping
+sample_metadata <- rat_long %>%
+  distinct(Sample, Tissue)  # Extract sample-to-tissue mapping
+
+# Run UMAP
+set.seed(123)
+umap_res <- umap(expression_matrix)
+
+# Convert results to dataframe
+umap_df <- as.data.frame(umap_res$layout)
+umap_df$Tissue <- sample_metadata$Tissue
+
+# Compute the mean UMAP position per tissue
+tissue_centroids <- umap_df %>%
+  group_by(Tissue) %>%
+  summarise(V1 = mean(V1), V2 = mean(V2), .groups = "drop")  # Find cluster centers
+
+# Plot UMAP with one label per tissue
+ggplot(umap_df, aes(V1, V2, color = Tissue)) +
+  geom_point(size = 3, alpha = 0.8) +  # Scatter plot of all points
+  geom_text_repel(data = tissue_centroids, aes(V1, V2, label = Tissue), size = 4) +  # One label per tissue
+  theme_minimal() +
+  labs(title = "UMAP: Tissue Separability", x = "UMAP1", y = "UMAP2")
+
+final_tissue_specific_genes_male <- final_tissue_specific_genes
+```
+
+## Female
+
+```{r, message=FALSE, warnings=FALSE}
+# Convert list to long format with individual samples
+rat_long <- bind_rows(lapply(names(rat_norm), function(tissue) {
+  tissue_data <- as.data.frame(rat_norm[[tissue]]$female)  # Extract data
+  tissue_data$Gene <- rownames(tissue_data)  # Add gene column
+  tissue_data$Tissue <- tissue  # Add tissue label
+  return(tissue_data)
+}))
+
+# Reshape data into long format
+rat_long <- tidyr::pivot_longer(rat_long, cols = -c(Gene, Tissue), names_to = "Sample", values_to = "Expression")
+rat_long <- na.omit(rat_long)
+rat_long_female <- rat_long
+```
+
+```{r, message=FALSE, warnings=FALSE}
+# Function to perform ANOVA for each gene
+anova_results <- lapply(unique(rat_long$Gene), function(gene) {
+  gene_data <- rat_long %>% filter(Gene == gene)
+
+  # Ensure at least 2 replicates per tissue
+  if (min(table(gene_data$Tissue)) < 2) return(NULL)
+
+  # Run ANOVA
+  suppressWarnings(aov_model <- aov(Expression ~ Tissue, data = gene_data))
+  p_value <- summary(aov_model)[[1]][["Pr(>F)"]][1]
+
+  # Return gene if p-value is significant
+  if (p_value < 0.01) {
+    return(data.frame(Gene = gene, ANOVA_p = p_value))
+  } else {
+    return(NULL)
+  }
+})
+
+# Combine significant genes
+anova_filtered_genes <- do.call(rbind, anova_results)
+
+print(paste('The ANOVA removed ', length(unique(rat_long$Gene)) - length(unique(anova_filtered_genes$Gene)), ' genes.' ,sep = ''))
+
+# **STEP 2: Compute gene variance per tissue**
+gene_variability <- rat_long %>%
+  group_by(Gene, Tissue) %>%
+  summarise(Variance = var(Expression, na.rm = TRUE), .groups = "drop")
+
+# **STEP 3: Compute gene mean expression per tissue**
+gene_mean_expression <- rat_long %>%
+  group_by(Gene, Tissue) %>%
+  summarise(Mean_Expression = mean(Expression, na.rm = TRUE), .groups = "drop")
+
+# **STEP 4: Merge variance and mean expression data**
+suppressWarnings(gene_stats <- inner_join(gene_variability, gene_mean_expression, by = c("Gene", "Tissue")))
+
+# **STEP 5: Filter genes that are significantly different among tissues (ANOVA)**
+suppressWarnings(gene_stats <- inner_join(gene_stats, anova_filtered_genes, by = "Gene"))
+
+# **Select the top 40-50% most expressed genes per tissue**
+expression_threshold <- 0.75  # Adjust to 0.40 or 0.50 for tuning
+
+gene_stats_filtered <- gene_stats %>%
+  group_by(Tissue) %>%
+  mutate(exp_cutoff = quantile(Mean_Expression, expression_threshold, na.rm = TRUE)) %>%
+  filter(Mean_Expression >= exp_cutoff) %>%  
+  ungroup()
+
+print(paste('The top-expressed genes filter removed ', length(unique(anova_filtered_genes$Gene)) - length(unique(gene_stats_filtered$Gene)), ' more genes.' ,sep = ''))
+
+
+# **STEP 6: Compute the number of genes to retain per tissue (30% lowest variance)**
+variance_threshold <- 0.25  # Adjust to 0.20 or 0.30 for tuning
+
+top_low_variance_per_tissue <- gene_stats_filtered %>%
+  group_by(Tissue) %>%
+  mutate(var_cutoff = quantile(Variance, variance_threshold, na.rm = TRUE)) %>%
+  filter(Variance <= var_cutoff) %>%  
+  ungroup()
+
+# **Final Output**
+final_tissue_specific_genes <- data.frame(top_low_variance_per_tissue)
+
+print(paste('The top low-variable genes filter removed ', length(unique(gene_stats_filtered$Gene)) - length(unique(final_tissue_specific_genes$Gene)), ' more genes, for a total of ', length(unique(final_tissue_specific_genes$Gene)), ' genes.', sep = ''))
+
+stat <- data.frame(table(final_tissue_specific_genes$Tissue))
+colnames(stat) <- c('Description', 'Number of genes')
+knitr::kable(stat)
+
+# Confirm with a UMAP
+expression_data <- data.frame(Gene = unique(final_tissue_specific_genes$Gene))
+for(i in names(rat_norm)){
+  data <- rat_norm[[i]]$female
+  if(ncol(data) > 0){
+    data$Gene <- rownames(data)
+    expression_data <- left_join(expression_data, data)
+  }
+}
+rownames(expression_data) <- expression_data$Gene
+expression_data$Gene <- NULL
+
+expression_data[is.na(expression_data)] <- 0
+
+
+# Transpose so samples are rows, genes are columns
+expression_matrix <- t(expression_data)
+
+# Ensure sample-to-tissue mapping
+sample_metadata <- rat_long %>%
+  distinct(Sample, Tissue)  # Extract sample-to-tissue mapping
+
+# Run UMAP
+#set.seed(123)
+umap_res <- umap(expression_matrix)
+
+# Convert results to dataframe
+umap_df <- as.data.frame(umap_res$layout)
+umap_df$Tissue <- sample_metadata$Tissue
+
+# Compute the mean UMAP position per tissue
+tissue_centroids <- umap_df %>%
+  group_by(Tissue) %>%
+  summarise(V1 = mean(V1), V2 = mean(V2), .groups = "drop")  # Find cluster centers
+
+# Plot UMAP with one label per tissue
+ggplot(umap_df, aes(V1, V2, color = Tissue)) +
+  geom_point(size = 3, alpha = 0.8) +  # Scatter plot of all points
+  geom_text_repel(data = tissue_centroids, aes(V1, V2, label = Tissue), size = 4) +  # One label per tissue
+  theme_minimal() +
+  labs(title = "UMAP: Tissue Separability", x = "UMAP1", y = "UMAP2")
+
+final_tissue_specific_genes_female <- final_tissue_specific_genes
+```
+
+
+# Top-markers
+
+Finally, I computed a wilcoxon test to see if the top-expressed low variable genes per tissue have a significant higher expression in the different LINCS cell lines.
+
+## Male
+
+```{r, message=FALSE, warnings=FALSE}
+cell_tissue_similarity_male$Marker_gene <- numeric(nrow(cell_tissue_similarity_male))
+for(i in 1:nrow(cell_tissue_similarity_male)){
+  cell_id <- cell_tissue_similarity_male$cell_iname[i]
+  tissue <- cell_tissue_similarity_male$Tissue[i]
+  
+  # Select cell line expression
+  lincs <- compute_mean_expression[[cell_id]]
+  lincs <- lincs[names(lincs) %in% metadata_gene$gene_id[metadata_gene$feature_space == 'landmark']]
+  lincs <- data.frame(Gene = names(lincs), Values = lincs)
+  
+  # Indicate top marker genes
+  #lincs <- left_join(lincs, final_tissue_specific_genes)
+  #lincs <- na.omit(lincs)
+  lincs$Top_marker <- ifelse(lincs$Gene %in% final_tissue_specific_genes_male$Gene[final_tissue_specific_genes_male$Tissue == tissue], 'Yes', 'No')
+  #lincs$Top_marker <- ifelse(lincs$Gene %in% final_tissue_specific_genes$Gene[final_tissue_specific_genes$Tissue != tissue] & lincs$Top_marker == 'No', 'No_tissue', 'No')
+  
+  lincs <- lincs[order(lincs$Values, decreasing = TRUE),]
+  
+  test <- wilcox.test(lincs$Values[lincs$Top_marker == 'Yes'], lincs$Values[lincs$Top_marker == 'No'], alternative = "greater")
+  #sign <- ifelse(mean(lincs$Values[lincs$Top_marker == 'Yes']) > mean(lincs$Values[lincs$Top_marker == 'No']), 'Up', 'Down')
+  
+  #cell_tissue_similarity_sign$Marker_gene[i] <- ifelse(sign == 'Up', test$p.value, 1)
+  cell_tissue_similarity_male$Marker_gene[i] <- test$p.value
+}
+
+cell_tissue_similarity_male$Marker_gene_padj <- p.adjust(cell_tissue_similarity_male$Marker_gene, method = 'BH')
+
+print(paste('From the ', nrow(cell_tissue_similarity_male), ' LINCS-MoTrPAC comparisons, ', nrow(cell_tissue_similarity_male[cell_tissue_similarity_male$Padj <= 0.05,]), ' present a significantly higher expression of tissue-specific genes.', sep = ''))
+
+```
+
+## Female
+
+```{r, message=FALSE, warnings=FALSE}
+cell_tissue_similarity_female$Marker_gene <- numeric(nrow(cell_tissue_similarity_female))
+for(i in 1:nrow(cell_tissue_similarity_female)){
+  cell_id <- cell_tissue_similarity_female$cell_iname[i]
+  tissue <- cell_tissue_similarity_female$Tissue[i]
+  
+  # Select cell line expression
+  lincs <- compute_mean_expression[[cell_id]]
+  lincs <- lincs[names(lincs) %in% metadata_gene$gene_id[metadata_gene$feature_space == 'landmark']]
+  lincs <- data.frame(Gene = names(lincs), Values = lincs)
+  
+  # Indicate top marker genes
+  #lincs$Top_marker <- ifelse(lincs$Gene %in% final_tissue_specific_genes_female$Gene[final_tissue_specific_genes_female$Tissue == tissue], 'Yes', 'No')
+  #lincs <- lincs[lincs$Gene %in% unique(final_tissue_specific_genes_female$Gene),]
+  lincs$Top_marker <- ifelse(lincs$Gene %in% final_tissue_specific_genes_female$Gene[final_tissue_specific_genes_female$Tissue == tissue], 'Yes', 'No')
+  
+  lincs <- lincs[order(lincs$Values, decreasing = TRUE),]
+  
+  test <- wilcox.test(lincs$Values[lincs$Top_marker == 'Yes'], lincs$Values[lincs$Top_marker == 'No'], alternative = "greater")
+  #sign <- ifelse(mean(lincs$Values[lincs$Top_marker == 'Yes']) > mean(lincs$Values[lincs$Top_marker == 'No']), 'Up', 'Down')
+  
+  #cell_tissue_similarity_sign$Marker_gene[i] <- ifelse(sign == 'Up', test$p.value, 1)
+  cell_tissue_similarity_female$Marker_gene[i] <- test$p.value
+}
+
+cell_tissue_similarity_female$Marker_gene_padj <- p.adjust(cell_tissue_similarity_female$Marker_gene, method = 'BH')
+
+print(paste('From the ', nrow(cell_tissue_similarity_female), ' LINCS-MoTrPAC comparisons, ', nrow(cell_tissue_similarity_female[cell_tissue_similarity_female$Padj <= 0.05,]), ' present a significantly higher expression of tissue-specific genes.', sep = ''))
+```
+
+# Add the correspondance between tissue description in LINCS metadata and in MoTrPAC
+
+## Male
+
+```{r}
+cell_tissue_similarity_male$Tissue_match <- character(nrow(cell_tissue_similarity_male))
+for(i in 1:nrow(cell_tissue_similarity_male)){
+  cell_line <- cell_tissue_similarity_male$cell_iname[i]
+  motrpac <- cell_tissue_similarity_male$Tissue[i]
+  cell_line_correspondance <- strsplit(metadata_cell$MoTrPAC_tissues[metadata_cell$cell_iname == cell_line], ',')[[1]]
+  if(motrpac %in% cell_line_correspondance){
+    cell_tissue_similarity_male$Tissue_match[i] <- 'Yes'
+  }
+  else{
+    cell_tissue_similarity_male$Tissue_match[i] <- 'No'
+  }
+}
+
+print(paste('On the ', nrow(cell_tissue_similarity_male), ' LINCS-MoTrPAC comparisons, ', nrow(cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue_match == 'Yes',]), ' have an annotated tissue match.', sep = ''))
+```
+
+## Female
+
+```{r}
+cell_tissue_similarity_female$Tissue_match <- character(nrow(cell_tissue_similarity_female))
+for(i in 1:nrow(cell_tissue_similarity_female)){
+  cell_line <- cell_tissue_similarity_female$cell_iname[i]
+  motrpac <- cell_tissue_similarity_female$Tissue[i]
+  cell_line_correspondance <- strsplit(metadata_cell$MoTrPAC_tissues[metadata_cell$cell_iname == cell_line], ',')[[1]]
+  if(motrpac %in% cell_line_correspondance){
+    cell_tissue_similarity_female$Tissue_match[i] <- 'Yes'
+  }
+  else{
+    cell_tissue_similarity_female$Tissue_match[i] <- 'No'
+  }
+}
+
+print(paste('On the ', nrow(cell_tissue_similarity_female), ' LINCS-MoTrPAC comparisons, ', nrow(cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue_match == 'Yes',]), ' have an annotated tissue match.', sep = ''))
+```
+
+# Final rank association with MoTrPAC tissues
+
+In this analysis I performed 3 kind of comparisons :
+
+- 1) Global gene expression correlation: Using spearman correlation, I computed the gene expression rank similarity between each LINCS cell lines and MoTrPAC tissues. This metric allow us to see if the global expression pattern is similar.
+
+- 2) Gene marker expression: Selecting the top-expressed low variable genes in each tissues, I performed a Wilcoxon test to see if this genes are significantly higher expressed than other in the different cell lines. The idea here is to see if the tissue-specific genes match well with the different LINCS cell lines.
+
+- 3) Tissue match: Based on LINCS tissue annotation, I compare if the LINCS cell lines and MoTrPAC associations is consistent.
+
+
+Here, I computed an association score, ranging between 1 to 4. For global gene correlation, considering the high differences in pvalue and correlation level for each tissues, I selected the top-10% significant correlations rather than a strict cutoff.
+
+- 1: No tissue match or no statistical significance	
+
+- 2: No tissue match + top 10% correlation + marker gene enrichment
+
+- 3: Tissue match + (top 10% correlation OR marker gene enrichment)
+
+- 4: Tissue match + top 10% correlation + marker gene enrichment
+
+
+## Male
+
+```{r, message = FALSE, warnings = FALSE}
+# Total correlation variations
+dataPlot <- cell_tissue_similarity_male
+dataPlot$Padj[dataPlot$Padj == 0] <- 1e-25
+dataPlot$Log10_padj <- -log10(dataPlot$Padj)
+p <- ggplot(dataPlot, aes(x = Tissue, y = Log10_padj)) +
+  geom_boxplot() +
+  theme_classic() +
+  theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust=1)) +
+  ggtitle('Global correlation adjusted pvalue distribution per tissue')
+plot(p)
+
+# Compute quantile threshold for top 10% correlation per tissue
+quantile_thresholds <- cell_tissue_similarity_male %>%
+  group_by(Tissue) %>%
+  summarise(Correlation_Threshold = quantile(Correlation, 0.90, na.rm = TRUE))  # Top 10% threshold
+
+# Merge with the main dataframe
+suppressWarnings(cell_tissue_similarity_male <- cell_tissue_similarity_male %>%
+  left_join(quantile_thresholds, by = "Tissue") %>%
+  mutate(
+    # Check if correlation is in the top 10% for the tissue
+    Correlation_Top10 = ifelse(Correlation >= Correlation_Threshold, "Top10%", "Not_Top10%"),
+    
+    # Check if marker genes are significantly enriched
+    Marker_Significance = ifelse(Marker_gene_padj <= 0.05, "Significant", "Not_Significant"),
+
+    # Assign score based on ranking and tissue annotation
+    Association_Score = case_when(
+      Tissue_match == "Yes" & Correlation_Top10 == "Top10%" & Marker_Significance == "Significant" ~ 4,  # Strongest match
+      Tissue_match == "Yes" & (Correlation_Top10 == "Top10%" | Marker_Significance == "Significant") ~ 3,  # Moderate confidence
+      Tissue_match == "No" & Correlation_Top10 == "Top10%" & Marker_Significance == "Significant" ~ 2,  # Strong stats but no annotation match
+      TRUE ~ 1  # Default case: No strong match or weak correlation
+    )
+  )
+)
+
+stat <- data.frame(table(cell_tissue_similarity_male$Association_Score))
+colnames(stat) <- c('LINCS-MoTrPAC comparisons', 'Score')
+knitr::kable(stat)
+
+# View results
+suppressWarnings(cell_tissue_similarity_male <- left_join(cell_tissue_similarity_male, metadata_cell[, c('cell_iname', 'MoTrPAC_tissues')]))
+
+dataPlot <- cell_tissue_similarity_male %>%
+  arrange(Tissue_match, MoTrPAC_tissues)
+dataPlot$MoTrPAC_tissues[dataPlot$MoTrPAC_tissues == ''] <- 'IPS'
+dataPlot <- dataPlot[order(dataPlot$MoTrPAC_tissues),]
+pheatmap_data <- dataPlot %>%
+  dplyr::select(cell_iname, Tissue, Association_Score) %>%
+  pivot_wider(names_from = Tissue, values_from = Association_Score, values_fill = list(Association_Score = 0))
+pheatmap_data <- data.frame(pheatmap_data)
+rownames(pheatmap_data) <- pheatmap_data$cell_iname
+pheatmap_data$cell_iname <- NULL
+pheatmap_data <- pheatmap_data[, c('BAT', 'WATSC', 'COLON', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'KIDNEY', 'LIVER', 'LUNG', 'SKMGN', 'SKMVL', 'HEART', 'VENACV', 'SPLEEN', 'BLOOD', 'TESTES', 'ADRNL')]
+
+t <- unique(dataPlot[, c('cell_iname', 'MoTrPAC_tissues')])
+row_color <- data.frame(t$MoTrPAC_tissues)
+rownames(row_color) <- t$cell_iname
+
+custom_colors <- c("1" = "black", "2" = "lightblue", "3" = "orange", "4" = "red")
+
+pheatmap(pheatmap_data,
+         cluster_rows = FALSE,
+         cluster_cols = FALSE,
+         annotation_row = row_color,
+         color = custom_colors,
+         legend_breaks = c(1, 2, 3, 4),
+         legend_labels = c("1", "2", "3", "4"))
+
+```
+
+
+## Female
+
+```{r, message = FALSE, warnings = FALSE}
+# Total correlation variations
+dataPlot <- cell_tissue_similarity_female
+dataPlot$Padj[dataPlot$Padj == 0] <- 1e-25
+dataPlot$Log10_padj <- -log10(dataPlot$Padj)
+p <- ggplot(dataPlot, aes(x = Tissue, y = Log10_padj)) +
+  geom_boxplot() +
+  theme_classic() +
+  theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust=1)) +
+  ggtitle('Global correlation adjusted pvalue distribution per tissue')
+plot(p)
+
+# Compute quantile threshold for top 10% correlation per tissue
+quantile_thresholds <- cell_tissue_similarity_female %>%
+  group_by(Tissue) %>%
+  summarise(Correlation_Threshold = quantile(Correlation, 0.90, na.rm = TRUE))  # Top 10% threshold
+
+# Merge with the main dataframe
+suppressWarnings(cell_tissue_similarity_female <- cell_tissue_similarity_female %>%
+  left_join(quantile_thresholds, by = "Tissue") %>%
+  mutate(
+    # Check if correlation is in the top 10% for the tissue
+    Correlation_Top10 = ifelse(Correlation >= Correlation_Threshold, "Top10%", "Not_Top10%"),
+    
+    # Check if marker genes are significantly enriched
+    Marker_Significance = ifelse(Marker_gene_padj <= 0.05, "Significant", "Not_Significant"),
+
+    # Assign score based on ranking and tissue annotation
+    Association_Score = case_when(
+      Tissue_match == "Yes" & Correlation_Top10 == "Top10%" & Marker_Significance == "Significant" ~ 4,  # Strongest match
+      Tissue_match == "Yes" & (Correlation_Top10 == "Top10%" | Marker_Significance == "Significant") ~ 3,  # Moderate confidence
+      Tissue_match == "No" & Correlation_Top10 == "Top10%" & Marker_Significance == "Significant" ~ 2,  # Strong stats but no annotation match
+      TRUE ~ 1  # Default case: No strong match or weak correlation
+    )
+  )
+)
+
+stat <- data.frame(table(cell_tissue_similarity_female$Association_Score))
+colnames(stat) <- c('LINCS-MoTrPAC comparisons', 'Score')
+knitr::kable(stat)
+
+# View results
+suppressWarnings(cell_tissue_similarity_female <- left_join(cell_tissue_similarity_female, metadata_cell[, c('cell_iname', 'MoTrPAC_tissues')]))
+
+dataPlot <- cell_tissue_similarity_female %>%
+  arrange(Tissue_match, MoTrPAC_tissues)
+dataPlot$MoTrPAC_tissues[dataPlot$MoTrPAC_tissues == ''] <- 'IPS'
+dataPlot <- dataPlot[order(dataPlot$MoTrPAC_tissues),]
+pheatmap_data <- dataPlot %>%
+  dplyr::select(cell_iname, Tissue, Association_Score) %>%
+  pivot_wider(names_from = Tissue, values_from = Association_Score, values_fill = list(Association_Score = 0))
+pheatmap_data <- data.frame(pheatmap_data)
+rownames(pheatmap_data) <- pheatmap_data$cell_iname
+pheatmap_data$cell_iname <- NULL
+pheatmap_data <- pheatmap_data[, c('BAT', 'WATSC', 'COLON', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'KIDNEY', 'LIVER', 'LUNG', 'OVARY', 'SKMGN', 'SKMVL', 'HEART', 'VENACV', 'SPLEEN', 'BLOOD', 'ADRNL')]
+
+t <- unique(dataPlot[, c('cell_iname', 'MoTrPAC_tissues')])
+row_color <- data.frame(t$MoTrPAC_tissues)
+rownames(row_color) <- t$cell_iname
+
+custom_colors <- c("1" = "black", "2" = "lightblue", "3" = "orange", "4" = "red")
+
+pheatmap(pheatmap_data,
+         cluster_rows = FALSE,
+         cluster_cols = FALSE,
+         annotation_row = row_color,
+         color = custom_colors,
+         legend_breaks = c(1, 2, 3, 4),
+         legend_labels = c("1", "2", "3", "4"))
+
+```
+
+# Conclusion
+
+We have some LINCS cell lines strongly associated to MoTrPAC tissues (score = 4):
+
+- BAT, WATSC, SMLINT, HIPPOC, HYPOTH, CORTEX, LIVER, SKMGN, SKMVL, SPLEEN, BLOOD : both sexes
+
+- COLON, OVARY : female
+
+- LUNG, HEART* : male
+
+*HEART was here associated with muscle cells, but not ideal. May be included on the LINCS L1000 - MoTrPAC integration with a confidence moderate, but LINCS [Drug Toxicity Signature Generation Center (DToxS)](!https://iyengarlab.org/dtoxs/) project data based on cardiomyocytes should be used in parallel. These data will be integrated latter.
+
+KIDNEY is associated with a score 3 in several cell lines in male, but not in female. In male, the test are significant but not in the top-10% of correlation pvalue, so not a great match. In female, it's not in the top-10% and the top-expressed gene test is almost significant (padj < 0.1). I will take the top-2 cell lines (RCC10RGB and NKDBA) which are both significant in male and with a padj < 0.1 in female, with a confidence moderate on male for the results, and low on female.
+
+TESTES cell lines are not available on LINCS, so the maximal association score is 2. Looking at the data, the top associations refers to Neurons cell lines, Muscle, Lungs, IPS and the Peripheral blood. Some publications shown similarities between brain and testis transcriptional profiles ([1](!https://karger.com/cgr/article-abstract/103/1-2/58/61615/In-silico-analysis-indicates-a-similar-gene?redirectedFrom=fulltext), [2](!https://karger.com/cgr/article-abstract/111/2/107/61064/Transcriptomic-analyses-support-the-similarity-of?redirectedFrom=fulltext), [3](!https://www.tandfonline.com/doi/full/10.1080/15384101.2021.1889187)), so I will use the top-1 neuron cell-line for TESTES instead removing this tissue, but with a low confidence on the results. Moreover, this cell-line (NPC) was only associated to TESTES + HIPPOC/HIPPOC/HYPOTH tissues, and not to the vast amount of tissues, so it's seems quite specific.
+
+VENACV cell lines are not available on LINCS, but in both male and female, it's significantly associated to IMR90 cell line, a lung-derivated cell lines. VENACV is also the top-tissue associated to this cell line, but this cell line is significantly associated to many tissues. I will include this tissue in the integration, with IMR90 cell line, but with a low confidence on the results.
+
+Finally, ADRNL tissue is not available on LINCS cell lines. It is significantly associated to several tissue, the top one being lung (IRM90), but does not seems biologically relevant. The second top on both sex is a neuron cell line (MICROGLIA-PSEN1), and it's the top 2 enrichment for this cell line, after HYPOTH. I will include this associations as well, but with a low confidence score.
+
+At the end, I merged the male and female associations. If some cell lines were associated with a high confidence and not in the other sex, I associated a moderate confidence (it was always a score 3 in the other sex).
+
+
+Here is a resume of the associations:
+
+```{r, message = FALSE, warnings = FALSE}
+## Male
+
+# Top score
+score4 <- c('BAT', 'WATSC', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'LIVER', 'SKMGN', 'SKMVL', 'SPLEEN', 'BLOOD', 'LUNG', 'HEART')
+final_associations_male <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% score4 & cell_tissue_similarity_male$Association_Score == 4, c('cell_iname', 'Tissue_resume', 'Tissue')]
+final_associations_male$Confidence_male <- rep('High confidence', nrow(final_associations_male))
+
+# Specify for heart
+final_associations_male$Confidence_male[final_associations_male$Tissue == 'HEART'] <- 'Moderate confidence'
+
+# Add testis
+tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'TESTES' & cell_tissue_similarity_male$cell_iname == 'NPC', c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp$Confidence_male <- 'Low confidence'
+final_associations_male <- rbind(final_associations_male, tmp)
+
+# Add venacv
+tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'VENACV' & cell_tissue_similarity_male$cell_iname == 'IMR90', c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp$Confidence_male <- 'Low confidence'
+final_associations_male <- rbind(final_associations_male, tmp)
+
+# Add adrnl
+tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'ADRNL' & cell_tissue_similarity_male$cell_iname == 'MICROGLIA-PSEN1', c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp$Confidence_male <- 'Low confidence'
+final_associations_male <- rbind(final_associations_male, tmp)
+
+# Add KIDNEY
+tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'KIDNEY' & cell_tissue_similarity_male$cell_iname %in% c('RCC10RGB', 'NKDBA'), c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp$Confidence_male <- rep('Moderate confidence', nrow(tmp))
+final_associations_male <- rbind(final_associations_male, tmp)
+
+## Female
+
+# Top score
+score4 <- c('BAT', 'WATSC', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'LIVER', 'SKMGN', 'SKMVL', 'SPLEEN', 'BLOOD', 'COLON', 'OVARY')
+final_associations_female <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% score4 & cell_tissue_similarity_female$Association_Score == 4, c('cell_iname', 'Tissue_resume', 'Tissue')]
+final_associations_female$Confidence_female <- rep('High confidence', nrow(final_associations_female))
+
+# Add venacv
+tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'VENACV' & cell_tissue_similarity_female$cell_iname == 'IMR90', c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp$Confidence_female <- 'Low confidence'
+final_associations_female <- rbind(final_associations_female, tmp)
+
+# Add adrnl
+tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'ADRNL' & cell_tissue_similarity_female$cell_iname == 'MICROGLIA-PSEN1', c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp$Confidence_female <- 'Low confidence'
+final_associations_female <- rbind(final_associations_female, tmp)
+
+# Add KIDNEY
+tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'KIDNEY' & cell_tissue_similarity_female$cell_iname %in% c('RCC10RGB', 'NKDBA'), c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp$Confidence_female <- rep('Low confidence', nrow(tmp))
+final_associations_female <- rbind(final_associations_female, tmp)
+
+### Merge
+suppressWarnings(final_associations <- full_join(final_associations_male, final_associations_female))
+
+for(i in 1:nrow(final_associations)){
+  # Male
+  if(is.na(final_associations$Confidence_male[i]) == TRUE & final_associations$Tissue[i] != 'OVARY' & final_associations$Confidence_female[i] == 'High confidence'){
+    cell_line <- final_associations$cell_iname[i]
+    tissue <- final_associations$Tissue[i]
+    if(cell_tissue_similarity_male$Association_Score[cell_tissue_similarity_male$Tissue == tissue & cell_tissue_similarity_male$cell_iname == cell_line] == 3){
+      final_associations$Confidence_male[i] <- 'Moderate confidence'
+    }
+  }
+  # Female
+  if(is.na(final_associations$Confidence_female[i]) == TRUE & final_associations$Tissue[i] != 'TESTES' & final_associations$Confidence_male[i] == 'High confidence'){
+    cell_line <- final_associations$cell_iname[i]
+    tissue <- final_associations$Tissue[i]
+    if(cell_tissue_similarity_female$Association_Score[cell_tissue_similarity_female$Tissue == tissue & cell_tissue_similarity_female$cell_iname == cell_line] == 3){
+      final_associations$Confidence_female[i] <- 'Moderate confidence'
+    }
+  }
+}
+
+# For heart
+final_associations$Confidence_female[final_associations$Tissue == 'HEART'] <- 'Low confidence'
+```
+
+
+```{r, fig.width = 8}
+# Resume in a plot
+dataPlot <- final_associations[, c('cell_iname', 'Tissue_resume', 'Tissue', 'Confidence_male')]
+colnames(dataPlot)[4] <- 'Confidence'
+dataPlot$Sex <- rep('Male', nrow(dataPlot))
+tmp <- final_associations[, c('cell_iname', 'Tissue_resume', 'Tissue', 'Confidence_female')]
+colnames(tmp)[4] <- 'Confidence'
+tmp$Sex <- rep('Female', nrow(dataPlot))
+dataPlot <- rbind(dataPlot, tmp)
+dataPlot$Tissue <- factor(dataPlot$Tissue, levels = c('BAT', 'WATSC', 'COLON', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'TESTES', 'ADRNL', 'KIDNEY', 'LIVER', 'LUNG', 'VENACV', 'OVARY', 'SKMGN', 'SKMVL', 'HEART', 'SPLEEN', 'BLOOD'))
+dataPlot$Tissue_resume <- factor(dataPlot$Tissue_resume, levels = c("Adipose", 'Large intestine', 'Stomach', 'Colon', 'Neurons', 'Kidney', 'Liver', 'Lung', 'Ovary', 'Muscle', 'Peripheral blood', 'Bone marrow', 'Lymph node'))
+dataPlot <- dataPlot[order(dataPlot$Tissue_resume), ]
+dataPlot$cell_iname <- factor(dataPlot$cell_iname, levels = unique(dataPlot$cell_iname))
+dataPlot[is.na(dataPlot)] <- 'Sex specific'
+
+# Define custom colors for Confidence
+confidence_colors <- c("High confidence" = "darkred", 
+                       "Moderate confidence" = "#ec7a1c", 
+                       "Low confidence" = "#9b806e", 
+                       "Sex specific" = "white")
+
+# Generate the plot
+p <- ggplot(dataPlot, aes(x = Sex, y = cell_iname, color = Confidence)) +
+  theme_minimal() +
+  geom_point() +  # Adjust size if needed
+  facet_wrap(.~Tissue, nrow = 1) +
+  
+  # Set colors for Confidence categories
+  scale_color_manual(values = confidence_colors) +
+
+  # Improve y-axis readability by mapping cell_iname to Tissue_resume
+  scale_y_discrete(labels = function(y) {
+    dataPlot$Tissue_resume[match(y, dataPlot$cell_iname)]
+  }) +
+
+  xlab('') +
+  ylab('LINCS associated tissues') +
+  theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+        # Increase facet title size and rotate
+        strip.text = element_text(size = 10, angle = 90))
+
+# Display the plot
+plot(p)
+```
+
+```{r}
+write.table(cell_tissue_similarity_male, '../00.Data/02.LINCS/03.Metadata/All_LINCS_MoTrPAC_associations_male.txt', sep = '\t', row.names=FALSE)
+write.table(cell_tissue_similarity_female, '../00.Data/02.LINCS/03.Metadata/All_LINCS_MoTrPAC_associations_female.txt', sep = '\t', row.names=FALSE)
+write.table(final_associations, '../00.Data/02.LINCS/03.Metadata/MoTrPAC_LINCS_associations.txt', sep = '\t', row.names=FALSE)
+```
+
+```{r}
+print(paste('A total of ', length(unique(final_associations$cell_iname)), ' will be used for the integration.', sep = ''))
+```
+
+
+
+# Stats on the selected cell lines
+
+```{r, message = FALSE, warnings = FALSE}
+metadata_compounds <- data.frame(fread('../00.Data/02.LINCS/03.Metadata/instinfo_beta.txt', sep = '\t', header = TRUE))
+metadata_compounds_selected <- metadata_compounds[metadata_compounds$cell_iname %in% unique(final_associations$cell_iname),]
+```
+
+```{r, message = FALSE, warnings = FALSE, fig.width=10}
+stats_cell_lines_compounds <- data.frame()
+for(i in unique(metadata_compounds_selected$cell_iname)){
+  data <- metadata_compounds_selected[metadata_compounds_selected$cell_iname == i,]
+  tmp <- data.frame(cell_iname = i, Nb_compounds = length(unique(data$pert_id))-1)
+  stats_cell_lines_compounds <- rbind(stats_cell_lines_compounds, tmp)
+}
+
+suppressWarnings(dataPlot2 <- left_join(dataPlot, stats_cell_lines_compounds))
+
+dataPlot2$Tissue <- factor(dataPlot2$Tissue, levels = c('BAT', 'WATSC', 'COLON', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'TESTES', 'ADRNL', 'KIDNEY', 'LIVER', 'LUNG', 'VENACV', 'OVARY', 'SKMGN', 'SKMVL', 'HEART', 'SPLEEN', 'BLOOD'))
+dataPlot2$Tissue_resume <- factor(dataPlot2$Tissue_resume, levels = c("Adipose", 'Large intestine', 'Stomach', 'Colon', 'Neurons', 'Kidney', 'Liver', 'Lung', 'Ovary', 'Muscle', 'Peripheral blood', 'Bone marrow', 'Lymph node'))
+dataPlot2 <- dataPlot2[order(dataPlot2$Tissue_resume), ]
+dataPlot2$cell_iname <- factor(dataPlot2$cell_iname, levels = unique(dataPlot2$cell_iname))
+
+custom_breaks <- c(4, 25, 100, 1000, max(dataPlot2$Nb_compounds, na.rm = TRUE))
+custom_labels <- c("<5", "25", "100", "1000", ">1000")
+custom_sizes <- c(1, 2, 3, 4, 5)  # Explicitly map sizes
+
+# Convert Nb_compounds to a categorical variable for manual sizing
+dataPlot2$Nb_compounds_factor <- cut(
+  dataPlot2$Nb_compounds,
+  breaks = c(-Inf, 4, 25, 100, 1000, Inf),
+  labels = custom_labels,
+  right = TRUE
+)
+
+# Generate the plot
+p <- ggplot(dataPlot2, aes(x = Sex, y = cell_iname, color = Confidence, size = Nb_compounds_factor)) +
+  theme_minimal() +
+  geom_point() +
+  facet_wrap(.~Tissue, nrow = 1) +
+
+  # Set colors for Confidence categories
+  scale_color_manual(values = confidence_colors) +
+
+  # Improve y-axis readability by mapping cell_iname to Tissue_resume
+  scale_y_discrete(labels = function(y) {
+    dataPlot$Tissue_resume[match(y, dataPlot$cell_iname)]
+  }) +
+
+  # Custom discrete size scale
+  scale_size_manual(
+    values = setNames(custom_sizes, custom_labels)
+  ) +
+
+  xlab('') +
+  ylab('LINCS associated tissues') +
+  theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+        strip.text = element_text(size = 10, angle = 90))
+
+# Display the plot
+plot(p)
+```
+
+
+```{r, message = FALSE, warnings = FALSE, fig.height = 10, fig.width = 6}
+list_compounds <- list()
+stats <- data.frame()
+
+for(i in unique(final_associations$Tissue)){
+  data <- metadata_compounds[metadata_compounds$cell_iname %in% final_associations$cell_iname[final_associations$Tissue == i],]
+  data <- data[data$pert_mfc_id != 'DMSO',]
+  cp <- unique(data$pert_id)
+  list_compounds[[i]] <- cp
+  tmp <- data.frame(Tissue = i, Nb_compounds = length(cp))
+  stats <- rbind(stats, tmp)
+}
+
+knitr::kable(stats)
+
+
+upset(fromList(list_compounds), nset = length(list_compounds), order.by = 'freq')
+```
+
+
+```{r, eval = FALSE}
+test_lung <- unique(metadata_compounds[metadata_compounds$cell_iname %in% metadata_cell$cell_iname[metadata_cell$Tissue_resume == 'Colon'], c('cell_iname', 'pert_id')])
+test_lung <- data.frame(table(test_lung$cell_iname))
+colnames(test_lung) <- c('Cell_ID', 'Nb_compounds_tested')
+test_lung <- test_lung[order(test_lung$Nb_compounds_tested, decreasing = TRUE),]
+```
+
