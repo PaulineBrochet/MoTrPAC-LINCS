@@ -74,13 +74,20 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         case_samples <- unlist(case$case_samples)
         sample_cols <- intersect(colnames(data), case_samples)
 
+        print(paste("Processing:", case$Sex, case$Group, case$Covariables))  # Debugging: Print which condition is being processed
+        print(paste("Case samples:", paste(case_samples, collapse = ", ")))  # Debugging: Print samples from metadata
+        print(paste("Matched columns:", paste(sample_cols, collapse = ", ")))  # Debugging: Print matching columns
+
         if (length(sample_cols) > 0) {
             case_mean <- rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE)
             z_scores <- (case_mean - control_mean) / control_sd
             colname <- paste(case$Sex, case$Group, case$Covariables, sep = "_")
             z_scores_list[[colname]] <- z_scores
+        } else {
+            print("⚠️ No matching samples found for this condition! Check metadata and expression data.")
         }
     }
+
 
     # Convert list to data.table (No unnesting required!)
     z_scores_dt <- as.data.table(do.call(cbind, z_scores_list))
