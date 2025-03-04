@@ -8,12 +8,11 @@ def get_expression_path(wildcards):
         txt_path = f"{base_path}/{wildcards.value}.txt"
         csv_path = f"{base_path}/{wildcards.value}.csv"
 
-    # If Controls, find the correct GSE subfolder
+    # If Controls, dataset actually refers to GSE ID
     else:
         gse_path = config['path']['data']['Controls']['expression_data'][wildcards.dataset]
         txt_path = f"{gse_path}/{wildcards.value}.txt"
         csv_path = f"{gse_path}/{wildcards.value}.csv"
-
 
     # Return the valid path
     if os.path.exists(txt_path):
@@ -27,11 +26,15 @@ def get_expression_path(wildcards):
 rule compute_z_scores:
     input:
         expression_data_file=get_expression_path,  # Uses function to select correct file
-        metadata_file=lambda wildcards: f"{config['path']['data'][wildcards.dataset]['metadata']}"
+        metadata_file=lambda wildcards: (
+            f"{config['path']['data']['LINCS']['metadata']}" 
+            if wildcards.dataset == "LINCS" 
+            else f"{config['path']['data']['Controls']['metadata']}"
+        )
     output:
         "02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt"
     params:
         function_name="compute_zscore",
-        dataset_type="{dataset}" # Pass subdataset info to R script
+        dataset_type="{dataset}"  # Pass dataset type (LINCS or GSE ID) to R script
     script:
         "02.R_scripts/processing_functions.R"
