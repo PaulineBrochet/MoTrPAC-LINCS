@@ -12,7 +12,9 @@ sys.path.append("03.Python_scripts")
 from parse_snakemake_inputs import get_lincs, get_bulk_gse_mapping, get_gse_for_bulk, get_expression_path
 
 # Load LINCS to GSE associations
-df_associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",")
+df_associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",", dtype=str)
+
+
 
 # Include other rules
 include: "04.Rules/Datasets_integrations.Smk"
