@@ -50,35 +50,41 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     # Initialize Z-score matrix
     z_scores_matrix <- data.table(Gene_ID = rownames(data))
 
-    # Efficiently compute case means and z-scores
+    # Compute case mean and z-score for each group
     case_metadata <- metadata %>%
         filter(Group != "control") %>%
         group_by(Group, Covariables, Sex) %>%
         summarise(case_samples = list(Sample), .groups = "drop")
 
-    case_metadata$case_mean <- map(case_metadata$case_samples, function(samples) {
-        sample_cols <- intersect(colnames(data), unlist(samples))
-        if (length(sample_cols) > 0) {
-            rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE)
-        } else {
-            rep(NA, length(control_mean))
-        }
-    })
+    case_metadata <- case_metadata %>%
+        mutate(
+            case_mean = map(case_samples, function(samples) {
+                sample_cols <- intersect(colnames(data), unlist(samples))
+                if (length(sample_cols) > 0) {
+                    rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE)
+                } else {
+                    rep(NA, length(control_mean))
+                }
+            }),
+            z_scores = map(case_mean, function(mean_values) {
+                (mean_values - control_mean) / control_sd
+            })
+        ) %>%
+        select(-case_samples)  # Remove list-column before unnesting
 
-    case_metadata$z_scores <- map(case_metadata$case_mean, function(mean_values) {
-        (mean_values - control_mean) / control_sd
-    })
-
-    # Convert list-column into a proper dataframe before writing
+    # Convert list-columns into data frame
     z_scores_df <- case_metadata %>%
-        unnest(z_scores) %>%  # Expands the list column
-        pivot_wider(names_from = c(Sex, Group, Covariables), values_from = z_scores) %>%
-        mutate(across(where(is.list), ~ unlist(.x)))  # Ensure numeric format
+        unnest(z_scores) %>%  # Expands list-column
+        pivot_wider(
+            names_from = c(Sex, Group, Covariables), 
+            values_from = z_scores,
+            values_fn = list(z_scores = mean)  # Ensures proper aggregation
+        )
 
     # Merge with Gene_ID and save output
     z_scores_matrix <- cbind(z_scores_matrix, z_scores_df)
 
-    # ✅ Ensure fwrite correctly handles matrix format
+    # Ensure fwrite correctly handles numeric format
     fwrite(z_scores_matrix, output_file, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
 }
 
