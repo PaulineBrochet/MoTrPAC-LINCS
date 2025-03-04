@@ -5,12 +5,12 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     # Read expression data with appropriate separator
     ext <- file_ext(expression_data_file)
     sep_char <- ifelse(ext == 'csv', ',', '\t')
-    data <- fread(expression_data_file, sep = sep_char, header = TRUE, check.names = FALSE)
+    data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE), check.names = FALSE)
 
     # Read metadata
     ext_meta <- file_ext(metadata_file)
     sep_meta <- ifelse(ext_meta == 'csv', ',', '\t')
-    metadata <- fread(metadata_file, sep = sep_meta, header = TRUE, check.names = FALSE)
+    metadata <- data.frame(fread(metadata_file, sep = sep_meta, header = TRUE), check.names = FALSE)
 
     # Ensure Sample column exists
     if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
@@ -20,6 +20,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     # Extract control samples
     control_samples <- metadata$Sample[metadata$Group == "control"]
     control_data <- data[, colnames(data) %in% control_samples]
+    print(head(control_data))
     control_mean <- rowMeans(control_data, na.rm = TRUE)
     control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
 
