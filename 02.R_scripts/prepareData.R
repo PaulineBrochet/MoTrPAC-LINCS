@@ -31,7 +31,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     metadata <- data.frame(fread(metadata_file, sep = sep_meta, header = TRUE), check.names = FALSE)
     if(data_type != 'LINCS'){
         metadata$Sample <- gsub("-", ".", metadata$Sample)
-        gse_id <- snakemake@params[["gse_dataset"]]
+        gse_id <- data_type
         print(gse_id)
         metadata <- metadata[metadata$Study == gse_id,]
     }
