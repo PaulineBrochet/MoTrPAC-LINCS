@@ -57,31 +57,28 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         summarise(case_samples = list(Sample), .groups = "drop")
 
     case_metadata <- case_metadata %>%
+        rowwise() %>%
         mutate(
-            case_mean = map(case_samples, function(samples) {
-                sample_cols <- intersect(colnames(data), unlist(samples))
+            case_mean = list({
+                sample_cols <- intersect(colnames(data), unlist(case_samples))
                 if (length(sample_cols) > 0) {
-                    rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE)
+                    as.numeric(rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE))
                 } else {
-                    rep(NA, length(control_mean))
+                    rep(NA_real_, length(control_mean))
                 }
             }),
-            z_scores = map(case_mean, function(mean_values) {
-                (mean_values - control_mean) / control_sd
-            })
+            z_scores = list(as.numeric((unlist(case_mean) - control_mean) / control_sd))
         ) %>%
         select(-case_samples)  # Remove list-column before unnesting
 
-    # **FIX: Expand list-column correctly using `unnest_longer()`**
+    # **Unnest properly and reshape the data**
     z_scores_df <- case_metadata %>%
-        unnest_longer(z_scores) %>%  # Expands list into multiple rows
+        unnest(cols = c(z_scores)) %>%  # Expands list into rows
         pivot_wider(
             names_from = c(Sex, Group, Covariables), 
-            values_from = z_scores
+            values_from = z_scores,
+            values_fn = mean  # Ensures proper aggregation
         )
-
-    # Ensure all columns are numeric (prevents list-columns)
-    z_scores_df <- z_scores_df %>% mutate(across(where(is.list), ~ as.numeric(unlist(.))))
 
     # Merge with Gene_ID and save output
     z_scores_matrix <- cbind(z_scores_matrix, z_scores_df)
