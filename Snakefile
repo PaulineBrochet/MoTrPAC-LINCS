@@ -28,8 +28,14 @@ def get_origins(wildcards):
     df = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",")
     return df["Origine_bulk"].unique().tolist()
 
+# Function to get available GSE datasets (for Controls)
+def get_gse_datasets():
+    return list(config['path']['data']['Controls']['expression_data'].keys())
+
 # Rule all: Defines final outputs
 rule all:
     input:
-        expand("02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", value=get_lincs(None), dataset = 'LINCS'),
-        expand("02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", value=get_bulk(None), dataset = 'Controls')
+        # LINCS datasets (no subdataset needed)
+        expand("02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", value=get_lincs(None), dataset="LINCS"),
+        expand("02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", value=get_bulk(None), subdataset="Controls", dataset=get_gse_datasets())
+
