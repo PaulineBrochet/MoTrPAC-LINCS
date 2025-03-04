@@ -1,49 +1,42 @@
 library(data.table)
-library(tools)
+library(dplyr)
+library(tidyr)
 
 compute_zscore <- function(expression_data_file, metadata_file, data_type, output_file) {
-    # Debugging: Print data_type to check if it's correctly passed
     print(paste("Running compute_zscore with data_type:", data_type))
 
     if (is.null(data_type) || data_type == "") {
         stop("Error: data_type is missing or empty!")
     }
 
-    # Read expression data with appropriate separator
+    # Read expression data
     ext <- file_ext(expression_data_file)
     sep_char <- ifelse(ext == 'csv', ',', '\t')
-    if(data_type != 'LINCS'){
-        data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE), check.names=FALSE)
-        colnames(data) <- gsub("-", ".", colnames(data))
-        col <- colnames(data)[1:(ncol(data)-1)]
-        rownames(data) <- data[,1]
-        data[,1] <- NULL
-        colnames(data) <- col
-    }
-    else{
-        data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE), check.names=FALSE)
-    }
+    data <- fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE)
 
+    if (data_type != 'LINCS') {
+        colnames(data) <- gsub("-", ".", colnames(data))
+        rownames(data) <- data[[1]]
+        data[[1]] <- NULL
+    }
 
     # Read metadata
     ext_meta <- file_ext(metadata_file)
     sep_meta <- ifelse(ext_meta == 'csv', ',', '\t')
-    metadata <- data.frame(fread(metadata_file, sep = sep_meta, header = TRUE), check.names = FALSE)
-    if(data_type != 'LINCS'){
+    metadata <- fread(metadata_file, sep = sep_meta, header = TRUE, check.names = FALSE)
+
+    if (data_type != 'LINCS') {
         metadata$Sample <- gsub("-", ".", metadata$Sample)
-        gse_id <- data_type
-        print(gse_id)
-        metadata <- metadata[metadata$Study == gse_id,]
+        metadata <- metadata[metadata$Study == data_type, ]
     }
 
-    # Ensure Sample column exists
     if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
         stop("Error: Metadata file must contain 'Sample' and 'Group' columns")
     }
 
     # Extract control samples
     control_samples <- metadata$Sample[metadata$Group == "control"]
-    control_data <- data[, colnames(data) %in% control_samples]
+    control_data <- data[, colnames(data) %in% control_samples, with = FALSE]
 
     if (ncol(control_data) == 0) {
         stop("Error: No matching control samples found in expression data!")
@@ -53,42 +46,39 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
 
     # Initialize Z-score matrix
-    if (data_type == 'LINCS') {
-        z_scores_matrix <- data.frame(Gene_ID = data$rid)
-    } else {
-        z_scores_matrix <- data.frame(Gene_ID = rownames(data))
-    }
+    z_scores_matrix <- data.table(Gene_ID = rownames(data))
 
-    # Iterate over unique conditions
-    for (i in unique(metadata$Group[metadata$Group != "control"])) {
-        for (y in unique(metadata$Covariables[metadata$Group == i])) {
-            for (z in unique(metadata$Sex[metadata$Group == i & metadata$Covariables == y])) {
-                case_metadata <- metadata[metadata$Group == i & metadata$Covariables == y & metadata$Sex == z,]
+    # Efficiently compute case means and z-scores using dplyr
+    case_metadata <- metadata %>%
+        filter(Group != "control") %>%
+        group_by(Group, Covariables, Sex) %>%
+        summarise(case_samples = list(Sample), .groups = "drop")
 
-                if (nrow(case_metadata) > 0) {
-                    print(paste("Processing:", i, y, z))
-                    case_samples <- case_metadata$Sample
-                    if (length(intersect(colnames(data), case_samples)) > 0) {
-                        my_expr <- data[, colnames(data) %in% case_samples]
-                        case_mean <- rowMeans(my_expr, na.rm = TRUE)
-                        z_scores <- (case_mean - control_mean) / control_sd
-                        z_scores_matrix$newcol = z_scores
-                        colnames(z_scores_matrix)[ncol(z_scores_matrix)] <- paste(z, i, y, sep = "_")
-                    }
-                }
-            }
-        }
-    }
+    case_metadata <- case_metadata %>%
+        rowwise() %>%
+        mutate(
+            case_mean = ifelse(
+                length(intersect(colnames(data), unlist(case_samples))) > 0,
+                rowMeans(data[, colnames(data) %in% unlist(case_samples), with = FALSE], na.rm = TRUE),
+                NA
+            ),
+            z_scores = (case_mean - control_mean) / control_sd
+        ) %>%
+        select(Group, Covariables, Sex, z_scores)
 
-    # Write output
+    # Reshape into wide format
+    z_scores_wide <- case_metadata %>%
+        pivot_wider(names_from = c(Sex, Group, Covariables), values_from = z_scores)
+
+    # Merge with Gene_ID and save output
+    z_scores_matrix <- cbind(z_scores_matrix, z_scores_wide)
     fwrite(z_scores_matrix, output_file, sep = '\t', row.names = FALSE)
 }
 
 # Determine function to run
 function_to_run <- snakemake@params[["function_name"]]
-data_type <- snakemake@params[["dataset_type"]]  # "LINCS" or "Controls"
+data_type <- snakemake@params[["dataset_type"]]
 
-# Debugging: Check if data_type is received correctly
 print(paste("Snakemake data_type received:", data_type))
 
 if (function_to_run == "compute_zscore") {
