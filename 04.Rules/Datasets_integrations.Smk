@@ -18,4 +18,4 @@ rule compute_z_scores:
         function_name="compute_zscore",
         dataset_type="{dataset}"  # Pass dataset type (LINCS or correct GSE ID) to R script
     script:
-        "02.R_scripts/processing_functions.R"
+        "02.R_scripts/prepareData.R"
