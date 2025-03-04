@@ -25,25 +25,28 @@ def get_bulk_gse_map():
 
 # Function to determine the correct expression file path (NOW REQUIRES `config`)
 def get_expression_path(wildcards, config):
-    bulk_gse_map = get_bulk_gse_map()  # Get the mapping between bulk data and GSE datasets
+    bulk_gse_map = get_bulk_gse_map()
 
-    # If LINCS, use normal structure
-    if wildcards.dataset == "LINCS":
+    # If LINCS dataset, follow default path
+    if wildcards.gse_dataset == "LINCS":
         base_path = config['path']['data']['LINCS']['expression_data'].rstrip("/")
         txt_path = f"{base_path}/{wildcards.value}.txt"
         csv_path = f"{base_path}/{wildcards.value}.csv"
 
-    # If bulk data, find its corresponding GSE dataset
+    # If controls dataset, find the correct GSE dataset
     else:
         if wildcards.value not in bulk_gse_map:
             raise ValueError(f"Bulk data {wildcards.value} is not mapped to any GSE dataset in LINCS_GSE_associations.csv")
 
-        gse_id = bulk_gse_map[wildcards.value]  # Get the GSE ID for this bulk data
+        gse_id = bulk_gse_map[wildcards.value]
         gse_path = config['path']['data']['Controls']['expression_data'][gse_id]
         txt_path = f"{gse_path}/{wildcards.value}.txt"
         csv_path = f"{gse_path}/{wildcards.value}.csv"
 
-    # Return the valid path
+    # Debugging output
+    print(f"Looking for expression file: {txt_path} or {csv_path}")
+
+    # Return valid path
     if os.path.exists(txt_path):
         return txt_path
     elif os.path.exists(csv_path):
