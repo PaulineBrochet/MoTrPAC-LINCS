@@ -72,19 +72,21 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         ) %>%
         select(-case_samples)  # Remove list-column before unnesting
 
-    # Convert list-columns into data frame
+    # **FIX: Ensure unlisting happens correctly**
     z_scores_df <- case_metadata %>%
-        unnest(z_scores) %>%  # Expands list-column
+        unnest_wider(z_scores) %>%  # Expands list into multiple columns properly
         pivot_wider(
             names_from = c(Sex, Group, Covariables), 
-            values_from = z_scores,
-            values_fn = list(z_scores = mean)  # Ensures proper aggregation
+            values_from = z_scores
         )
+
+    # Ensure all columns are numeric (prevents list-columns)
+    z_scores_df <- z_scores_df %>% mutate(across(where(is.list), ~ as.numeric(unlist(.))))
 
     # Merge with Gene_ID and save output
     z_scores_matrix <- cbind(z_scores_matrix, z_scores_df)
 
-    # Ensure fwrite correctly handles numeric format
+    # **FIX: Write the table correctly**
     fwrite(z_scores_matrix, output_file, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
 }
 
