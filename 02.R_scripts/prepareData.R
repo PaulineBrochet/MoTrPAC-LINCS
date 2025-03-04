@@ -13,6 +13,9 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     ext <- file_ext(expression_data_file)
     sep_char <- ifelse(ext == 'csv', ',', '\t')
     data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE), check.names = FALSE)
+    if(data_type != 'LINCS'){
+        colnames(data) <- gsub("-", ".", colnames(data))
+    }
 
     # Read metadata
     ext_meta <- file_ext(metadata_file)
