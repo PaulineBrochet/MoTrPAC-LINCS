@@ -16,9 +16,12 @@ def get_lincs(wildcards):
 def get_bulk(wildcards):
     return df_associations["Bulk_data"].unique().tolist()
 
-# Function to get the correct GSE dataset for a given bulk data
+# Function to map bulk data (drugs) to their corresponding GSE dataset
 def get_bulk_gse_map():
-    return dict(zip(df_associations["Bulk_data"], df_associations["Origine_bulk"]))
+    df_unique = df_associations[["Bulk_data", "Origine_bulk"]].drop_duplicates()
+    return dict(zip(df_unique["Bulk_data"], df_unique["Origine_bulk"]))
+
+
 
 # Function to determine the correct expression file path (NOW REQUIRES `config`)
 def get_expression_path(wildcards, config):
