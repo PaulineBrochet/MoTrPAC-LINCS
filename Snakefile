@@ -31,5 +31,5 @@ def get_origins(wildcards):
 # Rule all: Defines final outputs
 rule all:
     input:
-        expand("02.Results/01.Z_scores_matrix/{value}_zscore.txt", value=get_lincs(None), dataset = 'LINCS'),
-        expand("02.Results/01.Z_scores_matrix/{value}_zscore.txt", value=get_bulk(None), dataset = 'Controls')
+        expand("02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", value=get_lincs(None), dataset = 'LINCS'),
+        expand("02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", value=get_bulk(None), dataset = 'Controls')
