@@ -21,8 +21,10 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         rownames(data) <- data[[1]]
         data[[1]] <- NULL
     }
-
-    print(data[1:5, 1:5])
+    else{
+        rownames(data) <- data[[1]]
+        data[[1]] <- NULL
+    }
 
     # Read metadata
     ext_meta <- tools::file_ext(metadata_file)
