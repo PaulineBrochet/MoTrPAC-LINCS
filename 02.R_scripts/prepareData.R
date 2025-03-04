@@ -21,6 +21,10 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     ext_meta <- file_ext(metadata_file)
     sep_meta <- ifelse(ext_meta == 'csv', ',', '\t')
     metadata <- data.frame(fread(metadata_file, sep = sep_meta, header = TRUE), check.names = FALSE)
+    if(data_type != 'LINCS'){
+        metadata$Sample <- gsub("-", ".", metadata$Sample)
+    }
+
 
     # Ensure Sample column exists
     if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
