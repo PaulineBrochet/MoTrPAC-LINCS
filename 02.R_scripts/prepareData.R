@@ -12,7 +12,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     # Read expression data with appropriate separator
     ext <- file_ext(expression_data_file)
     sep_char <- ifelse(ext == 'csv', ',', '\t')
-    data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE), check.names = FALSE)
+    data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE,quote = ""), check.names = FALSE)
     if(data_type != 'LINCS'){
         print(readLines(expression_data_file, n = 5))
     }
@@ -23,9 +23,8 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     metadata <- data.frame(fread(metadata_file, sep = sep_meta, header = TRUE), check.names = FALSE)
     if(data_type != 'LINCS'){
         metadata$Sample <- gsub("-", ".", metadata$Sample)
-        print(metadata[1:3, 1:5])
     }
-
+00.Data/03.Controls_data/GSE144219/diltiazem.txt
 
     # Ensure Sample column exists
     if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
