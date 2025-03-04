@@ -19,6 +19,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         rownames(data) <- data[,1]
         data[,1] <- NULL
         colnames(data) <- col
+        print(head(data))
     }
     else{
         data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE), check.names=FALSE)
@@ -33,6 +34,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         metadata$Sample <- gsub("-", ".", metadata$Sample)
         gse_id <- snakemake@params[["gse_dataset"]]
         metadata <- metadata[metadata$Study == gse_id,]
+        print(head(metadata))
     }
 
     # Ensure Sample column exists
