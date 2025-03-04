@@ -24,8 +24,13 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
 
     # Initialize Z-score matrix
-    z_scores_matrix <- data.table(Gene_ID = rownames(data))
-
+    if(data_type == 'LINCS'){
+        z_scores_matrix <- data.frame(Gene_ID = data$rid)
+    }
+    else{
+        z_scores_matrix <- data.frame(Gene_ID = rownames(data))
+    }
+    
     # Iterate over unique conditions
     for (i in unique(metadata$Group[metadata$Group != "control"])) {
         for (y in unique(metadata$Covariables[metadata$Group == i])) {
@@ -33,12 +38,14 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
                 case_metadata <- metadata[metadata$Group == i & metadata$Covariables == y & metadata$Sex == z,]
                 
                 if (nrow(case_metadata) > 0) {
+                    print(case_metadata)
                     case_samples <- case_metadata$Sample
                     if (length(intersect(colnames(data), case_samples)) > 0) {
                         my_expr <- data[, colnames(data) %in% case_samples]
                         case_mean <- rowMeans(my_expr, na.rm = TRUE)
                         z_scores <- (case_mean - control_mean) / control_sd
-                        z_scores_matrix[, paste(i, y, sep = "_") := z_scores]
+                        z_scores_matrix$newcol = z_scores
+                        colnames(z_scores_matrix)[ncol(z_scores_matrix)] <- paste(z, i, y, sep = "_")
                     }
                 }
             }
