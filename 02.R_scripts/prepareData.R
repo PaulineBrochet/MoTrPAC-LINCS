@@ -26,7 +26,6 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     if(data_type != 'LINCS'){
         metadata$Sample <- gsub("-", ".", metadata$Sample)
     }
-00.Data/03.Controls_data/GSE144219/diltiazem.txt
 
     # Ensure Sample column exists
     if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
