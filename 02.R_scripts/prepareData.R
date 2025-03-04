@@ -24,7 +24,6 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     else{
         rownames(data) <- data[[1]]
         data[[1]] <- NULL
-        print(data[1:5, 1:5])
     }
 
     # Read metadata
@@ -37,7 +36,10 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         metadata <- metadata[metadata$Study == data_type, ]
     }
     else{
-        print(metadata[1:5, 1:5])
+        print(intersect(colnames(data), metadata$Sample))
+        print(intersect(colnames(data), metadata$Sample[metadata$Group == 'control']))
+        print(' ')
+        print(head(rownames(data)))
     }
 
     if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
