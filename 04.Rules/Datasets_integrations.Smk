@@ -1,3 +1,8 @@
+# Import functions from external Python file
+import sys
+sys.path.append("03.Python_scripts")
+from parse_snakemake_inputs import get_expression_path
+
 # Rule to compute Z-scores
 rule compute_z_scores:
     input:
@@ -14,15 +19,3 @@ rule compute_z_scores:
         dataset_type="{dataset}"  # Pass dataset type (LINCS or correct GSE ID) to R script
     script:
         "02.R_scripts/processing_functions.R"
-
-# Rule to compute comparisons between LINCS and Bulk Data
-rule compare_lincs_controls:
-    input:
-        lincs_zscore="02.Results/01.Z_scores_matrix/{lincs}_zscore.txt",
-        bulk_zscore="02.Results/01.Z_scores_matrix/{bulk}_zscore.txt"
-    output:
-        "02.Results/02.Comparisons/{lincs}_{bulk}_comparison.txt"
-    params:
-        function_name="compare_lincs_controls"
-    script:
-        "02.R_scripts/comparison_functions.R"
