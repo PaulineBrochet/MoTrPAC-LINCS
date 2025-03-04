@@ -1,6 +1,8 @@
 library(data.table)
 library(dplyr)
 library(tidyr)
+library(tools)  # Add this line to load the tools package
+
 
 compute_zscore <- function(expression_data_file, metadata_file, data_type, output_file) {
     print(paste("Running compute_zscore with data_type:", data_type))
