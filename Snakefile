@@ -1,8 +1,4 @@
-# gcloud compute scp --recurse ~/Desktop/MoTrPAC_LINCS/01.Scripts pb-lincs:/home/paulinebrochet/rstudio_home --project=motrpac-portal-dev --zone=us-central1-f
-
-
-
-/home/paulinebrochet/rstudio_home/00.Data/01.Cell_lines_level_3/ paulinebrochet@your_local_ip:/home/paulinebrochet/Desktop/MoTrPAC_LINCS/00.Data/02.LINCS/02.Cell_lines_total_normalized_expression/"
+# gcloud compute ssh pb-lincs --project=motrpac-portal-dev --zone=us-central1-f --command "rsync -avz /home/paulinebrochet/rstudio_home/00.Data/01.Cell_lines_level_3/ paulinebrochet@your_local_ip:/home/paulinebrochet/Desktop/MoTrPAC_LINCS/00.Data/02.LINCS/02.Cell_lines_total_normalized_expression/"
 
 # Configuration file
 configfile: "02.Config/config.yaml"
