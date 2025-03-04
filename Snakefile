@@ -18,11 +18,11 @@ include: "04.Rules/Datasets_integrations.Smk"
 rule all:
     input:
         # LINCS datasets
-        expand("02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", 
+        expand("/home/rstudio/02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", 
                value=get_lincs(None), dataset="LINCS"),
         
         # Bulk datasets mapped to their correct GSE dataset
-        expand("02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", 
+        expand("/home/rstudio/02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", 
                value=get_bulk(None), dataset=[get_bulk_gse_map()[b] for b in get_bulk(None)])
 
         # # Comparisons between LINCS and Bulk Data

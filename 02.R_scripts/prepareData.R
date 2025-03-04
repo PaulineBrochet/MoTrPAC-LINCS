@@ -19,7 +19,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
 
     # Extract control samples
     control_samples <- metadata$Sample[metadata$Group == "control"]
-    control_data <- data[, ..control_samples, drop = FALSE]
+    control_data <- data[, colnames(data) %in% control_samples]
     control_mean <- rowMeans(control_data, na.rm = TRUE)
     control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
 
@@ -35,7 +35,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
                 if (nrow(case_metadata) > 0) {
                     case_samples <- case_metadata$Sample
                     if (length(intersect(colnames(data), case_samples)) > 0) {
-                        my_expr <- data[, ..case_samples, drop = FALSE]
+                        my_expr <- data[, colnames(data) %in% case_samples]
                         case_mean <- rowMeans(my_expr, na.rm = TRUE)
                         z_scores <- (case_mean - control_mean) / control_sd
                         z_scores_matrix[, paste(i, y, sep = "_") := z_scores]

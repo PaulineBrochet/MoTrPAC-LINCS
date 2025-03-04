@@ -13,7 +13,7 @@ rule compute_z_scores:
             else f"{config['path']['data']['Controls']['metadata']}"
         )
     output:
-        "02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt"
+        "/home/rstudio/02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt"
     params:
         function_name="compute_zscore",
         dataset_type="{dataset}"  # Pass dataset type (LINCS or correct GSE ID) to R script
