@@ -1,12 +1,10 @@
 # gcloud compute ssh pb-lincs --project=motrpac-portal-dev --zone=us-central1-f --command "rsync -avz /home/paulinebrochet/rstudio_home/00.Data/01.Cell_lines_level_3/ paulinebrochet@your_local_ip:/home/paulinebrochet/Desktop/MoTrPAC_LINCS/00.Data/02.LINCS/02.Cell_lines_total_normalized_expression/"
 
 # Configuration file
-configfile: "02.Config/config.yaml"
+configfile: "01.Environment/config.yaml"
 
 # Rules
-include: "03.Rules/01.RNAsequencing_analysis.smk"
-include: "03.Rules/02.Tissue_methylation_analysis.smk"
-include: "03.Rules/03.Blood_methylation_analysis.smk"
+include: "04.Rules/Datasets_integrations.Smk"
 
 # Function to parse the analysis comparison file
 def get_comparisons(wildcards):
