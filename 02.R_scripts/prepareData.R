@@ -62,6 +62,8 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         filter(Group != "control") %>%
         group_by(Group, Covariables, Sex) %>%
         summarise(case_samples = list(Sample), .groups = "drop")
+    
+    print(case_metadata)
 
     # **Compute z-scores in a memory-efficient way**
     z_scores_list <- list()  # Store z-scores efficiently
@@ -74,7 +76,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         if (length(sample_cols) > 0) {
             case_mean <- rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE)
             z_scores <- (case_mean - control_mean) / control_sd
-            colname <- paste(case$Sex, case$Group, case$Covariables, sep = "_")
+            colname <- paste(case$Group, case$Sex, case$Covariables, sep = "_")
             z_scores_list[[colname]] <- z_scores
         }
     }
