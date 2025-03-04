@@ -21,9 +21,11 @@ rule all:
         expand("/home/rstudio/02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt", 
                value=get_lincs(None), dataset="LINCS"),
         
-        # Bulk datasets mapped to their correct GSE dataset
+        # Bulk datasets: ensure each file is mapped to its correct GSE dataset
         expand("/home/rstudio/02.Results/01.Z_scores_matrix/{gse_dataset}_{value}_zscore.txt", 
-               value=get_bulk(None), gse_dataset=[get_bulk_gse_map()[b] for b in get_bulk(None)])
+               value=df_associations["Bulk_data"].tolist(),
+               gse_dataset=[df_associations[df_associations["Bulk_data"] == b]["Origine_bulk"].values[0] for b in df_associations["Bulk_data"].tolist()])
+
 
 
         # # Comparisons between LINCS and Bulk Data
