@@ -12,10 +12,16 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     # Read expression data with appropriate separator
     ext <- file_ext(expression_data_file)
     sep_char <- ifelse(ext == 'csv', ',', '\t')
-    data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE), check.names=FALSE)
     if(data_type != 'LINCS'){
+        data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE), check.names=FALSE)
         colnames(data) <- gsub("-", ".", colnames(data))
-        print(data[1:5, (ncol(data)-1):ncol(data)])
+        col <- colnames(data)
+        rownames(data) <- data[,1]
+        data[,1] <- NULL
+        colnames(data) <- col
+    }
+    else{
+        data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE), check.names=FALSE)
     }
 
 
