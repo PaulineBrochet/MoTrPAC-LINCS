@@ -2,7 +2,7 @@ import os
 
 # Function to determine the correct file extension
 def get_expression_path(wildcards):
-    base_path = config['path']['data'][wildcards.dataset]['expression_data']
+    base_path = config['path']['data'][wildcards.dataset]['expression_data'].rstrip("/")  # Remove trailing slash
     txt_path = f"{base_path}/{wildcards.value}.txt"
     csv_path = f"{base_path}/{wildcards.value}.csv"
 
@@ -12,7 +12,8 @@ def get_expression_path(wildcards):
     elif os.path.exists(csv_path):
         return csv_path
     else:
-        raise FileNotFoundError(f"Neither {txt_path} nor {csv_path} found.")
+        raise FileNotFoundError(f"Neither {txt_path} nor {csv_path} found in {base_path}.")
+
 
 # Rule to compute Z-scores
 rule compute_z_scores:
