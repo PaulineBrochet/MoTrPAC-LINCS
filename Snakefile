@@ -3,58 +3,33 @@
 # Configuration file
 configfile: "01.Environment/config.yaml"
 
-# Rules
+# Include other rules
 include: "04.Rules/Datasets_integrations.Smk"
 
 # Function to parse the analysis comparison file
+import pandas as pd
+
 def get_comparisons(wildcards):
-    import pandas as pd
-    df = pd.read_csv("analyses_comparisons.tsv", sep="\t")
-    return df.apply(lambda row: f"{row.LINCS_cell_lines}_{row.Bulk_data}", axis=1).tolist()
+    df = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",")
+    return df.apply(lambda row: f"{row.LINCS_cells}_{row.Bulk_data}", axis=1).tolist()
 
 # Read unique LINCS cell lines
 def get_lincs(wildcards):
-    import pandas as pd
-    df = pd.read_csv("analyses_comparisons.tsv", sep="\t")
-    return df["LINCS_cell_lines"].unique().tolist()
+    df = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",")
+    return df["LINCS_cells"].unique().tolist()
 
 # Read unique bulk data
 def get_bulk(wildcards):
-    import pandas as pd
-    df = pd.read_csv("analyses_comparisons.tsv", sep="\t")
+    df = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",")
     return df["Bulk_data"].unique().tolist()
 
 # Get origins
 def get_origins(wildcards):
-    import pandas as pd
-    df = pd.read_csv("analyses_comparisons.tsv", sep="\t")
-    return df["Origine"].unique().tolist()
+    df = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",")
+    return df["Origine_bulk"].unique().tolist()
 
-# All steps
+# Rule all: Defines final outputs
 rule all:
     input:
-        ### RNA-seq steps
-            # Include all fastQC analysis on raw data
-        multiqc_raw = expand("{path}/01.QualityControl/01.fastQC/multiqc/multiqc_report.html", path = config["path"]["result"]["RNAseq"])
-            # Include quality control of all preprocessed steps : trimming, alignment, gene quantification
-        multiqc = expand("{path}/01.QualityControl/Total_QC/multiqc_report.html", path = config["path"]["result"]["RNAseq"]),
-            # Not necessary, include gene normalization and differential expression test, for each phenotype of interest
-        degs = expand("{path}/04.Differential_expression/{test}/DEGs_test.tab", path = config["path"]["result"]["RNAseq"], test=TEST),
-            # Deconvolution analysis to identify cell proportion in heart tissue samples
-        cellProportion = expand("{path}/06.cellTypeProportion/{test}/All_enrichment.tab", path = config["path"]["result"]["RNAseq"], test = TEST),
-
-        ### Tissue methylation steps
-            # Include all tissue methylation steps : quality control, normalization, batch effect correction, differential methylation position test, differential methylation region test (necessite DEGs results)
-        dmr = expand("{path}/05.DMR/myDMR_DEG.bed", path = config["path"]["result"]["Tissue_methylation"]),
-       
-        ### Transcription factor analysis steps
-            # Include ReMap database subsetting, OLOGRAM pairwise and OLOGRAM N-wise analysis 
-        ologramGraph = expand("{path}/06.TF/05.OlogramNwise/Ologram_finalGraph.pdf", path = config["path"]["result"]["Tissue_methylation"]),
-
-        ### Need to add JASPAR analysis ###
-
-        ### Blood methylation steps
-            # Include all blood methylation steps : quality control, normalization, batch effect correction, differential methylation position test
-        dmp_blood = expand("{path}/04.DMP/modCCC_sevCCC.tab", path = config["path"]["result"]["Blood"]["Blood_methylation"])
-
-        ### Need to add biomarker analysis ###
+        expand("02.Results/01.Z_scores_matrix/{value}_zscore.txt", value=get_lincs(None), dataset = 'LINCS'),
+        expand("02.Results/01.Z_scores_matrix/{value}_zscore.txt", value=get_bulk(None), dataset = 'Controls')

@@ -1,27 +1,12 @@
-# 1. Generate Z-scores for each file
-
+# Rule to compute Z-scores
 rule compute_z_scores:
     input:
-        expression_data_file = os.path.join(
-            config["path"]["data"],
-            {dataset},
-            {value}.txt
-        ),
-        metadata_file = os.path.join(
-            config["path"]["data"],
-            {dataset},
-            {metadata}
-        ),        
-        data_type = os.path.join(
-            config["path"]["data"],
-            {dataset},
-            {value}.txt
-        )
+        expression_data_file=lambda wildcards: f"{config['path']['data'][wildcards.dataset]['expression_data']}/{wildcards.value}.txt",
+        metadata_file=lambda wildcards: f"{config['path']['data'][wildcards.dataset]['metadata']}"
     output:
-    
+        "02.Results/01.Z_scores_matrix/{dataset}_{value}_zscore.txt"
     params:
-        config["container"]["RNAseq"]
-    shell:
-        """
-        scripts/processing_functions.R
-        """
+        function_name="compute_zscore",
+        dataset_type="{dataset}"  # Pass dataset type to R script
+    script:
+        "02.R_scripts/processing_functions.R"
