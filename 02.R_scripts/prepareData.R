@@ -50,38 +50,31 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     # Initialize Z-score matrix
     z_scores_matrix <- data.table(Gene_ID = rownames(data))
 
-    # Compute case mean and z-score for each group
+    # Compute case means & z-scores for each group
     case_metadata <- metadata %>%
         filter(Group != "control") %>%
         group_by(Group, Covariables, Sex) %>%
         summarise(case_samples = list(Sample), .groups = "drop")
 
-    case_metadata <- case_metadata %>%
-        rowwise() %>%
-        mutate(
-            case_mean = list({
-                sample_cols <- intersect(colnames(data), unlist(case_samples))
-                if (length(sample_cols) > 0) {
-                    as.numeric(rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE))
-                } else {
-                    rep(NA_real_, length(control_mean))
-                }
-            }),
-            z_scores = list(as.numeric((unlist(case_mean) - control_mean) / control_sd))
-        ) %>%
-        select(-case_samples)  # Remove list-column before unnesting
+    # **Compute z-scores in a memory-efficient way**
+    z_scores_list <- list()  # Store z-scores efficiently
 
-    # **Unnest properly and reshape the data**
-    z_scores_df <- case_metadata %>%
-        unnest(cols = c(z_scores)) %>%  # Expands list into rows
-        pivot_wider(
-            names_from = c(Sex, Group, Covariables), 
-            values_from = z_scores,
-            values_fn = mean  # Ensures proper aggregation
-        )
+    for (i in 1:nrow(case_metadata)) {
+        case <- case_metadata[i, ]
+        case_samples <- unlist(case$case_samples)
+        sample_cols <- intersect(colnames(data), case_samples)
 
-    # Merge with Gene_ID and save output
-    z_scores_matrix <- cbind(z_scores_matrix, z_scores_df)
+        if (length(sample_cols) > 0) {
+            case_mean <- rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE)
+            z_scores <- (case_mean - control_mean) / control_sd
+            colname <- paste(case$Sex, case$Group, case$Covariables, sep = "_")
+            z_scores_list[[colname]] <- z_scores
+        }
+    }
+
+    # Convert list to data.table (No unnesting required!)
+    z_scores_dt <- as.data.table(do.call(cbind, z_scores_list))
+    z_scores_matrix <- cbind(z_scores_matrix, z_scores_dt)
 
     # **Write the table correctly**
     fwrite(z_scores_matrix, output_file, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
