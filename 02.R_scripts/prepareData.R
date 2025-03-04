@@ -19,6 +19,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
 
     # Extract control samples
     control_samples <- metadata$Sample[metadata$Group == "control"]
+    print(expression_data_file)
     print(control_samples)
     control_data <- data[, colnames(data) %in% control_samples]
     control_mean <- rowMeans(control_data, na.rm = TRUE)
