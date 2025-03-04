@@ -15,7 +15,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE), check.names=FALSE)
     if(data_type != 'LINCS'){
         colnames(data) <- gsub("-", ".", colnames(data))
-        print(data[1:5, 1:5])
+        print(data[1:5, (ncol(data)-1):ncol(data)])
     }
 
 
