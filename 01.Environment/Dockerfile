@@ -24,8 +24,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Ensure pip is upgraded
 RUN pip install --upgrade pip setuptools wheel
 
-# Fix Snakemake dependency issue by explicitly installing PuLP first
-RUN pip install --force-reinstall pulp
+# 🔹 Fix Snakemake dependency issue by explicitly installing PuLP version 2.7.0
+RUN pip install --force-reinstall pulp==2.7.0
 
 # Install Python packages
 RUN pip install --no-cache-dir \
