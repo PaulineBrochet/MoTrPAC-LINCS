@@ -2,7 +2,7 @@
 FROM rocker/rstudio:4.4.1
 
 # Install system dependencies
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-setuptools \
     python3-dev \
@@ -21,8 +21,14 @@ RUN apt-get update && apt-get install -y \
     git \
     && rm -rf /var/lib/apt/lists/*
 
+# Ensure pip is upgraded
+RUN pip install --upgrade pip setuptools wheel
+
+# Fix Snakemake dependency issue by explicitly installing PuLP first
+RUN pip install --force-reinstall pulp
+
 # Install Python packages
-RUN pip3 install --no-cache-dir \
+RUN pip install --no-cache-dir \
     pandas \
     snakemake \
     cmapPy
@@ -33,6 +39,5 @@ RUN R -e 'install.packages(c( \
     "tidyr", "WGCNA", "devtools", "rmarkdown", "ggrepel", \
     "gprofiler2", "qs", "BiocManager" ))'
 
-# Install MotrpacRatTraining6moData from GitHub
+# Install MoTrPAC data package from GitHub
 RUN R -e 'devtools::install_github("MoTrPAC/MotrpacRatTraining6moData")'
-
