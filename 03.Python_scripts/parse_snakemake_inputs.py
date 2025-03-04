@@ -17,10 +17,14 @@ def get_gse_for_bulk(wildcards):
     mapping = df_associations[df_associations["Bulk_data"] == wildcards.bulk]
     return mapping["Origine_bulk"].iloc[0]  # Get first match
 
+
 def get_expression_path(wildcards, config):
+    """
+    Determines the correct file path for LINCS or Bulk dataset expressions.
+    """
     if wildcards.gse == "LINCS":
         base_path = config['path']['data']['LINCS']['expression_data'].rstrip("/")
-        file_path = f"{base_path}/{wildcards.lincs}.txt"
+        file_path = f"{base_path}/{wildcards.bulk}.txt"  # Use `bulk` since LINCS is being assigned to `bulk`
     else:
         gse_path = config['path']['data']['Controls']['expression_data'][wildcards.gse]
         file_path = f"{gse_path}/{wildcards.bulk}.txt"
