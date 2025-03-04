@@ -15,6 +15,8 @@ rule compute_z_scores:
         "/home/rstudio/02.Results/01.Z_scores_matrix/{gse_dataset}_{value}_zscore.txt"
     params:
         function_name="compute_zscore",
-        gse_dataset=lambda wildcards: wildcards.gse_dataset  # Ensure correct dataset is passed
+        dataset_type=lambda wildcards: wildcards.gse_dataset,  # ✅ Ensure dataset_type is set
+        gse_dataset=lambda wildcards: wildcards.gse_dataset
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
+
