@@ -22,6 +22,8 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         data[[1]] <- NULL
     }
 
+    print(data[1:5, 1:5])
+
     # Read metadata
     ext_meta <- tools::file_ext(metadata_file)
     sep_meta <- ifelse(ext_meta == 'csv', ',', '\t')
