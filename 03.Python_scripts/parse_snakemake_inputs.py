@@ -24,13 +24,25 @@ def get_expression_path(wildcards, config):
     """
     if wildcards.gse == "LINCS":
         base_path = config['path']['data']['LINCS']['expression_data'].rstrip("/")
-        file_path = f"{base_path}/{wildcards.bulk}.txt"  # Use `bulk` since LINCS is being assigned to `bulk`
+        txt_path = f"{base_path}/{wildcards.bulk}.txt"
+        csv_path = f"{base_path}/{wildcards.bulk}.csv"  # <-- Add this check
+
+        # Check if either file exists
+        if os.path.exists(csv_path):
+            return csv_path  # Prefer CSV for LINCS
+        elif os.path.exists(txt_path):
+            return txt_path
+        else:
+            raise FileNotFoundError(f"Neither {csv_path} nor {txt_path} found for LINCS dataset {wildcards.bulk}")
+
     else:
         gse_path = config['path']['data']['Controls']['expression_data'][wildcards.gse]
-        file_path = f"{gse_path}/{wildcards.bulk}.txt"
+        txt_path = f"{gse_path}/{wildcards.bulk}.txt"
+        csv_path = f"{gse_path}/{wildcards.bulk}.csv"
 
-    # Ensure the file exists
-    if os.path.exists(file_path):
-        return file_path
-    else:
-        raise FileNotFoundError(f"File {file_path} not found!")
+        if os.path.exists(txt_path):
+            return txt_path
+        elif os.path.exists(csv_path):
+            return csv_path
+        else:
+            raise FileNotFoundError(f"Neither {csv_path} nor {txt_path} found in {gse_path} for bulk dataset {wildcards.bulk}")
