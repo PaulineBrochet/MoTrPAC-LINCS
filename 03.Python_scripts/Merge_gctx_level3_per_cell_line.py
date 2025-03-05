@@ -40,6 +40,10 @@ if os.path.exists(base_gctx_path):
     # Convert sample IDs to string
     gct_data.columns = gct_data.columns.astype(str)
 
+    # **Step 1.1: Filter samples for the selected cell line**
+    sample_ids = metadata[metadata["cell_iname"] == "HUH7"]["sample_id"].astype(str).tolist()
+    gct_data = gct_data[sample_ids]  # Keep only relevant samples
+
     # Save the control data as the base file
     output_file = os.path.join(output_folder, f"HUH7.csv")
     gct_data.to_csv(output_file)
@@ -68,6 +72,10 @@ for gctx_file in gctx_files:
 
     # Convert sample IDs to string
     gct_data.columns = gct_data.columns.astype(str)
+
+    # **Step 2.1: Filter samples for the selected cell line**
+    sample_ids = metadata[metadata["cell_iname"] == "HUH7"]["sample_id"].astype(str).tolist()
+    gct_data = gct_data[sample_ids]  # Keep only relevant samples
 
     # Read the existing base data
     existing_data = pd.read_csv(output_file, index_col=0)
