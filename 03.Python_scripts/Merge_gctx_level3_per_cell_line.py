@@ -4,9 +4,9 @@ from cmapPy.pandasGEXpress.parse import parse
 import gc
 
 # Paths
-gctx_folder = "../../00.Data/00.Gcp/"
-metadata_file = "../../00.Data/02.Metadata/instinfo_beta.txt"
-output_folder = "../../00.Data/01.Cell_lines_level_3/"
+gctx_folder = "../../00.Data/02.LINCS/00.Gcp/"
+metadata_file = "../../00.Data/02.LINCS/02.Metadata/instinfo_beta.txt"
+output_folder = "../../00.Data/02.LINCS/01.Cell_lines_level_3/"
 summary_file = os.path.join(output_folder, "summary_table.csv")
 
 # Ensure output directory exists
