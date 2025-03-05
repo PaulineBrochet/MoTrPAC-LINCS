@@ -4,27 +4,24 @@ from cmapPy.pandasGEXpress.parse import parse
 import gc
 
 # Paths
-gctx_folder = "00.Data/00.Gcp/"
-metadata_file = "00.Data/02.Metadata/instinfo_beta.txt"
-output_folder = "00.Data/01.Cell_lines_level_3/"
+gctx_folder = "../../00.Data/00.Gcp/"
+metadata_file = "../../00.Data/02.Metadata/instinfo_beta.txt"
+output_folder = "../../00.Data/01.Cell_lines_level_3/"
 summary_file = os.path.join(output_folder, "summary_table.csv")
 
 # Ensure output directory exists
 os.makedirs(output_folder, exist_ok=True)
 
 # List of target cell lines
+target_cell_lines = {
+    "HUH7"}
 # target_cell_lines = {
 #     "MNEU", "MICROGLIA-PSEN1", "ASC", "SNUC4", "PHH", "HUH751", "HUH7",
 #     "SKB", "HL60", "HEPG2", "NCIH508", "CD34", "SW948", "SKL", "CL34",
 #     "HT115", "MKN45", "JHH5", "NEU", "THP1", "SUDHL4", "PL21", "U937",
 #     "NPC", "IMR90", "SHSY5Y", "NOMO1", "OCILY10", "HBL1", "TF1", "OCILY3",
 #     "NALM6", "WI38", "SKNSH", "HFL1", "NCIH1563", "RCC10RGB", "NKDBA",
-#     "MINO", "KMS34", "P2X2B2", "WSUDLCL2", "SKM1", "TMD8"
-# }
-
-target_cell_lines = {
-    "JHH7", "GI1", "JURKAT"
-}
+#     "MINO", "KMS34", "P2X2B2", "WSUDLCL2", "SKM1", "TMD8", "JHH7", "GI1", "JURKAT"}
 
 # Read metadata
 metadata = pd.read_csv(metadata_file, sep="\t", usecols=["sample_id", "cell_iname"])
@@ -65,20 +62,29 @@ for gctx_file in gctx_files:
         # Check if the file already exists (to append new data)
         if os.path.exists(output_file):
             existing_data = pd.read_csv(output_file, index_col=0)  # Read existing CSV
-            gct_data = gct_data.reindex(existing_data.index)  # Align rows (genes)
-            merged_data = pd.concat([existing_data, gct_data], axis=1)  # Merge by gene row
-            del existing_data  # Free memory
+
+            # **Ensure Gene Order Matches**
+            existing_data = existing_data.sort_index()
+            gct_data = gct_data.reindex(existing_data.index).sort_index()
+
+            # **Check for Missing Data**
+            print("Number of missing values before merge:", gct_data.isna().sum().sum())
+
+            # **Merge, Ensuring Column Alignment**
+            merged_data = pd.concat([existing_data, gct_data], axis=1)
+
+            # **Remove Completely Missing Genes**
+            merged_data = merged_data.dropna(how="all")
         else:
             merged_data = gct_data
 
-        # Save the updated data to CSV
+        # **Save Output File**
         merged_data.to_csv(output_file)
 
-        del gct_data, merged_data  # Free memory
+        # **Free Memory**
+        del gct_data, merged_data
         gc.collect()
 
-        # Track which GCTX files contributed to this cell line
-        cell_line_sources.setdefault(cell_line, set()).add(gctx_file)
 
 # Save summary table
 summary_df = pd.DataFrame({

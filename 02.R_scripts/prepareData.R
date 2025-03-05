@@ -63,8 +63,6 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         group_by(Group, Covariables, Sex) %>%
         summarise(case_samples = list(Sample), .groups = "drop")
     
-    print(case_metadata)
-
     # **Compute z-scores in a memory-efficient way**
     z_scores_list <- list()  # Store z-scores efficiently
 
