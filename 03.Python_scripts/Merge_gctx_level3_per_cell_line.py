@@ -19,6 +19,9 @@ target_cell_lines = {"HUH7"}
 metadata = pd.read_csv(metadata_file, sep="\t", usecols=["sample_id", "cell_iname"])
 metadata = metadata[metadata["cell_iname"].isin(target_cell_lines)]
 
+# Keep sample IDs as a list (no case change)
+sample_ids = metadata["sample_id"].astype(str).tolist()
+
 # Define the control file as the base dataset
 base_gctx_file = "level3_beta_ctl_n188708x12328.gctx"
 base_gctx_path = os.path.join(gctx_folder, base_gctx_file)
@@ -37,12 +40,9 @@ if os.path.exists(base_gctx_path):
     # **Ensure Gene IDs (rid) are Strings**
     gct_data.index = gct_data.index.astype(str)
 
-    # Convert sample IDs to string
-    gct_data.columns = gct_data.columns.astype(str)
-
-    # **Step 1.1: Filter samples for the selected cell line**
-    sample_ids = metadata[metadata["cell_iname"] == "HUH7"]["sample_id"].astype(str).tolist()
-    gct_data = gct_data[sample_ids]  # Keep only relevant samples
+    # **Filter samples: Keep only columns that exist in sample_ids**
+    matching_sample_ids = [s for s in sample_ids if s in gct_data.columns]
+    gct_data = gct_data[matching_sample_ids]  # Keep only matching samples
 
     # Save the control data as the base file
     output_file = os.path.join(output_folder, f"HUH7.csv")
@@ -70,12 +70,9 @@ for gctx_file in gctx_files:
     # **Ensure Gene IDs (rid) are Strings**
     gct_data.index = gct_data.index.astype(str)
 
-    # Convert sample IDs to string
-    gct_data.columns = gct_data.columns.astype(str)
-
-    # **Step 2.1: Filter samples for the selected cell line**
-    sample_ids = metadata[metadata["cell_iname"] == "HUH7"]["sample_id"].astype(str).tolist()
-    gct_data = gct_data[sample_ids]  # Keep only relevant samples
+    # **Filter samples: Keep only columns that exist in sample_ids**
+    matching_sample_ids = [s for s in sample_ids if s in gct_data.columns]
+    gct_data = gct_data[matching_sample_ids]  # Keep only matching samples
 
     # Read the existing base data
     existing_data = pd.read_csv(output_file, index_col=0)
