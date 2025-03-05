@@ -78,7 +78,14 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
             z_scores_list[[colname]] <- z_scores
         }
     }
-
+# List of target cell lines
+# target_cell_lines = {
+#     "MNEU", "MICROGLIA-PSEN1", "ASC", "SNUC4", "PHH", "HUH751", "HUH7",
+#     "SKB", "HL60", "HEPG2", "NCIH508", "CD34", "SW948", "SKL", "CL34",
+#     "HT115", "MKN45", "JHH5", "NEU", "THP1", "SUDHL4", "PL21", "U937",
+#     "NPC", "IMR90", "SHSY5Y", "NOMO1", "OCILY10", "HBL1", "TF1", "OCILY3",
+#     "NALM6", "WI38", "SKNSH", "HFL1", "NCIH1563", "RCC10RGB", "NKDBA",
+#     "MINO", "KMS34", "P2X2B2", "WSUDLCL2", "SKM1", "TMD8", "JHH7", "GI1", "JURKAT"}
     # Convert list to data.table (No unnesting required!)
     z_scores_dt <- as.data.table(do.call(cbind, z_scores_list))
     z_scores_matrix <- cbind(z_scores_matrix, z_scores_dt)
