@@ -32,17 +32,10 @@ if os.path.exists(base_gctx_path):
 
     # Load control GCTX file
     gct_object = parse(base_gctx_path, rid=None, cid=None, make_multiindex=False)
-    gct_data = gct_object.data_df  # Keep gene expression data
+    gct_data = gct_object.data_df  # Gene expression data
 
-    # **Print available columns to check the correct gene ID column name**
-    print("Available columns in row_metadata_df:", gct_object.row_metadata_df.columns)
-
-    # Dynamically find the correct column name for gene IDs
-    rid_column_name = gct_object.row_metadata_df.columns[0]  # Assume first column contains gene IDs
-    rid_values = gct_object.row_metadata_df[rid_column_name].astype(str).str.strip()
-
-    # Set gene IDs as index
-    gct_data.index = rid_values
+    # **Ensure Gene IDs (rid) are Strings**
+    gct_data.index = gct_data.index.astype(str)
 
     # Convert sample IDs to string
     gct_data.columns = gct_data.columns.astype(str)
@@ -70,12 +63,8 @@ for gctx_file in gctx_files:
     gct_object = parse(gctx_path, rid=None, cid=None, make_multiindex=False)
     gct_data = gct_object.data_df
 
-    # Dynamically find the correct column name for gene IDs
-    rid_column_name = gct_object.row_metadata_df.columns[0]  # Assume first column contains gene IDs
-    rid_values = gct_object.row_metadata_df[rid_column_name].astype(str).str.strip()
-
-    # Set gene IDs as index
-    gct_data.index = rid_values
+    # **Ensure Gene IDs (rid) are Strings**
+    gct_data.index = gct_data.index.astype(str)
 
     # Convert sample IDs to string
     gct_data.columns = gct_data.columns.astype(str)
@@ -87,18 +76,18 @@ for gctx_file in gctx_files:
     print(f"Genes in control file ({base_gctx_file}):", existing_data.index.tolist()[:5])
     print(f"Genes in {gctx_file}:", gct_data.index.tolist()[:5])
 
-    # **Step 1: Align Genes Using Intersection**
+    # **Step 3: Align Genes Using Intersection**
     common_genes = existing_data.index.intersection(gct_data.index)
     print(f"Common genes between {base_gctx_file} and {gctx_file}: {len(common_genes)}")
 
-    # **Step 2: Reindex to Only Keep Common Genes**
+    # **Step 4: Reindex to Only Keep Common Genes**
     gct_data = gct_data.loc[common_genes]
     existing_data = existing_data.loc[common_genes]
 
-    # **Step 3: Merge Data**
+    # **Step 5: Merge Data**
     merged_data = pd.concat([existing_data, gct_data], axis=1)
 
-    # **Step 4: Save Merged Data**
+    # **Step 6: Save Merged Data**
     merged_data.to_csv(output_file)
 
     print(f"Finished merging {gctx_file}.")
