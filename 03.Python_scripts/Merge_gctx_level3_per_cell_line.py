@@ -30,18 +30,16 @@ gctx_files = sorted([f for f in os.listdir(gctx_folder) if f.endswith(".gctx") a
 if os.path.exists(base_gctx_path):
     print(f"Initializing with control file: {base_gctx_file}...")
 
-    # **Step 1.1: Extract all available gene IDs ('rid')**
+    # Load control GCTX file
     gct_object = parse(base_gctx_path, rid=None, cid=None, make_multiindex=False)
-    
-    # Check available columns in row_metadata_df
+    gct_data = gct_object.data_df  # Keep gene expression data
+
+    # **Print available columns to check the correct gene ID column name**
     print("Available columns in row_metadata_df:", gct_object.row_metadata_df.columns)
 
-    # Ensure 'rid' is correctly extracted and treated as a string
-    rid_values = gct_object.row_metadata_df["rid"].astype(str).str.strip()
-
-    # **Step 1.2: Reload data with explicit rid list to ensure it's included**
-    gct_object = parse(base_gctx_path, rid=rid_values.tolist(), cid=None, make_multiindex=False)
-    gct_data = gct_object.data_df  # Keep gene expression data
+    # Dynamically find the correct column name for gene IDs
+    rid_column_name = gct_object.row_metadata_df.columns[0]  # Assume first column contains gene IDs
+    rid_values = gct_object.row_metadata_df[rid_column_name].astype(str).str.strip()
 
     # Set gene IDs as index
     gct_data.index = rid_values
@@ -68,15 +66,13 @@ for gctx_file in gctx_files:
 
     gctx_path = os.path.join(gctx_folder, gctx_file)
 
-    # **Step 2.1: Extract all available gene IDs ('rid')**
+    # Load new GCTX file
     gct_object = parse(gctx_path, rid=None, cid=None, make_multiindex=False)
-
-    # Ensure 'rid' is correctly extracted and treated as a string
-    rid_values = gct_object.row_metadata_df["rid"].astype(str).str.strip()
-
-    # **Step 2.2: Reload data with explicit rid list to ensure it's included**
-    gct_object = parse(gctx_path, rid=rid_values.tolist(), cid=None, make_multiindex=False)
     gct_data = gct_object.data_df
+
+    # Dynamically find the correct column name for gene IDs
+    rid_column_name = gct_object.row_metadata_df.columns[0]  # Assume first column contains gene IDs
+    rid_values = gct_object.row_metadata_df[rid_column_name].astype(str).str.strip()
 
     # Set gene IDs as index
     gct_data.index = rid_values
@@ -91,18 +87,18 @@ for gctx_file in gctx_files:
     print(f"Genes in control file ({base_gctx_file}):", existing_data.index.tolist()[:5])
     print(f"Genes in {gctx_file}:", gct_data.index.tolist()[:5])
 
-    # **Step 3: Align Genes Using Intersection**
+    # **Step 1: Align Genes Using Intersection**
     common_genes = existing_data.index.intersection(gct_data.index)
     print(f"Common genes between {base_gctx_file} and {gctx_file}: {len(common_genes)}")
 
-    # **Step 4: Reindex to Only Keep Common Genes**
+    # **Step 2: Reindex to Only Keep Common Genes**
     gct_data = gct_data.loc[common_genes]
     existing_data = existing_data.loc[common_genes]
 
-    # **Step 5: Merge Data**
+    # **Step 3: Merge Data**
     merged_data = pd.concat([existing_data, gct_data], axis=1)
 
-    # **Step 6: Save Merged Data**
+    # **Step 4: Save Merged Data**
     merged_data.to_csv(output_file)
 
     print(f"Finished merging {gctx_file}.")
