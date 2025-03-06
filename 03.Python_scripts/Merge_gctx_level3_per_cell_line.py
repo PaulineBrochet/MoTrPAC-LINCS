@@ -34,6 +34,13 @@ gctx_files = sorted([f for f in os.listdir(gctx_folder) if f.endswith(".gctx") a
 
 # **Loop Over Each Cell Line**
 for cell_line in target_cell_lines:
+    output_file = os.path.join(output_folder, f"{cell_line}.csv")
+    
+    # Skip processing if the output file already exists
+    if os.path.exists(output_file):
+        print(f"⏭️  Skipping {cell_line}, output file already exists.")
+        continue
+
     print(f"\n🚀 Processing cell line: {cell_line}")
 
     # Filter metadata for the current cell line
@@ -61,11 +68,8 @@ for cell_line in target_cell_lines:
         gct_data = gct_data[matching_sample_ids]  # Keep only matching samples
 
         # Save the control data as the base file
-        output_file = os.path.join(output_folder, f"{cell_line}.csv")
         gct_data.to_csv(output_file)
-
         print(f"✅ Control dataset saved for {cell_line}.\n")
-
     else:
         print(f"❌ Error: Base control file {base_gctx_file} not found! Skipping {cell_line}.")
         continue
@@ -98,7 +102,6 @@ for cell_line in target_cell_lines:
 
         # **Step 4: Save Merged Data**
         merged_data.to_csv(output_file)
-
         print(f"✅ Finished merging {gctx_file} for {cell_line}.")
 
         # Free memory
