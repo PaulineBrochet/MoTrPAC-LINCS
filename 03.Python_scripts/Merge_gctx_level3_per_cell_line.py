@@ -37,7 +37,7 @@ if os.path.exists(base_gctx_path):
     gct_object = parse(base_gctx_path, rid=None, cid=None, make_multiindex=False)
     gct_data = gct_object.data_df  # Gene expression data
 
-    # **Ensure Gene IDs (rid) are Strings**
+    # **Ensure Gene IDs (rid) are Always Strings**
     gct_data.index = gct_data.index.astype(str)
 
     # **Filter samples: Keep only columns that exist in sample_ids**
@@ -47,9 +47,6 @@ if os.path.exists(base_gctx_path):
     # Save the control data as the base file
     output_file = os.path.join(output_folder, f"HUH7.csv")
     gct_data.to_csv(output_file)
-
-    # **Store the gene list for alignment**
-    gene_list = gct_data.index.tolist()
 
     print(f"Control dataset saved from {base_gctx_file}.\n")
 
@@ -67,7 +64,7 @@ for gctx_file in gctx_files:
     gct_object = parse(gctx_path, rid=None, cid=None, make_multiindex=False)
     gct_data = gct_object.data_df
 
-    # **Ensure Gene IDs (rid) are Strings**
+    # **Ensure Gene IDs (rid) are Always Strings**
     gct_data.index = gct_data.index.astype(str)
 
     # **Filter samples: Keep only columns that exist in sample_ids**
@@ -77,22 +74,13 @@ for gctx_file in gctx_files:
     # Read the existing base data
     existing_data = pd.read_csv(output_file, index_col=0)
 
-    # **Debugging Check: Print Gene Lists**
-    print(f"Genes in control file ({base_gctx_file}):", existing_data.index.tolist()[:5])
-    print(f"Genes in {gctx_file}:", gct_data.index.tolist()[:5])
+    # **Ensure Gene IDs (rid) in Existing Data are Also Strings**
+    existing_data.index = existing_data.index.astype(str)
 
-    # **Step 3: Align Genes Using Intersection**
-    common_genes = existing_data.index.intersection(gct_data.index)
-    print(f"Common genes between {base_gctx_file} and {gctx_file}: {len(common_genes)}")
+    # **Step 3: Merge Data with a FULL JOIN**
+    merged_data = pd.concat([existing_data, gct_data], axis=1, join="outer")
 
-    # **Step 4: Reindex to Only Keep Common Genes**
-    gct_data = gct_data.loc[common_genes]
-    existing_data = existing_data.loc[common_genes]
-
-    # **Step 5: Merge Data**
-    merged_data = pd.concat([existing_data, gct_data], axis=1)
-
-    # **Step 6: Save Merged Data**
+    # **Step 4: Save Merged Data**
     merged_data.to_csv(output_file)
 
     print(f"Finished merging {gctx_file}.")
