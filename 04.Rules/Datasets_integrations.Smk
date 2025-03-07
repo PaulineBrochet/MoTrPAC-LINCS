@@ -12,7 +12,7 @@ rule create_placeholder:
 # Rule for LINCS and Bulk datasets
 rule compute_z_scores:
     input:
-        expression_data_file=lambda wildcards: get_expression_path(wildcards, config) if wildcards.gse != "MoTrPAC" else None,
+        expression_data_file=lambda wildcards: "MoTrPAC" if wildcards.gse == "MoTrPAC" else get_expression_path(wildcards, config),
         metadata_file=lambda wildcards: (
             f"{config['path']['data']['LINCS']['metadata']}" if wildcards.gse == "LINCS"
             else f"{config['path']['data']['Controls']['metadata']}" if wildcards.gse != "MoTrPAC"
@@ -25,6 +25,7 @@ rule compute_z_scores:
         dataset_type=lambda wildcards: wildcards.gse
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
+
 
 
 # Separate rule for MoTrPAC datasets (no input file needed)
