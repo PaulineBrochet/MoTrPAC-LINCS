@@ -40,4 +40,4 @@ RUN R -e 'install.packages(c( \
     "gprofiler2", "qs", "BiocManager" ))'
 
 # Install MoTrPAC data package from GitHub
-# RUN R -e 'devtools::install_github("MoTrPAC/MotrpacRatTraining6moData")'
+RUN R -e 'devtools::install_github("MoTrPAC/MotrpacRatTraining6moData")'
