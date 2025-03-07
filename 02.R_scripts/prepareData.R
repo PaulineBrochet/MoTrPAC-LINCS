@@ -13,7 +13,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     }
 
     # Read expression data
-    if(data_type != 'MoTrPAC'){
+    if (data_type != 'MoTrPAC') {
         ext <- tools::file_ext(expression_data_file)
         sep_char <- ifelse(ext == 'csv', ',', '\t')
         data <- fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE)
@@ -22,8 +22,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
             colnames(data) <- gsub("-", ".", colnames(data))
             rownames(data) <- data[[1]]
             data[[1]] <- NULL
-        }
-        else{
+        } else {
             rownames(data) <- data[[1]]
             data[[1]] <- NULL
         }
@@ -36,8 +35,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         if (data_type != 'LINCS') {
             metadata$Sample <- gsub("-", ".", metadata$Sample)
             metadata <- metadata[metadata$Study == data_type, ]
-        }
-        else{
+        } else {
             metadata <- metadata[metadata$Sample %in% colnames(data),]
         }
 
@@ -46,14 +44,17 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         }
     }
 
-    # For MoTrPAC data
-    else{
-        # Prepare data
-        data <- paste('TRNSCRPT_', expression_data_file, '_NORM_DATA', sep = '') 
-        data <- get(data)
+    # **For MoTrPAC data, load dataset based on `bulk` wildcard**
+    else {
+        # Extract tissue name from Snakemake wildcards
+        tissue_name <- paste0("TRNSCRPT_", snakemake@wildcards[["bulk"]], "_NORM_DATA")  
+        print(paste("Loading MoTrPAC dataset:", tissue_name))
+
+        data <- get(tissue_name)
         rownames(data) <- data$feature_ID
         data$feature_ID <- data$feature <- data$tissue <- data$assay <- NULL
-        # Prepare metadata
+
+        # Load metadata
         metadata <- MotrpacRatTraining6moData::PHENO
         metadata <- unique(metadata[metadata$viallabel %in% colnames(data), c('viallabel', 'group', 'sex')])
         colnames(metadata) <- c('Sample', 'Group', 'Sex')
