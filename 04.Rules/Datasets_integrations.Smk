@@ -9,13 +9,12 @@ rule create_placeholder:
     shell:
         "touch {output}"
 
+# Rule for LINCS and Bulk datasets
 rule compute_z_scores:
     input:
-        expression_data_file=lambda wildcards: "dummy_placeholder.txt" if wildcards.gse == "MoTrPAC" else get_expression_path(wildcards, config),
-        dummy_file="dummy_placeholder.txt",  # Explicit dependency
+        expression_data_file=lambda wildcards: get_expression_path(wildcards, config),
         metadata_file=lambda wildcards: (
-            "MoTrPAC" if wildcards.gse == "MoTrPAC"
-            else f"{config['path']['data']['LINCS']['metadata']}" if wildcards.gse == "LINCS"
+            f"{config['path']['data']['LINCS']['metadata']}" if wildcards.gse == "LINCS"
             else f"{config['path']['data']['Controls']['metadata']}"
         )
     output:
@@ -23,6 +22,17 @@ rule compute_z_scores:
     params:
         function_name="compute_zscore",
         dataset_type=lambda wildcards: wildcards.gse
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
+
+
+# Separate rule for MoTrPAC datasets (no input file needed)
+rule compute_motrpac_z_scores:
+    output:
+        "/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{bulk}_zscore.txt"
+    params:
+        function_name="compute_zscore",
+        dataset_type="MoTrPAC"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
 
