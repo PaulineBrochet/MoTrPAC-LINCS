@@ -5,7 +5,7 @@ from parse_snakemake_inputs import get_expression_path
 
 rule compute_z_scores:
     input:
-        expression_data_file=lambda wildcards: get_expression_path(wildcards, config),
+        expression_data_file=lambda wildcards: None if wildcards.gse == "MoTrPAC" else get_expression_path(wildcards, config),
         metadata_file=lambda wildcards: (
             "MoTrPAC" if wildcards.gse == "MoTrPAC"
             else f"{config['path']['data']['LINCS']['metadata']}" if wildcards.gse == "LINCS"

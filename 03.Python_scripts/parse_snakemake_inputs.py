@@ -27,7 +27,7 @@ def get_expression_path(wildcards, config):
     Determines the correct file path or dataset reference for LINCS, Bulk, or MoTrPAC dataset expressions.
     """
     if wildcards.gse == "MoTrPAC":
-        return f"MoTrPAC_{wildcards.bulk}"  # Return formatted reference for MoTrPAC tissue
+        return "dummy_placeholder.txt"  # Prevent Snakemake from expecting a real file
     
     if wildcards.gse == "LINCS":
         base_path = config['path']['data']['LINCS']['expression_data'].rstrip("/")
