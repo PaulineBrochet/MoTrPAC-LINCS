@@ -41,4 +41,5 @@ RUN R -e 'install.packages(c( \
 
 # Install MoTrPAC data package from GitHub
 RUN R -e 'devtools::install_github("MoTrPAC/MotrpacRatTraining6moData")'
+RUN R -e 'install.packages("metap")'
 RUN R -e 'devtools::install_github("MoTrPAC/MotrpacRatTraining6mo")'
