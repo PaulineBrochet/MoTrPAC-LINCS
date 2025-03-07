@@ -90,6 +90,10 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         case_samples <- unlist(case$case_samples)
         sample_cols <- intersect(colnames(data), case_samples)
 
+        if(length(sample_cols) == 0){
+            print('No samples found for covariables!')
+        }
+
         if (length(sample_cols) > 0) {
             case_mean <- rowMeans(data[, colnames(data) %in% sample_cols], na.rm = TRUE)
             z_scores <- (case_mean - control_mean) / control_sd
