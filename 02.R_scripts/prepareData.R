@@ -3,6 +3,7 @@ library(dplyr)
 library(tidyr)
 library(tools)
 library(purrr)
+library(MotrpacRatTraining6moData)
 
 compute_zscore <- function(expression_data_file, metadata_file, data_type, output_file) {
     print(paste("Running compute_zscore with data_type:", data_type))
@@ -12,35 +13,52 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     }
 
     # Read expression data
-    ext <- tools::file_ext(expression_data_file)
-    sep_char <- ifelse(ext == 'csv', ',', '\t')
-    data <- fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE)
+    if(data_type != 'MoTrPAC'){
+        ext <- tools::file_ext(expression_data_file)
+        sep_char <- ifelse(ext == 'csv', ',', '\t')
+        data <- fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE)
 
-    if (data_type != 'LINCS') {
-        colnames(data) <- gsub("-", ".", colnames(data))
-        rownames(data) <- data[[1]]
-        data[[1]] <- NULL
+        if (data_type != 'LINCS') {
+            colnames(data) <- gsub("-", ".", colnames(data))
+            rownames(data) <- data[[1]]
+            data[[1]] <- NULL
+        }
+        else{
+            rownames(data) <- data[[1]]
+            data[[1]] <- NULL
+        }
+
+        # Read metadata
+        ext_meta <- tools::file_ext(metadata_file)
+        sep_meta <- ifelse(ext_meta == 'csv', ',', '\t')
+        metadata <- fread(metadata_file, sep = sep_meta, header = TRUE, check.names = FALSE)
+
+        if (data_type != 'LINCS') {
+            metadata$Sample <- gsub("-", ".", metadata$Sample)
+            metadata <- metadata[metadata$Study == data_type, ]
+        }
+        else{
+            metadata <- metadata[metadata$Sample %in% colnames(data),]
+        }
+
+        if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
+            stop("Error: Metadata file must contain 'Sample' and 'Group' columns")
+        }
     }
+
+    # For MoTrPAC data
     else{
-        rownames(data) <- data[[1]]
-        data[[1]] <- NULL
-    }
-
-    # Read metadata
-    ext_meta <- tools::file_ext(metadata_file)
-    sep_meta <- ifelse(ext_meta == 'csv', ',', '\t')
-    metadata <- fread(metadata_file, sep = sep_meta, header = TRUE, check.names = FALSE)
-
-    if (data_type != 'LINCS') {
-        metadata$Sample <- gsub("-", ".", metadata$Sample)
-        metadata <- metadata[metadata$Study == data_type, ]
-    }
-    else{
-        metadata <- metadata[metadata$Sample %in% colnames(data),]
-    }
-
-    if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
-        stop("Error: Metadata file must contain 'Sample' and 'Group' columns")
+        # Prepare data
+        data <- paste('TRNSCRPT_', expression_data_file, '_NORM_DATA', sep = '') 
+        data <- get(data)
+        rownames(data) <- data$feature_ID
+        data$feature_ID <- data$feature <- data$tissue <- data$assay <- NULL
+        # Prepare metadata
+        metadata <- MotrpacRatTraining6moData::PHENO
+        metadata <- unique(metadata[metadata$viallabel %in% colnames(data), c('viallabel', 'group', 'sex')])
+        colnames(metadata) <- c('Sample', 'Group', 'Sex')
+        metadata$Covariables <- rep('None', nrow(metadata))
+        metadata <- metadata[, c('Sample', 'Sex', 'Group', 'Covariables')]
     }
 
     # Extract control samples

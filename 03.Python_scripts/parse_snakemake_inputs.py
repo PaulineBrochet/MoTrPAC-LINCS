@@ -17,15 +17,22 @@ def get_gse_for_bulk(wildcards):
     mapping = df_associations[df_associations["Bulk_data"] == wildcards.bulk]
     return mapping["Origine_bulk"].iloc[0]  # Get first match
 
+# Function to get unique MoTrPAC tissues
+def get_motrpac_tissues():
+    return df_associations["Bulk_data"].unique().tolist()
+
 
 def get_expression_path(wildcards, config):
     """
-    Determines the correct file path for LINCS or Bulk dataset expressions.
+    Determines the correct file path or dataset reference for LINCS, Bulk, or MoTrPAC dataset expressions.
     """
+    if wildcards.gse == "MoTrPAC":
+        return f"MoTrPAC_{wildcards.bulk}"  # Return formatted reference for MoTrPAC tissue
+    
     if wildcards.gse == "LINCS":
         base_path = config['path']['data']['LINCS']['expression_data'].rstrip("/")
         txt_path = f"{base_path}/{wildcards.bulk}.txt"
-        csv_path = f"{base_path}/{wildcards.bulk}.csv"  # <-- Add this check
+        csv_path = f"{base_path}/{wildcards.bulk}.csv"
 
         # Check if either file exists
         if os.path.exists(csv_path):

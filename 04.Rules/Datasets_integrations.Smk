@@ -7,8 +7,8 @@ rule compute_z_scores:
     input:
         expression_data_file=lambda wildcards: get_expression_path(wildcards, config),
         metadata_file=lambda wildcards: (
-            f"{config['path']['data']['LINCS']['metadata']}" 
-            if wildcards.gse == "LINCS" 
+            "MoTrPAC" if wildcards.gse == "MoTrPAC"
+            else f"{config['path']['data']['LINCS']['metadata']}" if wildcards.gse == "LINCS"
             else f"{config['path']['data']['Controls']['metadata']}"
         )
     output:

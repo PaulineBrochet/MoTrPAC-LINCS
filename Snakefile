@@ -9,12 +9,10 @@ configfile: "01.Environment/config.yaml"
 # Import functions from external Python file
 import sys
 sys.path.append("03.Python_scripts")
-from parse_snakemake_inputs import get_lincs, get_bulk_gse_mapping, get_gse_for_bulk, get_expression_path
+from parse_snakemake_inputs import get_lincs, get_bulk_gse_mapping, get_gse_for_bulk, get_expression_path, get_motrpac_tissues
 
 # Load LINCS to GSE associations
 df_associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",", dtype=str)
-
-
 
 # Include other rules
 include: "04.Rules/Datasets_integrations.Smk"
@@ -30,10 +28,8 @@ rule all:
         expand("/home/rstudio/02.Results/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt", 
                zip,  # Ensures 1-to-1 mapping
                bulk=[pair[0] for pair in get_bulk_gse_mapping()], 
-               gse=[pair[1] for pair in get_bulk_gse_mapping()])
+               gse=[pair[1] for pair in get_bulk_gse_mapping()]),
 
-
-
-        # # Comparisons between LINCS and Bulk Data
-        # expand("02.Results/02.Comparisons/{comparison}_comparison.txt",
-        #        comparison=get_comparisons(None))
+        # Process MoTrPAC tissues independently
+        expand("/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 
+               motrpac=get_motrpac_tissues())  
