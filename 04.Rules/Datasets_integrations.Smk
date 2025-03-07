@@ -29,7 +29,7 @@ rule compute_z_scores:
 # Separate rule for MoTrPAC datasets (no input file needed)
 rule compute_motrpac_z_scores:
     output:
-        "/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{bulk}_zscore.txt"
+        "/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{bulk}_zscore.txt"  # <-- Ensure unique output path
     params:
         function_name="compute_zscore",
         dataset_type="MoTrPAC"
