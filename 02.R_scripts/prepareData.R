@@ -69,7 +69,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     if (ncol(control_data) == 0) {
         stop("Error: No matching control samples found in expression data!")
     }
-
+    print(head(control_data))
     control_mean <- rowMeans(control_data, na.rm = TRUE)
     control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
 
