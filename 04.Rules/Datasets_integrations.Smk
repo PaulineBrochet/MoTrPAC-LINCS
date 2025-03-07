@@ -12,10 +12,11 @@ rule create_placeholder:
 # Rule for LINCS and Bulk datasets
 rule compute_z_scores:
     input:
-        expression_data_file=lambda wildcards: get_expression_path(wildcards, config),
+        expression_data_file=lambda wildcards: get_expression_path(wildcards, config) if wildcards.gse != "MoTrPAC" else None,
         metadata_file=lambda wildcards: (
             f"{config['path']['data']['LINCS']['metadata']}" if wildcards.gse == "LINCS"
-            else f"{config['path']['data']['Controls']['metadata']}"
+            else f"{config['path']['data']['Controls']['metadata']}" if wildcards.gse != "MoTrPAC"
+            else "MoTrPAC"
         )
     output:
         "/home/rstudio/02.Results/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt"
