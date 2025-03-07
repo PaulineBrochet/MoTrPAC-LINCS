@@ -69,7 +69,6 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     if (ncol(control_data) == 0) {
         stop("Error: No matching control samples found in expression data!")
     }
-    print(head(control_data))
     control_mean <- rowMeans(control_data, na.rm = TRUE)
     control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
 
@@ -95,6 +94,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         }
 
         if (length(sample_cols) > 0) {
+            print(head(data[, colnames(data) %in% sample_cols]))
             case_mean <- rowMeans(data[, colnames(data) %in% sample_cols], na.rm = TRUE)
             z_scores <- (case_mean - control_mean) / control_sd
             colname <- paste(case$Group, case$Sex, case$Covariables, sep = "_")
