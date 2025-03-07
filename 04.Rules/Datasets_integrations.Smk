@@ -12,6 +12,7 @@ rule create_placeholder:
 rule compute_z_scores:
     input:
         expression_data_file=lambda wildcards: "dummy_placeholder.txt" if wildcards.gse == "MoTrPAC" else get_expression_path(wildcards, config),
+        dummy_file="dummy_placeholder.txt",  # Explicit dependency
         metadata_file=lambda wildcards: (
             "MoTrPAC" if wildcards.gse == "MoTrPAC"
             else f"{config['path']['data']['LINCS']['metadata']}" if wildcards.gse == "LINCS"
@@ -24,6 +25,7 @@ rule compute_z_scores:
         dataset_type=lambda wildcards: wildcards.gse
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
+
 
 
 
