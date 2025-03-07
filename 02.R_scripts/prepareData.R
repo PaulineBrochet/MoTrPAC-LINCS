@@ -16,7 +16,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     if (data_type != 'MoTrPAC') {
         ext <- tools::file_ext(expression_data_file)
         sep_char <- ifelse(ext == 'csv', ',', '\t')
-        data <- fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE)
+        data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE), check.names = FALSE)
 
         if (data_type != 'LINCS') {
             colnames(data) <- gsub("-", ".", colnames(data))
@@ -30,7 +30,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
         # Read metadata
         ext_meta <- tools::file_ext(metadata_file)
         sep_meta <- ifelse(ext_meta == 'csv', ',', '\t')
-        metadata <- fread(metadata_file, sep = sep_meta, header = TRUE, check.names = FALSE)
+        metadata <- data.frame(fread(metadata_file, sep = sep_meta, header = TRUE, check.names = FALSE))
 
         if (data_type != 'LINCS') {
             metadata$Sample <- gsub("-", ".", metadata$Sample)
