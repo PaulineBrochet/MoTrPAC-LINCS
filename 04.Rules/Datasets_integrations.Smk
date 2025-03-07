@@ -17,7 +17,8 @@ rule compute_z_scores:
             f"{config['path']['data']['LINCS']['metadata']}" if wildcards.gse == "LINCS"
             else f"{config['path']['data']['Controls']['metadata']}" if wildcards.gse != "MoTrPAC"
             else "MoTrPAC"
-        )
+        ),
+        gene_metadata = config['path']['data']['LINCS']['gene_metadata']
     output:
         "/home/rstudio/02.Results/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt"
     params:
@@ -30,6 +31,8 @@ rule compute_z_scores:
 
 # Separate rule for MoTrPAC datasets (no input file needed)
 rule compute_motrpac_z_scores:
+    input:
+        gene_metadata = config['path']['data']['LINCS']['gene_metadata']
     output:
         "/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{bulk}_zscore.txt"  # <-- Ensure unique output path
     params:

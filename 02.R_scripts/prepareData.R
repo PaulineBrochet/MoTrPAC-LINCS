@@ -4,8 +4,9 @@ library(tidyr)
 library(tools)
 library(purrr)
 library(MotrpacRatTraining6moData)
+library(MotrpacRatTraining6mo)
 
-compute_zscore <- function(expression_data_file, metadata_file, data_type, output_file) {
+compute_zscore <- function(expression_data_file, metadata_file, gene_metadata, data_type, output_file) {
     print(paste("Running compute_zscore with data_type:", data_type))
 
     if (is.null(data_type) || data_type == "") {
@@ -104,6 +105,33 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
     z_scores_dt <- as.data.table(do.call(cbind, z_scores_list))
     z_scores_matrix <- cbind(z_scores_matrix, z_scores_dt)
 
+    # Convert to human gene symbol
+    if(data_type == 'LINCS'){
+        gene_metadata <- read.table(gene_metadata, sep = '\t', header = TRUE)
+        colnames(gene_metadata)[colnames(gene_metadata) == 'gene_id'] <- 'Gene_ID'
+        z_scores_matrix <- left_join(z_scores_matrix, gene_metadata[, c('Gene_ID', 'gene_symbol')])
+        z_scores_matrix$Gene_ID <- NULL
+        colnames(z_scores_matrix)[colnames(z_scores_matrix) == 'gene_symbol'] <- 'Gene_ID'
+        z_scores_matrix <- z_scores_matrix[, c("Gene_ID", setdiff(colnames(z_scores_matrix), "Gene_ID"))]
+        z_scores_matrix <- data.frame(z_scores_matrix %>%
+            group_by(Gene_ID) %>%
+            filter(rowSums(abs(across(-Gene_ID))) == max(rowSums(abs(across(-Gene_ID))))) %>%
+            ungroup())
+    }
+    else{
+        gene_metadata <- unique(RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_SYMBOL')])
+        colnames(gene_metadata)[colnames(gene_metadata) == 'RAT_ENSEMBL_ID'] <- 'Gene_ID'
+        z_scores_matrix <- left_join(z_scores_matrix, gene_metadata)
+        z_scores_matrix$Gene_ID <- NULL
+        z_scores_matrix <- z_scores_matrix[!is.na(z_scores_matrix$HUMAN_ORTHOLOG_SYMBOL),]
+        colnames(z_scores_matrix)[colnames(z_scores_matrix) == 'HUMAN_ORTHOLOG_SYMBOL'] <- 'Gene_ID'
+        z_scores_matrix <- z_scores_matrix[, c("Gene_ID", setdiff(colnames(z_scores_matrix), "Gene_ID"))]
+        z_scores_matrix <- data.frame(z_scores_matrix %>%
+            group_by(Gene_ID) %>%
+            filter(rowSums(abs(across(-Gene_ID))) == max(rowSums(abs(across(-Gene_ID))))) %>%
+            ungroup())
+    }
+
     # **Write the table correctly**
     fwrite(z_scores_matrix, output_file, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
 }
@@ -118,6 +146,7 @@ if (function_to_run == "compute_zscore") {
     compute_zscore(
         expression_data_file = snakemake@input[["expression_data_file"]],
         metadata_file = snakemake@input[["metadata_file"]],
+        gene_metadata = snakemake@input[["gene_metadata_file"]],
         data_type = data_type,
         output_file = snakemake@output[[1]]
     )
