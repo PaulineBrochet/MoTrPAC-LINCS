@@ -18,7 +18,7 @@ rule compute_z_scores:
             else f"{config['path']['data']['Controls']['metadata']}" if wildcards.gse != "MoTrPAC"
             else "MoTrPAC"
         ),
-        gene_metadata = config['path']['data']['LINCS']['gene_metadata']
+        gene_metadata_file = config['path']['data']['LINCS']['gene_metadata']
     output:
         "/home/rstudio/02.Results/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt"
     params:

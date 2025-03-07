@@ -6,7 +6,7 @@ library(purrr)
 library(MotrpacRatTraining6moData)
 library(MotrpacRatTraining6mo)
 
-compute_zscore <- function(expression_data_file, metadata_file, gene_metadata, data_type, output_file) {
+compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_file, data_type, output_file) {
     print(paste("Running compute_zscore with data_type:", data_type))
 
     if (is.null(data_type) || data_type == "") {
@@ -107,7 +107,7 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata, d
 
     # Convert to human gene symbol
     if(data_type == 'LINCS'){
-        gene_metadata <- read.table(gene_metadata, sep = '\t', header = TRUE)
+        gene_metadata <- read.table(gene_metadata_file, sep = '\t', header = TRUE)
         colnames(gene_metadata)[colnames(gene_metadata) == 'gene_id'] <- 'Gene_ID'
         z_scores_matrix <- left_join(z_scores_matrix, gene_metadata[, c('Gene_ID', 'gene_symbol')])
         z_scores_matrix$Gene_ID <- NULL
@@ -146,7 +146,7 @@ if (function_to_run == "compute_zscore") {
     compute_zscore(
         expression_data_file = snakemake@input[["expression_data_file"]],
         metadata_file = snakemake@input[["metadata_file"]],
-        gene_metadata = snakemake@input[["gene_metadata_file"]],
+        gene_metadata_file = snakemake@input[["gene_metadata_file"]],
         data_type = data_type,
         output_file = snakemake@output[[1]]
     )
