@@ -20,6 +20,9 @@ include: "04.Rules/Datasets_integrations.Smk"
 # Rule all: Defines final outputs
 rule all:
     input:
+        # Ensure the placeholder file is created
+        "dummy_placeholder.txt",
+
         # Process LINCS cell lines independently
         expand("/home/rstudio/02.Results/01.Z_scores_matrix/LINCS_{lincs}_zscore.txt", 
                lincs=get_lincs(None)),
@@ -32,4 +35,4 @@ rule all:
 
         # Process MoTrPAC tissues independently
         expand("/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 
-               motrpac=get_motrpac_tissues())  
+               motrpac=get_motrpac_tissues())
