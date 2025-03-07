@@ -12,27 +12,28 @@ rule create_placeholder:
 # Rule for LINCS and Bulk datasets
 rule compute_z_scores:
     input:
-        expression_data_file=lambda wildcards: "MoTrPAC" if wildcards.gse == "MoTrPAC" else get_expression_path(wildcards, config),
-        metadata_file=lambda wildcards: (
+        expression_data_file=lambda wildcards: print("Expression Path:", get_expression_path(wildcards, config)) or get_expression_path(wildcards, config),
+        metadata_file=lambda wildcards: print("Metadata Path:", f"{config['path']['data']['LINCS']['metadata']}") or (
             f"{config['path']['data']['LINCS']['metadata']}" if wildcards.gse == "LINCS"
             else f"{config['path']['data']['Controls']['metadata']}" if wildcards.gse != "MoTrPAC"
             else "MoTrPAC"
         ),
-        gene_metadata_file = config['path']['data']['LINCS']['gene_metadata']
+        gene_metadata_file=lambda wildcards: print("Gene Metadata Path:", config['path']['data']['LINCS']['gene_metadata']) or config['path']['data']['LINCS']['gene_metadata']
     output:
         "/home/rstudio/02.Results/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt"
     params:
         function_name="compute_zscore",
-        dataset_type=lambda wildcards: wildcards.gse
+        dataset_type=lambda wildcards: print("Dataset Type:", wildcards.gse) or wildcards.gse
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
+
 
 
 
 # Separate rule for MoTrPAC datasets (no input file needed)
 rule compute_motrpac_z_scores:
     input:
-        gene_metadata = config['path']['data']['LINCS']['gene_metadata']
+       gene_metadata_file=lambda wildcards: print("Gene Metadata Path:", config['path']['data']['LINCS']['gene_metadata']) or config['path']['data']['LINCS']['gene_metadata']
     output:
         "/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{bulk}_zscore.txt"  # <-- Ensure unique output path
     params:
