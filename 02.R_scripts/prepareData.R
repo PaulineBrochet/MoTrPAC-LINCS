@@ -115,8 +115,8 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
         z_scores_matrix <- left_join(z_scores_matrix, gene_metadata[, c('Gene_ID', 'gene_symbol')])
         z_scores_matrix$Gene_ID <- NULL
         colnames(z_scores_matrix)[colnames(z_scores_matrix) == 'gene_symbol'] <- 'Gene_ID'
-        print(head(z_scores_matrix))
         z_scores_matrix <- z_scores_matrix[, c("Gene_ID", setdiff(colnames(z_scores_matrix), "Gene_ID"))]
+        print(head(z_scores_matrix))
         z_scores_matrix <- data.frame(z_scores_matrix %>%
             group_by(Gene_ID) %>%
             filter(rowSums(abs(across(-Gene_ID))) == max(rowSums(abs(across(-Gene_ID))))) %>%
