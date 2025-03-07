@@ -19,7 +19,10 @@ def get_gse_for_bulk(wildcards):
 
 # Function to get unique MoTrPAC tissues
 def get_motrpac_tissues():
-    return df_associations["Bulk_data"].unique().tolist()
+    # Ensure only valid MoTrPAC tissues are returned
+    valid_motrpac_tissues = ["HYPOTH", "BAT", "CORTEX", "HIPPOC", "SMLINT", "LIVER", "HEART", "BLOOD", "SKMVL", "SKMGN", "SPLEEN", "WATSC", "LUNG", "TESTES", "VENACV", "ADRNL", "KIDNEY", "COLON", "OVARY"]  # Add real MoTrPAC tissues
+    return [tissue for tissue in df_associations["Bulk_data"].unique().tolist() if tissue in valid_motrpac_tissues]
+
 
 
 def get_expression_path(wildcards, config):
