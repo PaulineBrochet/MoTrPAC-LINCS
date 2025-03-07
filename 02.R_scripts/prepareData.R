@@ -93,8 +93,7 @@ compute_zscore <- function(expression_data_file, metadata_file, data_type, outpu
             print('No samples found for covariables!')
         }
 
-        if (length(sample_cols) > 0) {
-            print(head(data[, colnames(data) %in% sample_cols]))
+        if (length(sample_cols) > 1) {
             case_mean <- rowMeans(data[, colnames(data) %in% sample_cols], na.rm = TRUE)
             z_scores <- (case_mean - control_mean) / control_sd
             colname <- paste(case$Group, case$Sex, case$Covariables, sep = "_")
