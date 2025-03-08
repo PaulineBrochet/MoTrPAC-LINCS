@@ -15,9 +15,12 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
         bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
     }
 
-    # Convert to matrix format (faster correlation computation)
-    lincs_matrix <- as.matrix(lincs_data[, -1, with=FALSE])
-    bulk_matrix <- as.matrix(bulk_data[, -1, with=FALSE])
+    # Convert to matrix format
+    lincs_matrix <- as.matrix(lincs_data[,-1, with=FALSE])
+    bulk_matrix <- as.matrix(bulk_data[,-1, with=FALSE])
+
+    lincs_conditions <- colnames(lincs_matrix)  # Save column names
+    bulk_conditions <- colnames(bulk_matrix)
 
     rownames(lincs_matrix) <- lincs_data$Gene_ID
     rownames(bulk_matrix) <- bulk_data$Gene_ID
@@ -48,13 +51,15 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
             }
         }
 
-        # **Convert results into a long-format data table**
-        cor_long <- as.data.table(as.table(cor_results))
-        p_long <- as.data.table(as.table(p_values))
+        # **Reshape correlation & p-values into a long format**
+        cor_long <- melt(cor_results, varnames = c("LINCS_Condition", "Bulk_Condition"), value.name = "Spearman_Correlation")
+        p_long <- melt(p_values, varnames = c("LINCS_Condition", "Bulk_Condition"), value.name = "P_value")
 
-        # **Rename columns**
-        setnames(cor_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "Spearman_Correlation"))
-        setnames(p_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "P_value"))
+        # **Convert index numbers to real column names**
+        cor_long[, LINCS_Condition := lincs_conditions[LINCS_Condition]]
+        cor_long[, Bulk_Condition := bulk_conditions[Bulk_Condition]]
+        p_long[, LINCS_Condition := lincs_conditions[LINCS_Condition]]
+        p_long[, Bulk_Condition := bulk_conditions[Bulk_Condition]]
 
         # **Merge correlation & p-values**
         chunk_results <- merge(cor_long, p_long, by = c("LINCS_Condition", "Bulk_Condition"), all=TRUE)
