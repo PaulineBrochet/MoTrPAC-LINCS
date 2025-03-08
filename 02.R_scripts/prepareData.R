@@ -119,8 +119,9 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
         z_scores_matrix$Gene_ID <- as.character(z_scores_matrix$Gene_ID)
         z_scores_matrix <- z_scores_matrix %>%
             group_by(Gene_ID) %>%
-            filter(rowSums(abs(across(where(is.numeric)))) == max(rowSums(abs(across(where(is.numeric)))))) %>%
+            filter(n() > 1, rowSums(abs(across(where(is.numeric)))) == max(rowSums(abs(across(where(is.numeric)))))) %>%
             ungroup()
+
     }
     else{
         gene_metadata <- unique(RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_SYMBOL')])
@@ -133,8 +134,9 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
         z_scores_matrix$Gene_ID <- as.character(z_scores_matrix$Gene_ID)
         z_scores_matrix <- z_scores_matrix %>%
             group_by(Gene_ID) %>%
-            filter(rowSums(abs(across(where(is.numeric)))) == max(rowSums(abs(across(where(is.numeric)))))) %>%
+            filter(n() > 1, rowSums(abs(across(where(is.numeric)))) == max(rowSums(abs(across(where(is.numeric)))))) %>%
             ungroup()
+
     }
 
     # **Write the table correctly**
