@@ -113,25 +113,26 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             region <- exp(-rrho_result$hypermat)
             sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
             similar_cutoff_range <- 1
+            if(nrow(sig_thresholds) > 0){
+                for(z in 1:nrow(sig_thresholds)){
+                    threshold1 <- sig_thresholds[z, 1]  # Threshold for lzst1
+                    threshold2 <- sig_thresholds[z, 2]  # Threshold for list2
+                    if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
+                        genes_lincs <- paste(df_lincs$Gene_ID[1:(threshold1*actual_stepsize)], collapse = ',')
+                        genes_bulk <- paste(df_bulk$Gene_ID[1:(threshold2*actual_stepsize)], collapse = ',')
 
-            for(z in 1:nrow(sig_thresholds)){
-                threshold1 <- sig_thresholds[z, 1]  # Threshold for lzst1
-                threshold2 <- sig_thresholds[z, 2]  # Threshold for list2
-                if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
-                    genes_lincs <- paste(df_lincs$Gene_ID[1:(threshold1*actual_stepsize)], collapse = ',')
-                    genes_bulk <- paste(df_bulk$Gene_ID[1:(threshold2*actual_stepsize)], collapse = ',')
-
-                    # Store results
-                    results_list <- append(results_list, list(data.table(
-                        LINCS_Condition = i,
-                        Bulk_Condition = j,
-                        Pvalue = region[threshold1, threshold2],
-                        Trend = 'Similar',
-                        LINCS_nbGenes = threshold1*actual_stepsize,
-                        Bulk_nbGenes = threshold2*actual_stepsize,
-                        LINCS_genes = genes_lincs,
-                        Bulk_genes = genes_bulk
-                    )))
+                        # Store results
+                        results_list <- append(results_list, list(data.table(
+                            LINCS_Condition = i,
+                            Bulk_Condition = j,
+                            Pvalue = region[threshold1, threshold2],
+                            Trend = 'Similar',
+                            LINCS_nbGenes = threshold1*actual_stepsize,
+                            Bulk_nbGenes = threshold2*actual_stepsize,
+                            LINCS_genes = genes_lincs,
+                            Bulk_genes = genes_bulk
+                        )))
+                    }
                 }
             }
 
@@ -163,25 +164,26 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             region <- exp(-rrho_result$hypermat)
             sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
             similar_cutoff_range <- 1
+            if(nrow(sig_thresholds) > 0){
+                for(z in 1:nrow(sig_thresholds)){
+                    threshold1 <- sig_thresholds[z, 1]  # Threshold for list1
+                    threshold2 <- sig_thresholds[z, 2]  # Threshold for list2
+                    if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
+                        genes_lincs <- paste(df_lincs$Gene_ID[1:(threshold1*actual_stepsize)], collapse = ',')
+                        genes_bulk <- paste(df_bulk$Gene_ID[1:(threshold2*actual_stepsize)], collapse = ',')
 
-            for(z in 1:nrow(sig_thresholds)){
-                threshold1 <- sig_thresholds[z, 1]  # Threshold for list1
-                threshold2 <- sig_thresholds[z, 2]  # Threshold for list2
-                if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
-                    genes_lincs <- paste(df_lincs$Gene_ID[1:(threshold1*actual_stepsize)], collapse = ',')
-                    genes_bulk <- paste(df_bulk$Gene_ID[1:(threshold2*actual_stepsize)], collapse = ',')
-
-                    # Store results
-                    results_list <- append(results_list, list(data.table(
-                        LINCS_Condition = i,
-                        Bulk_Condition = j,
-                        Pvalue = region[threshold1, threshold2],
-                        Trend = 'Opposite',
-                        LINCS_nbGenes = threshold1*actual_stepsize,
-                        Bulk_nbGenes = threshold2*actual_stepsize,
-                        LINCS_genes = genes_lincs,
-                        Bulk_genes = genes_bulk
-                    )))
+                        # Store results
+                        results_list <- append(results_list, list(data.table(
+                            LINCS_Condition = i,
+                            Bulk_Condition = j,
+                            Pvalue = region[threshold1, threshold2],
+                            Trend = 'Opposite',
+                            LINCS_nbGenes = threshold1*actual_stepsize,
+                            Bulk_nbGenes = threshold2*actual_stepsize,
+                            LINCS_genes = genes_lincs,
+                            Bulk_genes = genes_bulk
+                        )))
+                    }
                 }
             }
         }
