@@ -41,7 +41,11 @@ rule compute_motrpac_z_scores:
 
 rule remove_duplicates:
     input:
-        get_zscore_file
+        lambda wildcards: [f"/home/rstudio/02.Results/01.Z_scores_matrix/LINCS_{wildcards.lincs}_zscore.txt"]
+        if "LINCS" in wildcards.lincs 
+        else [f"/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{wildcards.bulk}_zscore.txt"]
+        if "MoTrPAC" in wildcards.bulk
+        else [f"/home/rstudio/02.Results/01.Z_scores_matrix/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt"]
     output:
         lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
     params:
