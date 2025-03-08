@@ -99,22 +99,26 @@ rule extract_motrpac_genes:
 
 rule gsea_analysis:
     input:
-        zscore_data=lambda wildcards: (
+        zscore_data=lambda wildcards: 
             f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
             if wildcards.gse != "LINCS" else
-            f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt"
-        ),
+            f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
         gene_list="/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
     output:
-        results=lambda wildcards: (
+        results="/home/rstudio/02.Results/04.Biological_processes/{gse}_{bulk}_gsea_results.txt"
+    params:
+        zscore_data=lambda wildcards: 
+            f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+            if wildcards.gse != "LINCS" else
+            f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
+        results=lambda wildcards: 
             f"/home/rstudio/02.Results/04.Biological_processes/{wildcards.gse}_{wildcards.bulk}_gsea_results.txt"
             if wildcards.gse != "LINCS" else
-            f"/home/rstudio/02.Results/04.Biological_processes/LINCS_{wildcards.lincs}_gsea_results.txt"
-        )
-    params:
+            f"/home/rstudio/02.Results/04.Biological_processes/LINCS_{wildcards.lincs}_gsea_results.txt",
         function_name="perform_gsea"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runGSEA.R"
+
 
 
 # rule gsea_analysis_lincs:

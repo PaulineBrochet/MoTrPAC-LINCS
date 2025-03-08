@@ -54,9 +54,9 @@ rule all:
             bulk=[pair[0] for pair in get_bulk_gse_mapping()],
             gse=[pair[1] for pair in get_bulk_gse_mapping()]
         ),
-        
-        # Expand for LINCS separately using get_lincs()
+
+        # Expand LINCS separately
         expand(
             "/home/rstudio/02.Results/04.Biological_processes/LINCS_{lincs}_gsea_results.txt",
-            lincs=get_lincs(None)  # Directly get LINCS cell lines
+            lincs=get_lincs(None)
         )
