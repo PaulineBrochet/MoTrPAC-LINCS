@@ -1,7 +1,7 @@
 # Import functions from external Python file
 import sys
 sys.path.append("03.Python_scripts")
-from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons, get_gse_for_bulk, get_zscore_file
+from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons, get_gse_for_bulk
 
 rule create_placeholder:
     output:
@@ -39,15 +39,23 @@ rule compute_motrpac_z_scores:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
 
-rule remove_duplicates:
+# Rule for removing duplicates in LINCS datasets
+rule remove_duplicates_lincs:
     input:
-        lambda wildcards: [f"/home/rstudio/02.Results/01.Z_scores_matrix/LINCS_{wildcards.lincs}_zscore.txt"]
-        if "LINCS" in wildcards.lincs 
-        else [f"/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{wildcards.bulk}_zscore.txt"]
-        if "MoTrPAC" in wildcards.bulk
-        else [f"/home/rstudio/02.Results/01.Z_scores_matrix/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt"]
+        "/home/rstudio/02.Results/01.Z_scores_matrix/LINCS_{lincs}_zscore.txt"
     output:
-        lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+        "/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{lincs}_zscore.txt"
+    params:
+        function_name="remove_duplicate_genes"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
+
+# Rule for removing duplicates in GSE & MoTrPAC datasets
+rule remove_duplicates_gse:
+    input:
+        "/home/rstudio/02.Results/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt"
+    output:
+        "/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{gse}_{bulk}_zscore.txt"
     params:
         function_name="remove_duplicate_genes"
     script:
