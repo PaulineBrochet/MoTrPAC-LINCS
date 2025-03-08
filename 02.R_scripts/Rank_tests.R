@@ -62,15 +62,22 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             df_lincs <- df_lincs %>% arrange(desc(abs(Score))) %>% head(2500)
             df_bulk <- df_bulk %>% arrange(desc(abs(Score))) %>% head(2500)
 
-            # Run RRHO analysis with high resolution (stepsize = 50)
-            print(paste("Running RRHO for:", i, "vs", j))
+            # **Adjust stepsize dynamically**
+            actual_stepsize <- min(50, floor(length(inter) / 10))  # Ensure stepsize is valid
+            if (actual_stepsize < 1) {
+                print("⚠️ Skipping RRHO - Stepsize too large for dataset")
+                next
+            }
+
+            # Run RRHO analysis
+            print(paste("Running RRHO for:", i, "vs", j, "with stepsize =", actual_stepsize))
             rrho_result <- RRHO(
                 list1 = df_lincs,
                 list2 = df_bulk,
                 alternative = "enrichment",
-                stepsize = 50,
+                stepsize = actual_stepsize,
                 log10.ind = FALSE, 
-                BY = TRUE # Apply Benjamini-Yekutieli correction
+                BY = TRUE
             )
 
             # Check RRHO output before extracting p-values
