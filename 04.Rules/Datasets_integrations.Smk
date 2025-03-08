@@ -99,10 +99,21 @@ rule extract_motrpac_genes:
 
 rule gsea_analysis:
     input:
-        zscore_data=get_zscore_no_duplicates_path,
+        zscore_data="/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{gse}_{bulk}_zscore.txt",
         gene_list="/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
     output:
         results="/home/rstudio/02.Results/04.Biological_processes/{gse}_{bulk}_gsea_results.txt"
+    params:
+        function_name="perform_gsea"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runGSEA.R"
+
+rule gsea_analysis_lincs:
+    input:
+        zscore_data="/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{lincs}_zscore.txt",
+        gene_list="/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
+    output:
+        results="/home/rstudio/02.Results/04.Biological_processes/LINCS_{lincs}_gsea_results.txt"
     params:
         function_name="perform_gsea"
     script:
