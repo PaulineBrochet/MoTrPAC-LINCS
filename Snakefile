@@ -35,13 +35,13 @@ rule all:
                motrpac=get_motrpac_tissues()),
 
         # Pairwise correlation results for all genes
-        expand("/home/rstudio/02.Results/02.Pairwise_Correlations/01.All_genes/{lincs}_{bulk}_correlation.txt",
+        expand("/home/rstudio/02.Results/03.Pairwise_Correlations/01.All_genes/{lincs}_{bulk}_correlation.txt",
                zip,
                lincs=[pair[0] for pair in get_pairwise_comparisons()],
                bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
         # Pairwise correlation results for landmark genes
-        expand("/home/rstudio/02.Results/02.Pairwise_Correlations/02.Landmark_genes/{lincs}_{bulk}_correlation.txt",
+        expand("/home/rstudio/02.Results/03.Pairwise_Correlations/02.Landmark_genes/{lincs}_{bulk}_correlation.txt",
                zip,
                lincs=[pair[0] for pair in get_pairwise_comparisons()],
                bulk=[pair[1] for pair in get_pairwise_comparisons()])
