@@ -43,7 +43,9 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             ranked_lincs <- ranked_lincs[names(ranked_lincs) %in% inter]
             ranked_bulk <- ranked_bulk[names(ranked_bulk) %in% inter]
 
+            print('lincs')
             print(str(ranked_lincs))  # Check structure
+            print('bulk')
             print(str(ranked_bulk))  # Check structure
 
             # Run RRHO analysis
