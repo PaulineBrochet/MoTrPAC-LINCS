@@ -1,7 +1,7 @@
 library(data.table)
 library(dplyr)
 
-compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file, chunk_size = 10) {
+compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file, chunk_size = 5) {
     # Select common genes
     common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
     lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
@@ -24,59 +24,63 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
         group_by(Gene_ID) %>%
         summarise(across(everything(), mean, na.rm = TRUE), .groups = "drop")
 
-    # Convert to matrix format (efficient for correlation computation)
-    lincs_matrix <- as.matrix(lincs_data[, -1])
-    bulk_matrix <- as.matrix(bulk_data[, -1])
+    # # Convert to matrix format (faster correlation computation)
+    # lincs_matrix <- as.matrix(lincs_data[,-1])
+    # bulk_matrix <- as.matrix(bulk_data[,-1])
 
-    rownames(lincs_matrix) <- lincs_data$Gene_ID
-    rownames(bulk_matrix) <- bulk_data$Gene_ID
+    # rownames(lincs_matrix) <- lincs_data$Gene_ID
+    # rownames(bulk_matrix) <- bulk_data$Gene_ID
 
-    # Open output file and write header
-    fwrite(data.table(Data1="LINCS_Condition", Data2="Bulk_Condition", Correlation="Spearman_Correlation", Pvalue="P_value", Adjusted_Pvalue="FDR_Adjusted_P"), 
-           output_file, sep = "\t", append = FALSE)
+    # # **Write the header to file**
+    # fwrite(data.table(LINCS_Condition="LINCS_Column", Bulk_Condition="Bulk_Column", 
+    #                   Correlation="Spearman_Correlation", Pvalue="P_value", Adjusted_Pvalue="FDR_Adjusted_P"), 
+    #        output_file, sep = "\t", append = FALSE)
+    # flush.console()
 
-    # Compute correlations **in chunks**
-    num_chunks <- ceiling(ncol(lincs_matrix) / chunk_size)
+    # # **Divide LINCS matrix into chunks**
+    # lincs_chunks <- split(seq_len(ncol(lincs_matrix)), ceiling(seq_along(seq_len(ncol(lincs_matrix))) / chunk_size))
 
-    for (chunk in seq_len(num_chunks)) {
-        start_col <- (chunk - 1) * chunk_size + 1
-        end_col <- min(chunk * chunk_size, ncol(lincs_matrix))
+    # for (chunk in lincs_chunks) {
+    #     # **Compute correlation efficiently**
+    #     cor_results <- cor(lincs_matrix[, chunk, drop = FALSE], bulk_matrix, method = "spearman", use = "pairwise.complete.obs")
 
-        # Select chunk of LINCS data
-        lincs_chunk <- lincs_matrix[, start_col:end_col, drop = FALSE]
+    #     # **Compute p-values efficiently using cor.test()**
+    #     p_values <- matrix(NA, nrow = length(chunk), ncol = ncol(bulk_matrix))
+    #     for (i in seq_along(chunk)) {
+    #         for (j in seq_len(ncol(bulk_matrix))) {
+    #             test_result <- cor.test(lincs_matrix[, chunk[i]], bulk_matrix[, j], method = "spearman")
+    #             p_values[i, j] <- test_result$p.value
+    #         }
+    #     }
 
-        # Compute Spearman correlations for the chunk
-        cor_results <- cor(lincs_chunk, bulk_matrix, method = "spearman", use = "pairwise.complete.obs")
+    #     # **Convert results into a long-format data table**
+    #     cor_long <- as.data.table(as.table(cor_results))
+    #     p_long <- as.data.table(as.table(p_values))
 
-        # Compute p-values **only for non-NA correlations**
-        p_values <- matrix(NA, nrow = ncol(lincs_chunk), ncol = ncol(bulk_matrix))
-        for (i in seq_len(ncol(lincs_chunk))) {
-            for (j in seq_len(ncol(bulk_matrix))) {
-                test_result <- cor.test(lincs_chunk[, i], bulk_matrix[, j], method = "spearman")
-                p_values[i, j] <- test_result$p.value
-            }
-        }
+    #     # **Rename columns**
+    #     setnames(cor_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "Spearman_Correlation"))
+    #     setnames(p_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "P_value"))
 
-        # Convert to long format and merge correlation and p-values
-        cor_long <- as.data.table(as.table(cor_results))
-        p_long <- as.data.table(as.table(p_values))
+    #     # **Merge correlation & p-values**
+    #     chunk_results <- merge(cor_long, p_long, by = c("LINCS_Condition", "Bulk_Condition"))
 
-        # Rename columns
-        setnames(cor_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "Spearman_Correlation"))
-        setnames(p_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "P_value"))
+    #     # **Write results incrementally**
+    #     fwrite(chunk_results, output_file, sep = "\t", append = TRUE)
+    #     flush.console()
 
-        # Merge and apply FDR correction
-        final_results <- merge(cor_long, p_long, by=c("LINCS_Condition", "Bulk_Condition"))
-        final_results$FDR_Adjusted_P <- p.adjust(final_results$P_value, method = "BH")
+    #     # **Cleanup memory**
+    #     rm(cor_results, p_values, cor_long, p_long, chunk_results)
+    #     gc()
+    # }
 
-        # Write chunk to file incrementally
-        fwrite(final_results, output_file, sep = "\t", append = TRUE)
-        
-        # Remove chunk data from memory
-        rm(lincs_chunk, cor_results, p_values, cor_long, p_long, final_results)
-        gc()  # Force garbage collection to free memory
-    }
+    # # **Apply FDR correction at the end**
+    # results <- fread(output_file, sep = "\t", header = TRUE)
+    # results$FDR_Adjusted_P <- p.adjust(results$P_value, method = "BH")
+
+    # # **Overwrite file with FDR-adjusted values**
+    # fwrite(results, output_file, sep = "\t", append = FALSE)
 }
+
 
 # Snakemake input parameters
 lincs_data_file <- snakemake@input[["lincs_data"]]
