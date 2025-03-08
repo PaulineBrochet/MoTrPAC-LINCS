@@ -27,7 +27,6 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     # Create an empty list to store results
     results_list <- list()
 
-    # Compute pairwise RRHO
     for (i in colnames(lincs_matrix)) {
         for (j in colnames(bulk_matrix)) {
 
@@ -76,7 +75,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             # Check RRHO output before extracting p-values
             if (!is.null(rrho_result) && !is.null(rrho_result$hypermat)) {
                 # Extract all significant p-values
-                significant_indices <- which(rrho_result$hypermat < 1e-5, arr.ind = TRUE)
+                significant_indices <- which(rrho_result$hypermat < 0.05, arr.ind = TRUE)
                 if (length(significant_indices) == 0) {
                     print("⚠️ No significant RRHO enrichment found, skipping this pair.")
                     next
@@ -101,13 +100,13 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
 
                     # Store the p-value and result
                     raw_pvals <- c(raw_pvals, enrichment_pval)
-                    enrichment_results <- append(enrichment_results, list(data.table(
+                    enrichment_results[[k]] <- data.table(
                         LINCS_Condition = i,
                         Bulk_Condition = j,
                         Raw_Pvalue = enrichment_pval,  # Store uncorrected p-value
                         Effect_Direction = effect_direction,
                         Enriched_Genes = paste(significant_genes, collapse=",")
-                    )))
+                    )
                 }
 
                 # Apply Benjamini-Hochberg (BH) FDR correction
@@ -116,7 +115,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                 # Update results with corrected p-values
                 for (k in seq_along(enrichment_results)) {
                     enrichment_results[[k]][, Adj_Pvalue := adj_pvals[k]]
-                    results_list <- append(results_list, enrichment_results[[k]])
+                    results_list <- append(results_list, list(enrichment_results[[k]]))
                 }
             } else {
                 print("⚠️ RRHO failed, skipping this pair.")
@@ -125,12 +124,23 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
         }
     }
 
-    # Combine results into a single dataframe
-    results_df <- rbindlist(results_list)
+    # **Check if results_list is empty before calling rbindlist**
+    if (length(results_list) == 0) {
+        print("⚠️ No significant RRHO results found. Writing an empty results file.")
+        results_df <- data.table(
+            LINCS_Condition = character(),
+            Bulk_Condition = character(),
+            Raw_Pvalue = numeric(),
+            Adj_Pvalue = numeric(),
+            Effect_Direction = character(),
+            Enriched_Genes = character()
+        )
+    } else {
+        results_df <- rbindlist(results_list, fill = TRUE)
+    }
 
     # Save results to file
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
-
 
 }
 
