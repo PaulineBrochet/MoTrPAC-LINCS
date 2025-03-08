@@ -41,25 +41,14 @@ rule compute_motrpac_z_scores:
 
 rule remove_duplicates:
     input:
-        lambda wildcards: (
-            f"/home/rstudio/02.Results/01.Z_scores_matrix/LINCS_{wildcards.lincs}_zscore.txt"
-            if "LINCS" in wildcards.lincs 
-            else f"/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{wildcards.bulk}_zscore.txt"
-            if "MoTrPAC" in wildcards.bulk
-            else f"/home/rstudio/02.Results/01.Z_scores_matrix/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt"
-        )
+        lambda wildcards: get_expression_path(wildcards, config)
     output:
-        lambda wildcards: (
-            f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt"
-            if "LINCS" in wildcards.lincs 
-            else f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/MoTrPAC_{wildcards.bulk}_zscore.txt"
-            if "MoTrPAC" in wildcards.bulk
-            else f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt"
-        )
+        lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
     params:
         function_name="remove_duplicate_genes"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
+
 
 rule compute_spearman_correlation_all_genes:
     input:
