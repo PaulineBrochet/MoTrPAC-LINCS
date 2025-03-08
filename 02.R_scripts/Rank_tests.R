@@ -17,7 +17,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
         bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
     }
 
-    # Ensure the column names match properly
+    # Convert data to matrices
     lincs_matrix <- as.matrix(lincs_data[,-1, with=FALSE])
     bulk_matrix <- as.matrix(bulk_data[,-1, with=FALSE])
 
@@ -39,50 +39,76 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             ranked_lincs <- ranked_lincs[is.finite(ranked_lincs) & !is.na(ranked_lincs)]
             ranked_bulk <- ranked_bulk[is.finite(ranked_bulk) & !is.na(ranked_bulk)]
 
-            # Find common genes and ensure proper subsetting
+            # Find common genes
             inter <- intersect(names(ranked_lincs), names(ranked_bulk))
+            if (length(inter) < 100) {
+                print(paste("⚠️ Skipping RRHO for:", i, "vs", j, "- Not enough common genes"))
+                next
+            }
             ranked_lincs <- ranked_lincs[inter]
             ranked_bulk <- ranked_bulk[inter]
 
-            print(paste("Processing RRHO for:", i, "vs", j))
-            print(paste("Common genes count:", length(inter)))
+            # Convert to data frames for RRHO
+            df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs)
+            df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk)
 
-            if (length(inter) == 0) {
-                print(paste("⚠️ Skipping RRHO for:", i, "vs", j, "- No common ranked genes"))
-                next  # Skip this iteration
-            }
+            # Compute the 75th percentile cutoff on absolute values
+            cutoff_lincs <- quantile(abs(df_lincs$Score), 0.75)
+            cutoff_bulk <- quantile(abs(df_bulk$Score), 0.75)
 
-            # Convert to data frames as required by RRHO()
-            df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs) %>%
-                arrange(desc(Score))  # Ensure descending order
-            df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk) %>%
-                arrange(desc(Score))
+            # Filter genes based on absolute z-score, but keep original signs
+            df_lincs <- df_lincs %>% filter(abs(Score) > cutoff_lincs)
+            df_bulk <- df_bulk %>% filter(abs(Score) > cutoff_bulk)
 
-            # Debugging: Print structure
-            print('Checking LINCS dataframe:')
-            print(head(df_lincs))
-
-            print('Checking Bulk dataframe:')
-            print(head(df_bulk))
+            # Limit to a max of 2500 genes
+            df_lincs <- df_lincs %>% arrange(desc(abs(Score))) %>% head(2500)
+            df_bulk <- df_bulk %>% arrange(desc(abs(Score))) %>% head(2500)
 
             # Run RRHO analysis
+            print(paste("Running RRHO for:", i, "vs", j))
             rrho_result <- RRHO(
                 list1 = df_lincs,
                 list2 = df_bulk,
-                alternative = "enrichment"  # Looking for shared upregulated/downregulated genes
+                alternative = "enrichment",
+                stepsize = 100
             )
 
-            # Extract the most significant overlap p-value
-            min_pval <- min(rrho_result$hypermat, na.rm = TRUE)  # Smallest (most significant) p-value
-            max_enrichment <- -log10(min_pval)  # Log-transformed for interpretability
+            # Check RRHO output before extracting p-values
+            if (!is.null(rrho_result) && !is.null(rrho_result$hypermat)) {
+                # Extract all significant p-values
+                significant_indices <- which(rrho_result$hypermat < 0.05, arr.ind = TRUE)
+                if (length(significant_indices) == 0) {
+                    print("⚠️ No significant RRHO enrichment found, skipping this pair.")
+                    next
+                }
 
-            # Store results
-            results_list <- append(results_list, list(data.table(
-                LINCS_Condition = i,
-                Bulk_Condition = j,
-                Min_Pvalue = min_pval,
-                Max_Enrichment = max_enrichment
-            )))
+                # Store all significant enrichments
+                for (k in 1:nrow(significant_indices)) {
+                    row_idx <- significant_indices[k, 1]
+                    col_idx <- significant_indices[k, 2]
+                    enrichment_pval <- rrho_result$hypermat[row_idx, col_idx]
+
+                    # Define enrichment direction
+                    effect_direction <- ifelse(row_idx > col_idx, "Opposite", "Similar")
+
+                    # Extract genes contributing to this enrichment
+                    enriched_lincs_genes <- df_lincs$Gene_ID[1:row_idx]
+                    enriched_bulk_genes <- df_bulk$Gene_ID[1:col_idx]
+                    significant_genes <- intersect(enriched_lincs_genes, enriched_bulk_genes)
+
+                    # Store the result
+                    results_list <- append(results_list, list(data.table(
+                        LINCS_Condition = i,
+                        Bulk_Condition = j,
+                        Pvalue = enrichment_pval,
+                        Effect_Direction = effect_direction,
+                        Enriched_Genes = paste(significant_genes, collapse=",")
+                    )))
+                }
+            } else {
+                print("⚠️ RRHO failed, skipping this pair.")
+                next
+            }
         }
     }
 
@@ -92,7 +118,6 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     # Save results to file
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
-
 
 # **Snakemake input parameters**
 lincs_data_file <- snakemake@input[["lincs_data"]]
