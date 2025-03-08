@@ -71,7 +71,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                 alternative = "enrichment",
                 stepsize = 100,
                 log10.ind = FALSE, 
-                by = TRUE # Use natural log by default
+                BY = TRUE # Use natural log by default
             )
 
             # Check RRHO output before extracting p-values
