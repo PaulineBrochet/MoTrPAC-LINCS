@@ -31,7 +31,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     rownames(bulk_matrix) <- bulk_data$Gene_ID
 
     # Define the percentage of genes to retain (e.g., 25%)
-    top_percent <- 0.25
+    top_percent <- 0.50
 
     # Create an empty list to store results
     results_list <- list()
