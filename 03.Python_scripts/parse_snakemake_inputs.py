@@ -63,3 +63,6 @@ def get_pairwise_comparisons():
 
 def get_zscore_path(wildcards):
     return f"/home/rstudio/02.Results/01.Z_scores_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+
+def get_zscore_no_duplicates_path(wildcards):
+    return f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
