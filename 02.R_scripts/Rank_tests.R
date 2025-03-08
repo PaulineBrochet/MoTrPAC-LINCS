@@ -37,6 +37,9 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     lincs_matrix <- normalize_zscores(lincs_matrix)
     bulk_matrix <- normalize_zscores(bulk_matrix)
 
+    # Define the percentage of genes to retain (e.g., 10%)
+    top_percent <- 0.10
+
     # Create an empty list to store results
     results_list <- list()
 
@@ -47,6 +50,10 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             ranked_lincs <- setNames(as.numeric(lincs_matrix[, i]), rownames(lincs_matrix))
             ranked_bulk <- setNames(as.numeric(bulk_matrix[, j]), rownames(bulk_matrix))
 
+            # Remove NA values before computing quantiles
+            ranked_lincs <- ranked_lincs[!is.na(ranked_lincs)]
+            ranked_bulk <- ranked_bulk[!is.na(ranked_bulk)]
+
             # Ensure only common genes are present
             inter <- intersect(names(ranked_lincs), names(ranked_bulk))
             ranked_lincs <- ranked_lincs[inter]
@@ -56,20 +63,40 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs)
             df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk)
 
-            # **Sort genes by Z-score (descending order)**
-            df_lincs <- df_lincs %>% arrange(desc(Score))
-            df_bulk <- df_bulk %>% arrange(desc(Score))
+            # **Ensure no missing values before computing quantiles**
+            if (nrow(df_lincs) == 0 || nrow(df_bulk) == 0) {
+                print("⚠️ No valid Z-score data after filtering, skipping.")
+                next
+            }
 
-            # **Adjust stepsize**
-            stepsize <- 50
+            # **Select top 10% highest absolute Z-score genes from each dataset**
+            top_lincs <- quantile(abs(df_lincs$Score), 1 - top_percent, na.rm = TRUE)
+            top_bulk <- quantile(abs(df_bulk$Score), 1 - top_percent, na.rm = TRUE)
 
-            # **Run RRHO with Error Handling**
+            df_lincs <- df_lincs %>% filter(abs(Score) >= top_lincs)
+            df_bulk <- df_bulk %>% filter(abs(Score) >= top_bulk)
+
+            # **Keep only genes present in at least one top set**
+            selected_genes <- unique(c(df_lincs$Gene_ID, df_bulk$Gene_ID))
+            df_lincs <- df_lincs %>% filter(Gene_ID %in% selected_genes)
+            df_bulk <- df_bulk %>% filter(Gene_ID %in% selected_genes)
+
+            # **Ensure datasets are not empty after filtering**
+            if (nrow(df_lincs) == 0 || nrow(df_bulk) == 0) {
+                print("⚠️ No significant genes remaining after filtering, skipping.")
+                next
+            }
+
+            # **Adjust stepsize dynamically**
+            actual_stepsize <- 50
+
+            # **Run RRHO with error handling**
             rrho_result <- tryCatch({
                 RRHO(
                     list1 = df_lincs,
                     list2 = df_bulk,
                     alternative = "enrichment",
-                    stepsize = stepsize,
+                    stepsize = actual_stepsize,
                     log10.ind = FALSE, 
                     BY = TRUE
                 )
