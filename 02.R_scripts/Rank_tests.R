@@ -66,17 +66,11 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
         p_long[, Bulk_Condition := bulk_conditions[as.numeric(Bulk_Condition)]]
 
         # **Merge correlation & p-values**
-        chunk_results <- merge(cor_long, p_long, by = c("LINCS_Condition", "Bulk_Condition"), all=TRUE)
+        chunk_results <- merge(cor_long, p_long, by = c("LINCS_Condition", "Bulk_Condition"), all=TRUE, allow.cartesian=TRUE)
 
         # **Write results incrementally**
         fwrite(chunk_results, output_file, sep = "\t", append = TRUE)
         flush.console()
-
-        # **Check file existence after first chunk**
-        if (chunk_idx == 1) {
-            print("First chunk written. Checking file size:")
-            print(file.info(output_file)$size)
-        }
 
         # **Cleanup memory**
         rm(cor_results, p_values, cor_long, p_long, chunk_results)
