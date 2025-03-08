@@ -1,7 +1,7 @@
 # Import functions from external Python file
 import sys
 sys.path.append("03.Python_scripts")
-from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons, get_gse_for_bulk, get_zscore_path, get_zscore_no_duplicates_path
+from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons, get_gse_for_bulk, get_zscore_path, get_gsea_zscore_path
 
 rule create_placeholder:
     output:
@@ -99,7 +99,7 @@ rule extract_motrpac_genes:
 
 rule gsea_analysis:
     input:
-        zscore_data="/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{gse}_{bulk}_zscore.txt",
+        zscore_data=get_gsea_zscore_path,  # Use function to determine correct input
         gene_list="/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
     output:
         results="/home/rstudio/02.Results/04.Biological_processes/{gse}_{bulk}_gsea_results.txt"
@@ -108,14 +108,5 @@ rule gsea_analysis:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runGSEA.R"
 
-rule gsea_analysis_lincs:
-    input:
-        zscore_data="/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{lincs}_zscore.txt",
-        gene_list="/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
-    output:
-        results="/home/rstudio/02.Results/04.Biological_processes/LINCS_{lincs}_gsea_results.txt"
-    params:
-        function_name="perform_gsea"
-    script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runGSEA.R"
+
 
