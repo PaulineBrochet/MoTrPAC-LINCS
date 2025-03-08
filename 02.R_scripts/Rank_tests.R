@@ -31,34 +31,51 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     for (i in colnames(lincs_matrix)) {
         for (j in colnames(bulk_matrix)) {
             
-            # Rank genes by z-score or logFC (assuming values are already z-scores)
-            ranked_lincs <- sort(setNames(lincs_matrix[, i], rownames(lincs_matrix)), decreasing = TRUE)
-            ranked_bulk <- sort(setNames(bulk_matrix[, j], rownames(bulk_matrix)), decreasing = TRUE)
-            ranked_lincs <- ranked_lincs[is.finite(ranked_lincs)]  # Remove Inf values
-            ranked_lincs <- ranked_lincs[!is.na(ranked_lincs)]     # Remove NA values
-            ranked_bulk <- ranked_bulk[is.finite(ranked_bulk)]
-            ranked_bulk <- ranked_bulk[!is.na(ranked_bulk)]
+            # Convert matrix columns to named numeric vectors
+            ranked_lincs <- setNames(as.numeric(lincs_matrix[, i]), rownames(lincs_matrix))
+            ranked_bulk <- setNames(as.numeric(bulk_matrix[, j]), rownames(bulk_matrix))
 
+            # Remove Inf and NA values
+            ranked_lincs <- ranked_lincs[is.finite(ranked_lincs) & !is.na(ranked_lincs)]
+            ranked_bulk <- ranked_bulk[is.finite(ranked_bulk) & !is.na(ranked_bulk)]
+
+            # Find common genes and ensure proper subsetting
             inter <- intersect(names(ranked_lincs), names(ranked_bulk))
-            ranked_lincs <- ranked_lincs[names(ranked_lincs) %in% inter]
-            ranked_bulk <- ranked_bulk[names(ranked_bulk) %in% inter]
+            ranked_lincs <- ranked_lincs[inter]
+            ranked_bulk <- ranked_bulk[inter]
 
-            print('lincs')
-            print(str(ranked_lincs))  # Check structure
-            print('bulk')
-            print(str(ranked_bulk))  # Check structure
+            print(paste("Processing RRHO for:", i, "vs", j))
+            print(paste("Common genes count:", length(inter)))
+
+            if (length(inter) == 0) {
+                print(paste("⚠️ Skipping RRHO for:", i, "vs", j, "- No common ranked genes"))
+                next  # Skip this iteration
+            }
+
+            # Convert to data frames as required by RRHO()
+            df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs) %>%
+                arrange(desc(Score))  # Ensure descending order
+            df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk) %>%
+                arrange(desc(Score))
+
+            # Debugging: Print structure
+            print('Checking LINCS dataframe:')
+            print(head(df_lincs))
+
+            print('Checking Bulk dataframe:')
+            print(head(df_bulk))
 
             # Run RRHO analysis
             rrho_result <- RRHO(
-                list1 = ranked_lincs,
-                list2 = ranked_bulk,
+                list1 = df_lincs,
+                list2 = df_bulk,
                 alternative = "enrichment"  # Looking for shared upregulated/downregulated genes
             )
 
             # Extract the most significant overlap p-value
             min_pval <- min(rrho_result$hypermat, na.rm = TRUE)  # Smallest (most significant) p-value
             max_enrichment <- -log10(min_pval)  # Log-transformed for interpretability
-            
+
             # Store results
             results_list <- append(results_list, list(data.table(
                 LINCS_Condition = i,
