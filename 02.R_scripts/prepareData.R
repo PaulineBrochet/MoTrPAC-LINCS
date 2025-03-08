@@ -117,10 +117,10 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
         colnames(z_scores_matrix)[colnames(z_scores_matrix) == 'gene_symbol'] <- 'Gene_ID'
         z_scores_matrix <- z_scores_matrix[, c("Gene_ID", setdiff(colnames(z_scores_matrix), "Gene_ID"))]
         z_scores_matrix$Gene_ID <- as.character(z_scores_matrix$Gene_ID)
-        z_scores_matrix <- z_scores_matrix %>%
-            group_by(Gene_ID) %>%
-            filter(n() > 1, rowSums(abs(across(where(is.numeric)))) == max(rowSums(abs(across(where(is.numeric)))))) %>%
-            ungroup()
+        # z_scores_matrix <- z_scores_matrix %>%
+        #     group_by(Gene_ID) %>%
+        #     filter(n() > 1, rowSums(abs(across(where(is.numeric)))) == max(rowSums(abs(across(where(is.numeric)))))) %>%
+        #     ungroup()
 
     }
     else{
@@ -132,10 +132,10 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
         colnames(z_scores_matrix)[colnames(z_scores_matrix) == 'HUMAN_ORTHOLOG_SYMBOL'] <- 'Gene_ID'
         z_scores_matrix <- z_scores_matrix[, c("Gene_ID", setdiff(colnames(z_scores_matrix), "Gene_ID"))]
         z_scores_matrix$Gene_ID <- as.character(z_scores_matrix$Gene_ID)
-        z_scores_matrix <- z_scores_matrix %>%
-            group_by(Gene_ID) %>%
-            filter(n() > 1, rowSums(abs(across(where(is.numeric)))) == max(rowSums(abs(across(where(is.numeric)))))) %>%
-            ungroup()
+        # z_scores_matrix <- z_scores_matrix %>%
+        #     group_by(Gene_ID) %>%
+        #     filter(n() > 1, rowSums(abs(across(where(is.numeric)))) == max(rowSums(abs(across(where(is.numeric)))))) %>%
+        #     ungroup()
 
     }
 
