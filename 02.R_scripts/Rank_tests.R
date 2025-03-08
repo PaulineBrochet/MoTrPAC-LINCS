@@ -15,15 +15,16 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
         bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
     }
 
-    # Convert to matrix format
-    lincs_matrix <- as.matrix(lincs_data[,-1, with=FALSE])
-    bulk_matrix <- as.matrix(bulk_data[,-1, with=FALSE])
-
-    lincs_conditions <- colnames(lincs_matrix)  # Save column names
-    bulk_conditions <- colnames(bulk_matrix)
+    # Convert to matrix format (efficient for correlation computation)
+    lincs_matrix <- as.matrix(lincs_data[, -1, with = FALSE])
+    bulk_matrix <- as.matrix(bulk_data[, -1, with = FALSE])
 
     rownames(lincs_matrix) <- lincs_data$Gene_ID
     rownames(bulk_matrix) <- bulk_data$Gene_ID
+
+    # Save original column names
+    lincs_conditions <- colnames(lincs_matrix)
+    bulk_conditions <- colnames(bulk_matrix)
 
     # **Write the header to file**
     fwrite(data.table(LINCS_Condition="LINCS_Column", Bulk_Condition="Bulk_Column", 
@@ -51,22 +52,21 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
             }
         }
 
-        # **Convert matrices to data tables for reshaping**
-        cor_long <- as.data.table(as.table(cor_results))
-        p_long <- as.data.table(as.table(p_values))
+        # **Convert results into a long-format data table**
+        cor_long <- melt(as.data.table(cor_results, keep.rownames = "LINCS_Condition"),
+                         id.vars = "LINCS_Condition", variable.name = "Bulk_Condition", value.name = "Spearman_Correlation")
 
-        # **Rename columns correctly**
-        setnames(cor_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "Spearman_Correlation"))
-        setnames(p_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "P_value"))
+        p_long <- melt(as.data.table(p_values, keep.rownames = "LINCS_Condition"), 
+                       id.vars = "LINCS_Condition", variable.name = "Bulk_Condition", value.name = "P_value")
 
-        # **Convert index numbers to real column names**
-        cor_long[, LINCS_Condition := lincs_conditions[as.numeric(LINCS_Condition)]]
-        cor_long[, Bulk_Condition := bulk_conditions[as.numeric(Bulk_Condition)]]
-        p_long[, LINCS_Condition := lincs_conditions[as.numeric(LINCS_Condition)]]
-        p_long[, Bulk_Condition := bulk_conditions[as.numeric(Bulk_Condition)]]
+        # **Ensure correct column names**
+        cor_long[, LINCS_Condition := lincs_conditions[match(LINCS_Condition, seq_along(lincs_conditions))]]
+        cor_long[, Bulk_Condition := bulk_conditions[match(Bulk_Condition, seq_along(bulk_conditions))]]
+        p_long[, LINCS_Condition := lincs_conditions[match(LINCS_Condition, seq_along(lincs_conditions))]]
+        p_long[, Bulk_Condition := bulk_conditions[match(Bulk_Condition, seq_along(bulk_conditions))]]
 
         # **Merge correlation & p-values**
-        chunk_results <- merge(cor_long, p_long, by = c("LINCS_Condition", "Bulk_Condition"), all=TRUE, allow.cartesian=TRUE)
+        chunk_results <- merge(cor_long, p_long, by = c("LINCS_Condition", "Bulk_Condition"), all=TRUE)
 
         # **Write results incrementally**
         fwrite(chunk_results, output_file, sep = "\t", append = TRUE)
