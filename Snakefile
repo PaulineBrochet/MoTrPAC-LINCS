@@ -50,6 +50,6 @@ rule all:
         expand("/home/rstudio/02.Results/04.Biological_processes/{gse}_{bulk}_gsea_results.txt",
                zip,
                bulk=[pair[0] for pair in get_bulk_gse_mapping()],
-               gse=[pair[1] for pair in get_bulk_gse_mapping()]),
+               gse=[pair[1] for pair in get_bulk_gse_mapping()])
 
-        expand("/home/rstudio/02.Results/04.Biological_processes/LINCS_{lincs}_gsea_results.txt", lincs=get_lincs(None))
+        # expand("/home/rstudio/02.Results/04.Biological_processes/LINCS_{lincs}_gsea_results.txt", lincs=get_lincs(None))
