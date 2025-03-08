@@ -9,7 +9,7 @@ configfile: "01.Environment/config.yaml"
 # Import functions from external Python file
 import sys
 sys.path.append("03.Python_scripts")
-from parse_snakemake_inputs import get_lincs, get_bulk_gse_mapping, get_gse_for_bulk, get_expression_path, get_motrpac_tissues
+from parse_snakemake_inputs import get_lincs, get_bulk_gse_mapping, get_gse_for_bulk, get_expression_path, get_motrpac_tissues, get_pairwise_comparisons
 
 # Load LINCS to GSE associations
 df_associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",", dtype=str)

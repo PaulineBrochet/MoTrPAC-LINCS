@@ -1,7 +1,7 @@
 # Import functions from external Python file
 import sys
 sys.path.append("03.Python_scripts")
-from parse_snakemake_inputs import get_expression_path
+from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons
 
 rule create_placeholder:
     output:
