@@ -75,7 +75,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             # Check RRHO output before extracting p-values
             if (!is.null(rrho_result) && !is.null(rrho_result$hypermat)) {
                 # Extract all significant p-values
-                significant_indices <- which(rrho_result$hypermat < 0.05, arr.ind = TRUE)
+                significant_indices <- which(rrho_result$hypermat < 1e-5, arr.ind = TRUE)
                 if (length(significant_indices) == 0) {
                     print("⚠️ No significant RRHO enrichment found, skipping this pair.")
                     next
@@ -90,12 +90,17 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                     col_idx <- significant_indices[k, 2]
                     enrichment_pval <- rrho_result$hypermat[row_idx, col_idx]
 
+                    # Fix 0 p-values (convert to smallest possible value)
+                    if (enrichment_pval == 0) {
+                        enrichment_pval <- .Machine$double.xmin
+                    }
+
                     # Define enrichment direction
                     effect_direction <- ifelse(row_idx > col_idx, "Opposite", "Similar")
 
-                    # Extract genes associated with this enrichment
-                    enriched_lincs_genes <- df_lincs$Gene_ID[1:row_idx]
-                    enriched_bulk_genes <- df_bulk$Gene_ID[1:col_idx]
+                    # Extract genes contributing to this enrichment
+                    enriched_lincs_genes <- df_lincs$Gene_ID[1:min(row_idx, nrow(df_lincs))]
+                    enriched_bulk_genes <- df_bulk$Gene_ID[1:min(col_idx, nrow(df_bulk))]
                     significant_genes <- intersect(enriched_lincs_genes, enriched_bulk_genes)
 
                     # Store the p-value and result
