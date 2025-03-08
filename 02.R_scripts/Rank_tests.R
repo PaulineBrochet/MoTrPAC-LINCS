@@ -34,8 +34,18 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             # Rank genes by z-score or logFC (assuming values are already z-scores)
             ranked_lincs <- sort(setNames(lincs_matrix[, i], rownames(lincs_matrix)), decreasing = TRUE)
             ranked_bulk <- sort(setNames(bulk_matrix[, j], rownames(bulk_matrix)), decreasing = TRUE)
-            print(head(ranked_lincs))
-            print(head(ranked_bulk))
+            ranked_lincs <- ranked_lincs[is.finite(ranked_lincs)]  # Remove Inf values
+            ranked_lincs <- ranked_lincs[!is.na(ranked_lincs)]     # Remove NA values
+            ranked_bulk <- ranked_bulk[is.finite(ranked_bulk)]
+            ranked_bulk <- ranked_bulk[!is.na(ranked_bulk)]
+
+            inter <- intersect(names(ranked_lincs), names(ranked_bulk))
+            ranked_lincs <- ranked_lincs[names(ranked_lincs) %in% inter]
+            ranked_bulk <- ranked_bulk[names(ranked_bulk) %in% inter]
+
+            print(str(ranked_lincs))  # Check structure
+            print(str(ranked_bulk))  # Check structure
+
             # Run RRHO analysis
             rrho_result <- RRHO(
                 list1 = ranked_lincs,
