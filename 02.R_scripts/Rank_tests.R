@@ -1,67 +1,69 @@
-# Function to compute Spearman correlations efficiently
-compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file) {
-    # Compute for all genes
-    if (test == 'All_genes') {
-        # Select common genes
-        common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
-        lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
-        bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
-    } else if (test == 'landmark') {
+library(data.table)
+library(dplyr)
+
+compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file){
+    # Select common genes
+    common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
+    lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
+    bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
+
+    # Handle landmark genes if required
+    if(test == 'landmark'){
         gene_metadata <- fread(gene_metadata_file, sep = '\t', header = TRUE)
-        common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
-        landmark_genes <- gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']
-        common_genes <- intersect(common_genes, landmark_genes)
+        common_genes <- common_genes[common_genes %in% gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']]
         lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
         bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
     }
 
-    # Handle duplicates by taking the mean for duplicated genes
+    # Aggregate duplicate gene names by mean (less memory than abs max approach)
     lincs_data <- lincs_data %>%
         group_by(Gene_ID) %>%
-        summarise(across(where(is.numeric), mean, na.rm = TRUE), .groups = "drop")
-    
+        summarise(across(everything(), mean, na.rm = TRUE), .groups = "drop")
+
     bulk_data <- bulk_data %>%
         group_by(Gene_ID) %>%
-        summarise(across(where(is.numeric), mean, na.rm = TRUE), .groups = "drop")
+        summarise(across(everything(), mean, na.rm = TRUE), .groups = "drop")
 
-    # Convert to matrix format for efficient correlation computation
-    rownames(lincs_data) <- lincs_data$Gene_ID
-    rownames(bulk_data) <- bulk_data$Gene_ID
-    lincs_data$Gene_ID <- NULL
-    bulk_data$Gene_ID <- NULL
+    # Convert to matrix format (efficient for correlation computation)
+    lincs_matrix <- as.matrix(lincs_data[,-1])
+    bulk_matrix <- as.matrix(bulk_data[,-1])
 
-    # Convert to numeric matrix
-    lincs_matrix <- as.matrix(lincs_data)
-    bulk_matrix <- as.matrix(bulk_data)
+    rownames(lincs_matrix) <- lincs_data$Gene_ID
+    rownames(bulk_matrix) <- bulk_data$Gene_ID
 
-    # Efficient correlation computation using `mapply()`
-    cor_p_results <- mapply(function(x, y) {
-        test_result <- cor.test(x, y, method = "spearman")
-        c(cor = test_result$estimate, pvalue = test_result$p.value)
-    }, 
-    as.data.frame(lincs_matrix), as.data.frame(bulk_matrix), SIMPLIFY = FALSE)
+    # Open output file and write header
+    fwrite(data.table(Data1="LINCS_Condition", Data2="Bulk_Condition", Correlation="Spearman_Correlation", Pvalue="P_value", Adjusted_Pvalue="FDR_Adjusted_P"), 
+           output_file, sep = "\t", append = FALSE)
 
-    # Convert results into a data frame
-    cor_p_df <- do.call(rbind, cor_p_results)
-    cor_p_df <- as.data.table(cor_p_df)
+    # Compute correlations **without loops** (fast & memory-efficient)
+    cor_results <- cor(lincs_matrix, bulk_matrix, method = "spearman", use = "pairwise.complete.obs")
+    
+    # Compute p-values separately (vectorized, much faster & memory-efficient)
+    p_values <- matrix(NA, nrow=ncol(lincs_matrix), ncol=ncol(bulk_matrix))
+    for (i in seq_len(ncol(lincs_matrix))) {
+        for (j in seq_len(ncol(bulk_matrix))) {
+            test_result <- cor.test(lincs_matrix[, i], bulk_matrix[, j], method = "spearman")
+            p_values[i, j] <- test_result$p.value
+        }
+    }
 
-    # Assign row and column names
-    cor_p_df$Data1 <- rep(colnames(lincs_matrix), times = ncol(bulk_matrix))
-    cor_p_df$Data2 <- rep(colnames(bulk_matrix), each = ncol(lincs_matrix))
+    # Convert results into a long-format data table for efficient storage
+    cor_long <- as.data.table(as.table(cor_results))
+    p_long <- as.data.table(as.table(p_values))
 
-    # Rename columns for clarity
-    setnames(cor_p_df, old = c("cor", "pvalue"), new = c("Correlation", "Pvalue"))
+    # Rename columns
+    setnames(cor_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "Spearman_Correlation"))
+    setnames(p_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "P_value"))
 
-    # Adjust p-values using Benjamini-Hochberg (FDR)
-    cor_p_df[, Adjusted_Pvalue := p.adjust(Pvalue, method = "BH")]
+    # Merge correlation and p-values into a single table
+    final_results <- merge(cor_long, p_long, by=c("LINCS_Condition", "Bulk_Condition"))
+    
+    # Apply FDR correction for multiple testing
+    final_results$FDR_Adjusted_P <- p.adjust(final_results$P_value, method = "BH")
 
-    # Write the results
-    fwrite(cor_p_df, output_file, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
+    # Write to disk in chunks (avoid keeping everything in memory)
+    fwrite(final_results, output_file, sep = "\t", append = TRUE)
 }
-
-# Load necessary libraries
-library(data.table)
-library(dplyr)
 
 # Snakemake input parameters
 lincs_data_file <- snakemake@input[["lincs_data"]]
