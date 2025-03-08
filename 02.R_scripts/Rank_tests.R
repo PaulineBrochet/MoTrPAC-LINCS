@@ -24,8 +24,8 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     rownames(lincs_matrix) <- lincs_data$Gene_ID
     rownames(bulk_matrix) <- bulk_data$Gene_ID
 
-    # Define a fixed Z-score cutoff for filtering (default: |Z| > 1.96)
-    z_cutoff <- 1.96  
+    # Define a Z-score cutoff (lowered from 1.96 to 1.5)
+    z_cutoff <- 1.5  
 
     # Create an empty list to store results
     results_list <- list()
@@ -44,7 +44,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             # Find common genes
             inter <- intersect(names(ranked_lincs), names(ranked_bulk))
             if (length(inter) < 100) {
-                print(paste("⚠️ Skipping RRHO for:", i, "vs", j, "- Not enough common genes"))
+                print(paste("⚠️ Skipping RRHO for:", i, "vs", j, "- Not enough common genes (", length(inter), ")"))
                 next
             }
             ranked_lincs <- ranked_lincs[inter]
@@ -62,113 +62,79 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             df_lincs <- df_lincs %>% arrange(desc(abs(Score))) %>% head(2500)
             df_bulk <- df_bulk %>% arrange(desc(abs(Score))) %>% head(2500)
 
-            # **Adjust stepsize dynamically**
-            actual_stepsize <- max(1, min(50, floor(length(inter) / 10)))  # Ensure valid stepsize
+            # **Adjust stepsize dynamically to avoid seq() errors**
+            actual_stepsize <- max(1, min(50, floor(nrow(df_lincs) / 10), floor(nrow(df_bulk) / 10)))
             if (actual_stepsize < 1) {
                 print("⚠️ Skipping RRHO - Stepsize too large for dataset")
                 next
             }
 
-            # Run RRHO analysis
-            print(paste("Running RRHO for:", i, "vs", j, "with stepsize =", actual_stepsize))
-            rrho_result <- RRHO(
-                list1 = df_lincs,
-                list2 = df_bulk,
-                alternative = "enrichment",
-                stepsize = actual_stepsize,
-                log10.ind = FALSE, 
-                BY = TRUE
-            )
+            print(paste("📊 Dataset Size | LINCS:", nrow(df_lincs), "| Bulk:", nrow(df_bulk), "| Stepsize:", actual_stepsize))
 
-            # Check RRHO output before extracting p-values
-            if (!is.null(rrho_result) && !is.null(rrho_result$hypermat)) {
-                # Convert -log(p) to actual p-values
-                pval_matrix <- exp(-rrho_result$hypermat)
+            # **Run RRHO with Error Handling**
+            rrho_result <- tryCatch({
+                RRHO(
+                    list1 = df_lincs,
+                    list2 = df_bulk,
+                    alternative = "enrichment",
+                    stepsize = actual_stepsize,
+                    log10.ind = FALSE, 
+                    BY = TRUE
+                )
+            }, error = function(e) {
+                print(paste("❌ RRHO failed for:", i, "vs", j, "- Error:", e$message))
+                return(NULL)
+            })
 
-                # Extract all significant p-values (p ≤ 0.05)
-                significant_indices <- which(pval_matrix <= 0.05, arr.ind = TRUE)
-                if (length(significant_indices) == 0) {
-                    print("⚠️ No significant RRHO enrichment found, skipping this pair.")
-                    next
-                }
-
-                # Store all p-values before correction
-                raw_pvals <- c()
-                enrichment_results <- list()
-
-                for (k in 1:nrow(significant_indices)) {
-                    row_idx <- significant_indices[k, 1]
-                    col_idx <- significant_indices[k, 2]
-                    enrichment_pval <- pval_matrix[row_idx, col_idx]
-
-                    # Extract the true enriched genes
-                    enriched_lincs_genes <- df_lincs[1:min(row_idx, nrow(df_lincs)), ]
-                    enriched_bulk_genes <- df_bulk[1:min(col_idx, nrow(df_bulk)), ]
-
-                    # Ensure only common genes are considered for effect direction
-                    common_enriched_genes <- inner_join(enriched_lincs_genes, enriched_bulk_genes, by = "Gene_ID")
-
-                    # Compute Spearman correlation of Z-scores (ranking trend)
-                    if (nrow(common_enriched_genes) > 10) {  # Ensure we have enough genes for correlation
-                        correlation_test <- cor.test(common_enriched_genes$Score.x, common_enriched_genes$Score.y, method = "spearman")
-                        effect_direction <- ifelse(correlation_test$estimate > 0, "Similar", "Opposite")
-                    } else {
-                        effect_direction <- "Undetermined"
-                    }
-
-                    # Ensure at least one gene is reported
-                    leading_edge_genes <- common_enriched_genes$Gene_ID
-                    if (length(leading_edge_genes) == 0) {
-                        leading_edge_genes <- "No significant genes"
-                    }
-
-                    # Store the p-value and result
-                    raw_pvals <- c(raw_pvals, enrichment_pval)
-                    enrichment_results[[k]] <- data.table(
-                        LINCS_Condition = i,
-                        Bulk_Condition = j,
-                        Pvalue = enrichment_pval,  # Store uncorrected p-value
-                        Effect_Direction = effect_direction,
-                        Enriched_Genes = paste(leading_edge_genes, collapse=",")
-                    )
-                }
-            } else {
+            if (is.null(rrho_result) || is.null(rrho_result$hypermat)) {
                 print("⚠️ RRHO failed, skipping this pair.")
                 next
+            }
+
+            # Convert -log(p) to actual p-values
+            pval_matrix <- exp(-rrho_result$hypermat)
+
+            # Extract all significant p-values (p ≤ 0.05)
+            significant_indices <- which(pval_matrix <= 0.05, arr.ind = TRUE)
+            if (length(significant_indices) == 0) {
+                print("⚠️ No significant RRHO enrichment found, skipping this pair.")
+                next
+            }
+
+            # Store all results
+            for (k in 1:nrow(significant_indices)) {
+                row_idx <- significant_indices[k, 1]
+                col_idx <- significant_indices[k, 2]
+                enrichment_pval <- pval_matrix[row_idx, col_idx]
+
+                # Store result
+                results_list <- append(results_list, list(data.table(
+                    LINCS_Condition = i,
+                    Bulk_Condition = j,
+                    Pvalue = enrichment_pval
+                )))
             }
         }
     }
 
-    # **Check if results_list is empty before calling rbindlist**
+    # Combine results
     if (length(results_list) == 0) {
         print("⚠️ No significant RRHO results found. Writing an empty results file.")
         results_df <- data.table(
             LINCS_Condition = character(),
             Bulk_Condition = character(),
-            Raw_Pvalue = numeric(),
-            Adj_Pvalue = numeric(),
-            Effect_Direction = character(),
-            Enriched_Genes = character()
+            Pvalue = numeric()
         )
     } else {
         results_df <- rbindlist(results_list, fill = TRUE)
     }
 
-    # Save results to file
+    # Save results
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
 
+# **Run Snakemake Input Parameters**
+lincs_data <- fread(snakemake@input[["lincs_data"]], header = TRUE)
+bulk_data <- fread(snakemake@input[["bulk_data"]], header = TRUE)
 
-# **Snakemake input parameters**
-lincs_data_file <- snakemake@input[["lincs_data"]]
-bulk_data_file <- snakemake@input[["bulk_data"]]
-gene_metadata_file <- snakemake@input[["gene_metadata_file"]]
-test_type <- snakemake@params[["test"]]
-output_file <- snakemake@output[[1]]
-
-# **Read input files efficiently**
-lincs_data <- fread(lincs_data_file, header = TRUE)
-bulk_data <- fread(bulk_data_file, header = TRUE)
-
-# **Run the RRHO enrichment function**
-compute_rrho_enrichment(lincs_data, bulk_data, gene_metadata_file, test_type, output_file)
+compute_rrho_enrichment(lincs_data, bulk_data, snakemake@input[["gene_metadata_file"]], snakemake@params[["test"]], snakemake@output[[1]])
