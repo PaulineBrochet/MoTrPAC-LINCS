@@ -132,8 +132,10 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                         threshold1 <- sig_thresholds[z, 1]  # Threshold for list1
                         threshold2 <- sig_thresholds[z, 2]  # Threshold for list2
                         # if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
-                            genes_lincs <- paste(df_test_lincs$Gene_ID[1:(threshold1*actual_stepsize)], collapse = ',')
-                            genes_bulk <- paste(df_test_bulk$Gene_ID[1:(threshold2*actual_stepsize)], collapse = ',')
+                            genes_lincs <- df_test_lincs$Gene_ID[1:(threshold1*actual_stepsize)]
+                            genes_bulk <- df_test_bulk$Gene_ID[1:(threshold2*actual_stepsize)]
+                            common_genes <- intersect(genes_lincs, genes_bulk)
+
 
                             # Store results
                             results_list <- append(results_list, list(data.table(
@@ -143,8 +145,8 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                                 Trend = trend_type,
                                 LINCS_nbGenes = threshold1*actual_stepsize,
                                 Bulk_nbGenes = threshold2*actual_stepsize,
-                                LINCS_genes = genes_lincs,
-                                Bulk_genes = genes_bulk
+                                Nb_common_genes = length(common_genes),
+                                Common_genes = paste(common_genes, collapse = ',')
                             )))
                         # }
                     }
