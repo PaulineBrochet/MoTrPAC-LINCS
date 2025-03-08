@@ -131,7 +131,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                     for(z in 1:nrow(sig_thresholds)){
                         threshold1 <- sig_thresholds[z, 1]  # Threshold for list1
                         threshold2 <- sig_thresholds[z, 2]  # Threshold for list2
-                        if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
+                        # if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
                             genes_lincs <- paste(df_test_lincs$Gene_ID[1:(threshold1*actual_stepsize)], collapse = ',')
                             genes_bulk <- paste(df_test_bulk$Gene_ID[1:(threshold2*actual_stepsize)], collapse = ',')
 
@@ -146,7 +146,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                                 LINCS_genes = genes_lincs,
                                 Bulk_genes = genes_bulk
                             )))
-                        }
+                        # }
                     }
                 }
             }
