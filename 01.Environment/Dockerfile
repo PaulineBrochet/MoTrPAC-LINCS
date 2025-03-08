@@ -46,3 +46,8 @@ RUN apt-get update && apt-get install -y libfftw3-dev
 
 RUN R -e 'install.packages("qqconf")'
 RUN R -e 'devtools::install_github("MoTrPAC/MotrpacRatTraining6mo")'
+
+RUN R -e "BiocManager::install(c('RRHO', 'fgsea', 'org.Hs.eg.db'))"
+RUN R -e "install.packages('msigdbr')"
+
+

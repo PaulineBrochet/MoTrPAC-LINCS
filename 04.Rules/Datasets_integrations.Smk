@@ -51,28 +51,61 @@ rule remove_duplicates:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
 
 
-rule compute_spearman_correlation_all_genes:
+rule compute_rrho_test_correlation_all_genes:
     input:
         lincs_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
         bulk_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
     output:
-        "/home/rstudio/02.Results/03.Pairwise_Correlations/01.All_genes/{lincs}_{bulk}_correlation.txt"
+        "/home/rstudio/02.Results/03.Rank_tests/01.All_genes/{lincs}_{bulk}_rrho.txt"
     params:
-        function_name="compute_spearman_rank_correlation",
+        function_name="compute_rrho_enrichment",
         test="All_genes"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
-rule compute_spearman_correlation_landmark_genes:
+rule compute_rrho_test_landmark_genes:
     input:
         lincs_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
         bulk_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
     output:
-        "/home/rstudio/02.Results/03.Pairwise_Correlations/02.Landmark_genes/{lincs}_{bulk}_correlation.txt"
+        "/home/rstudio/02.Results/03.Rank_tests/02.Landmark_genes/{lincs}_{bulk}_rrho.txt"
     params:
-        function_name="compute_spearman_rank_correlation",
+        function_name="compute_rrho_enrichment",
         test="landmark"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
+
+rule extract_motrpac_genes:
+    input:
+        lambda wildcards: [f"/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{tissue}_zscore.txt" for tissue in config["path"]["data"]["MoTrPAC"]["tissues"]]
+    output:
+        "/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
+    run:
+        import pandas as pd
+
+        # Set to store unique genes
+        unique_genes = set()
+
+        # Read only the Gene_ID column from each file
+        for file in input:
+            df = pd.read_csv(file, sep="\t", usecols=["Gene_ID"])
+            unique_genes.update(df["Gene_ID"].dropna().unique())
+
+        # Write unique genes to the output file
+        with open(output[0], "w") as f:
+            f.write("\n".join(unique_genes))
+
+rule gsea_analysis:
+    input:
+        zscore_data="/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{gse}_{bulk}_zscore.txt",
+        gene_list="/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
+    output:
+        results="/home/rstudio/02.Results/04.Biological_processes/{gse}_{bulk}_gsea_results.txt"
+    params:
+        function_name="perform_gsea"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runGSEA.R"
+
+

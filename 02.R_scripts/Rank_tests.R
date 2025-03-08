@@ -1,8 +1,9 @@
 # Load required libraries
 library(data.table)
 library(dplyr)
+library(RRHO)
 
-compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file, chunk_size = 50) {
+compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file) {
     # Select common genes
     common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
     lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
@@ -26,15 +27,31 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
     # Create an empty list to store results
     results_list <- list()
 
-    # Compute pairwise Spearman correlations
+    # Compute pairwise RRHO
     for (i in colnames(lincs_matrix)) {
         for (j in colnames(bulk_matrix)) {
-            cor_test <- cor.test(lincs_matrix[, i], bulk_matrix[, j], method = "spearman")
+            
+            # Rank genes by z-score or logFC (assuming values are already z-scores)
+            ranked_lincs <- sort(setNames(lincs_matrix[, i], rownames(lincs_matrix)), decreasing = TRUE)
+            ranked_bulk <- sort(setNames(bulk_matrix[, j], rownames(bulk_matrix)), decreasing = TRUE)
+
+            # Run RRHO analysis
+            rrho_result <- RRHO(
+                list1 = ranked_lincs,
+                list2 = ranked_bulk,
+                alternative = "enrichment"  # Looking for shared upregulated/downregulated genes
+            )
+
+            # Extract the most significant overlap p-value
+            min_pval <- min(rrho_result$hypermat, na.rm = TRUE)  # Smallest (most significant) p-value
+            max_enrichment <- -log10(min_pval)  # Log-transformed for interpretability
+            
+            # Store results
             results_list <- append(results_list, list(data.table(
                 LINCS_Condition = i,
                 Bulk_Condition = j,
-                Correlation = cor_test$estimate,
-                Pvalue = cor_test$p.value
+                Min_Pvalue = min_pval,
+                Max_Enrichment = max_enrichment
             )))
         }
     }
@@ -58,5 +75,5 @@ output_file <- snakemake@output[[1]]
 lincs_data <- fread(lincs_data_file, header = TRUE)
 bulk_data <- fread(bulk_data_file, header = TRUE)
 
-# **Run the correlation function**
-compute_spearman_rank_correlation(lincs_data, bulk_data, gene_metadata_file, test_type, output_file)
+# **Run the RRHO enrichment function**
+compute_rrho_enrichment(lincs_data, bulk_data, gene_metadata_file, test_type, output_file)
