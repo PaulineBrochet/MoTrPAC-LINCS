@@ -41,13 +41,13 @@ rule all:
         #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
         # Pairwise correlation results for landmark genes
-        expand("/home/rstudio/02.Results/03.Rank_tests/02.Landmark_genes/{lincs}_{bulk}_rrho.txt",
-               zip,
-               lincs=[pair[0] for pair in get_pairwise_comparisons()],
-               bulk=[pair[1] for pair in get_pairwise_comparisons()])
+        # expand("/home/rstudio/02.Results/03.Rank_tests/02.Landmark_genes/{lincs}_{bulk}_rrho.txt",
+        #        zip,
+        #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
+        #        bulk=[pair[1] for pair in get_pairwise_comparisons()])
 
         # GSEA enrichment
-        # expand("/home/rstudio/02.Results/04.Biological_processes/{gse}_{bulk}_gsea_results.txt",
-        #        zip,
-        #        bulk=[pair[0] for pair in get_bulk_gse_mapping()],
-        #        gse=[pair[1] for pair in get_bulk_gse_mapping()])
+        expand("/home/rstudio/02.Results/04.Biological_processes/{gse}_{bulk}_gsea_results.txt",
+               zip,
+               bulk=[pair[0] for pair in get_bulk_gse_mapping()],
+               gse=[pair[1] for pair in get_bulk_gse_mapping()])
