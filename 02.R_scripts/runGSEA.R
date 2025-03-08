@@ -60,6 +60,7 @@ perform_gsea <- function(zscore_data, gene_list, output_file) {
 
 # **Run Snakemake Input Parameters**
 zscore_data <- fread(snakemake@input[["zscore_data"]], header = TRUE)
-gene_list <- fread(snakemake@input[["gene_list"]], header = TRUE)
+gene_list <- fread(snakemake@input[["gene_list"]], header = FALSE)
+zscore_data <- zscore_data[zscore_data$Gene_ID %in% gene_list$V1,]
 
 perform_gsea(zscore_data, gene_list, snakemake@output[[1]])
