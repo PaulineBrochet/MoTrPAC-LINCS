@@ -75,6 +75,7 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
 
 # Load necessary libraries
 library(data.table)
+library(dplyr)
 
 # Snakemake input parameters
 lincs_data_file <- snakemake@input[["lincs_data"]]
