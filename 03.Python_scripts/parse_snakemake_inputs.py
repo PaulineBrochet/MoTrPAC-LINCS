@@ -23,8 +23,6 @@ def get_motrpac_tissues():
     valid_motrpac_tissues = ["HYPOTH", "BAT", "CORTEX", "HIPPOC", "SMLINT", "LIVER", "HEART", "BLOOD", "SKMVL", "SKMGN", "SPLEEN", "WATSC", "LUNG", "TESTES", "VENACV", "ADRNL", "KIDNEY", "COLON", "OVARY"]  # Add real MoTrPAC tissues
     return [tissue for tissue in df_associations["Bulk_data"].unique().tolist() if tissue in valid_motrpac_tissues]
 
-
-
 def get_expression_path(wildcards, config):
     """
     Determines the correct file path or dataset reference for LINCS, Bulk, or MoTrPAC dataset expressions.
@@ -56,3 +54,9 @@ def get_expression_path(wildcards, config):
             return csv_path
         else:
             raise FileNotFoundError(f"Neither {csv_path} nor {txt_path} found in {gse_path} for bulk dataset {wildcards.bulk}")
+
+def get_pairwise_comparisons():
+    """
+    Returns a list of tuples (LINCS_cells, Bulk_data) for pairwise correlation analysis.
+    """
+    return df_associations[["LINCS_cells", "Bulk_data"]].drop_duplicates().values.tolist()

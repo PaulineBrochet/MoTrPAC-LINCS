@@ -1,126 +1,82 @@
-library(data.table)
-library(dplyr)
-library(tidyr)
-library(tools)
-library(purrr)
-library(MotrpacRatTraining6moData)
-
-compute_zscore <- function(expression_data_file, metadata_file, data_type, output_file) {
-    print(paste("Running compute_zscore with data_type:", data_type))
-
-    if (is.null(data_type) || data_type == "") {
-        stop("Error: data_type is missing or empty!")
+# Function to compute Spearman correlations, heatmap, and pairwise dataframe
+compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file){
+    # Compute for all genes
+    if(test == 'All_genes'){
+        # Select the genes in common
+        common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
+        # Subset LINCS and bulk data
+        lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes]
+        bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes]
     }
 
-    # Read expression data
-    if (data_type != 'MoTrPAC') {
-        ext <- tools::file_ext(expression_data_file)
-        sep_char <- ifelse(ext == 'csv', ',', '\t')
-        data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE), check.names = FALSE)
-
-        if (data_type != 'LINCS') {
-            colnames(data) <- gsub("-", ".", colnames(data))
-            rownames(data) <- data[[1]]
-            data[[1]] <- NULL
-        } else {
-            rownames(data) <- data[[1]]
-            data[[1]] <- NULL
-        }
-
-        # Read metadata
-        ext_meta <- tools::file_ext(metadata_file)
-        sep_meta <- ifelse(ext_meta == 'csv', ',', '\t')
-        metadata <- data.frame(fread(metadata_file, sep = sep_meta, header = TRUE, check.names = FALSE))
-
-        if (data_type != 'LINCS') {
-            metadata$Sample <- gsub("-", ".", metadata$Sample)
-            metadata <- metadata[metadata$Study == data_type, ]
-        } else {
-            metadata <- metadata[metadata$Sample %in% colnames(data),]
-        }
-
-        if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
-            stop("Error: Metadata file must contain 'Sample' and 'Group' columns")
-        }
+    else if(test == 'landmark'){
+        gene_metadata <- read.table(gene_metadata_file, sep = '\t', header = TRUE)
+        # Select the genes in common
+        common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
+        common_genes <- common_genes[common_genes %in% gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']]
+        # Subset LINCS and bulk data
+        lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes]
+        bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes]
     }
 
-    # **For MoTrPAC data, load dataset based on `bulk` wildcard**
-    else {
-        # Extract tissue name from Snakemake wildcards
-        tissue_name <- paste0("TRNSCRPT_", snakemake@wildcards[["bulk"]], "_NORM_DATA")  
-        print(paste("Loading MoTrPAC dataset:", tissue_name))
+    # Format the dataframes
+    rownames(lincs_data) <- lincs_data$Gene_ID
+    lincs_data$Gene_ID <- NULL
+    rownames(bulk_data) <- bulk_data$Gene_ID
+    bulk_data$Gene_ID <- NULL
 
-        data <- get(tissue_name)
-        rownames(data) <- data$feature_ID
-        data$feature_ID <- data$feature <- data$tissue <- data$assay <- NULL
-
-        # Load metadata
-        metadata <- MotrpacRatTraining6moData::PHENO
-        metadata <- unique(metadata[metadata$viallabel %in% colnames(data), c('viallabel', 'group', 'sex')])
-        colnames(metadata) <- c('Sample', 'Group', 'Sex')
-        metadata$Covariables <- rep('None', nrow(metadata))
-        metadata <- metadata[, c('Sample', 'Sex', 'Group', 'Covariables')]
-    }
-
-    # Extract control samples
-    control_samples <- metadata$Sample[metadata$Group == "control"]
-    control_data <- data[, colnames(data) %in% control_samples]
-
-    if (ncol(control_data) == 0) {
-        stop("Error: No matching control samples found in expression data!")
-    }
-    control_mean <- rowMeans(control_data, na.rm = TRUE)
-    control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
-
-    # Initialize Z-score matrix
-    z_scores_matrix <- data.table(Gene_ID = rownames(data))
-
-    # Compute case means & z-scores for each group
-    case_metadata <- metadata %>%
-        filter(Group != "control") %>%
-        group_by(Group, Covariables, Sex) %>%
-        summarise(case_samples = list(Sample), .groups = "drop")
+    # Initialize matrices to store correlations and p-values
+    correlation_matrix <- matrix(NA, ncol = ncol(bulk_data), nrow = ncol(lincs_data))
+    pvalue_matrix <- matrix(NA, ncol = ncol(bulk_data), nrow = ncol(lincs_data))
+  
+    colnames(correlation_matrix) <- colnames(bulk_data)
+    rownames(correlation_matrix) <- colnames(lincs_data)
+    colnames(pvalue_matrix) <- colnames(bulk_data)
+    rownames(pvalue_matrix) <- colnames(lincs_data)
     
-    # **Compute z-scores in a memory-efficient way**
-    z_scores_list <- list()  # Store z-scores efficiently
-
-    for (i in 1:nrow(case_metadata)) {
-        case <- case_metadata[i, ]
-        case_samples <- unlist(case$case_samples)
-        sample_cols <- intersect(colnames(data), case_samples)
-
-        if(length(sample_cols) == 0){
-            print('No samples found for covariables!')
-        }
-
-        if (length(sample_cols) > 1) {
-            case_mean <- rowMeans(data[, colnames(data) %in% sample_cols], na.rm = TRUE)
-            z_scores <- (case_mean - control_mean) / control_sd
-            colname <- paste(case$Group, case$Sex, case$Covariables, sep = "_")
-            z_scores_list[[colname]] <- z_scores
+    # Compute pairwise Spearman correlations
+    pairwise_results <- data.frame(Data1 = character(), Data2 = character(),
+                                    Correlation = numeric(), Pvalue = numeric(),
+                                    Adjusted_Pvalue = numeric(), stringsAsFactors = FALSE)
+    
+    for (i in colnames(lincs_data)) {
+        for (j in colnames(bulk_data)) {
+        cor_test <- cor.test(lincs_data[, i], bulk_data[, j], method = "spearman")
+        
+        # Store correlation and p-value
+        correlation_matrix[i, j] <- cor_test$estimate
+        pvalue_matrix[i, j] <- cor_test$p.value
+        
+        # Append to pairwise dataframe
+        pairwise_results <- rbind(pairwise_results, data.frame(
+            Data1 = i,
+            Data2 = j,
+            Correlation = cor_test$estimate,
+            Pvalue = cor_test$p.value
+        ))
         }
     }
+    
+    # Adjust p-values using Benjamini-Hochberg (FDR)
+    pairwise_results$Adjusted_Pvalue <- p.adjust(pairwise_results$Pvalue, method = "BH")
 
-    z_scores_dt <- as.data.table(do.call(cbind, z_scores_list))
-    z_scores_matrix <- cbind(z_scores_matrix, z_scores_dt)
-
-    # **Write the table correctly**
-    fwrite(z_scores_matrix, output_file, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
+    # Write the results
+    fwrite(pairwise_results, output_file, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
 }
 
-# Determine function to run
-function_to_run <- snakemake@params[["function_name"]]
-data_type <- snakemake@params[["dataset_type"]]
+# Load necessary libraries
+library(data.table)
 
-print(paste("Snakemake data_type received:", data_type))
+# Snakemake input parameters
+lincs_data_file <- snakemake@input[["lincs_data"]]
+bulk_data_file <- snakemake@input[["bulk_data"]]
+gene_metadata_file <- snakemake@input[["gene_metadata"]]
+test_type <- snakemake@params[["test"]]
+output_file <- snakemake@output[[1]]
 
-if (function_to_run == "compute_zscore") {
-    compute_zscore(
-        expression_data_file = snakemake@input[["expression_data_file"]],
-        metadata_file = snakemake@input[["metadata_file"]],
-        data_type = data_type,
-        output_file = snakemake@output[[1]]
-    )
-} else {
-    stop(paste("Error: Function", function_to_run, "not recognized"))
-}
+# Read input files
+lincs_data <- fread(lincs_data_file, header = TRUE)
+bulk_data <- fread(bulk_data_file, header = TRUE)
+
+# Run the correlation function
+compute_spearman_rank_correlation(lincs_data, bulk_data, gene_metadata_file, test_type, output_file)
