@@ -42,7 +42,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     rownames(lincs_matrix) <- lincs_data$Gene_ID
     rownames(bulk_matrix) <- bulk_data$Gene_ID
 
-    # Define the percentage of genes to retain (e.g., 25%)
+    # Define the percentage of genes to retain (e.g., 50%)
     top_percent <- 0.50
 
     # Create an empty list to store results
@@ -106,7 +106,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             )
 
             # **Adjust stepsize dynamically**
-            actual_stepsize <- 50
+            actual_stepsize <- 25
 
             for (test in test_variants) {
                 df_test_lincs <- test[[1]]
@@ -155,7 +155,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                                 list2_size = length(genes_bulk),
                                 overlap_size = length(common_genes)
                             )
-                            
+
                             # Store results
                             results_list <- append(results_list, list(data.table(
                                 LINCS_Condition = i,
