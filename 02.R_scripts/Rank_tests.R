@@ -24,6 +24,9 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     rownames(lincs_matrix) <- lincs_data$Gene_ID
     rownames(bulk_matrix) <- bulk_data$Gene_ID
 
+    # Define a fixed Z-score cutoff for filtering (default: |Z| > 1.96)
+    z_cutoff <- 1.96  
+
     # Create an empty list to store results
     results_list <- list()
 
@@ -51,27 +54,23 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs)
             df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk)
 
-            # # Compute the 75th percentile cutoff on absolute values
-            # cutoff_lincs <- quantile(abs(df_lincs$Score), 0.75)
-            # cutoff_bulk <- quantile(abs(df_bulk$Score), 0.75)
+            # **Filter genes based on absolute Z-score threshold**
+            df_lincs <- df_lincs %>% filter(abs(Score) > z_cutoff)
+            df_bulk <- df_bulk %>% filter(abs(Score) > z_cutoff)
 
-            # # Filter genes based on absolute z-score, but keep original signs
-            # df_lincs <- df_lincs %>% filter(abs(Score) > cutoff_lincs)
-            # df_bulk <- df_bulk %>% filter(abs(Score) > cutoff_bulk)
+            # **Limit to max 2500 genes to control computational cost**
+            df_lincs <- df_lincs %>% arrange(desc(abs(Score))) %>% head(2500)
+            df_bulk <- df_bulk %>% arrange(desc(abs(Score))) %>% head(2500)
 
-            # # Limit to a max of 2500 genes
-            # df_lincs <- df_lincs %>% arrange(desc(abs(Score))) %>% head(2500)
-            # df_bulk <- df_bulk %>% arrange(desc(abs(Score))) %>% head(2500)
-
-            # Run RRHO analysis with natural log scale
+            # Run RRHO analysis with high resolution (stepsize = 50)
             print(paste("Running RRHO for:", i, "vs", j))
             rrho_result <- RRHO(
                 list1 = df_lincs,
                 list2 = df_bulk,
                 alternative = "enrichment",
-                stepsize = 100,
+                stepsize = 50,
                 log10.ind = FALSE, 
-                BY = TRUE # Use natural log by default
+                BY = TRUE # Apply Benjamini-Yekutieli correction
             )
 
             # Check RRHO output before extracting p-values
@@ -79,7 +78,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                 # Convert -log(p) to actual p-values
                 pval_matrix <- exp(-rrho_result$hypermat)
 
-                # Extract all significant p-values
+                # Extract all significant p-values (p ≤ 0.05)
                 significant_indices <- which(pval_matrix <= 0.05, arr.ind = TRUE)
                 if (length(significant_indices) == 0) {
                     print("⚠️ No significant RRHO enrichment found, skipping this pair.")
