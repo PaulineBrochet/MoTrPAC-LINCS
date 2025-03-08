@@ -37,9 +37,6 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     lincs_matrix <- normalize_zscores(lincs_matrix)
     bulk_matrix <- normalize_zscores(bulk_matrix)
 
-    # Define the percentage of genes to retain (e.g., 25%)
-    top_percent <- 0.25
-
     # Create an empty list to store results
     results_list <- list()
 
@@ -59,33 +56,20 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs)
             df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk)
 
-            # **Select top 10% highest absolute Z-score genes from each dataset**
-            top_lincs <- quantile(abs(df_lincs$Score), 1 - top_percent)
-            top_bulk <- quantile(abs(df_bulk$Score), 1 - top_percent)
+            # **Sort genes by Z-score (descending order)**
+            df_lincs <- df_lincs %>% arrange(desc(Score))
+            df_bulk <- df_bulk %>% arrange(desc(Score))
 
-            df_lincs <- df_lincs %>% filter(abs(Score) >= top_lincs)
-            df_bulk <- df_bulk %>% filter(abs(Score) >= top_bulk)
+            # **Adjust stepsize**
+            stepsize <- 50
 
-            # **Keep only genes present in at least one top set**
-            selected_genes <- unique(c(df_lincs$Gene_ID, df_bulk$Gene_ID))
-            df_lincs <- df_lincs %>% filter(Gene_ID %in% selected_genes)
-            df_bulk <- df_bulk %>% filter(Gene_ID %in% selected_genes)
-
-            print('lincs')
-            print(head(df_lincs))
-            print('bulk')
-            print(head(df_bulk))
-
-            # **Adjust stepsize dynamically**
-            actual_stepsize <- 50
-
-            # **Run RRHO with error handling**
+            # **Run RRHO with Error Handling**
             rrho_result <- tryCatch({
                 RRHO(
                     list1 = df_lincs,
                     list2 = df_bulk,
-                    alternative = "two.sided",
-                    stepsize = actual_stepsize,
+                    alternative = "enrichment",
+                    stepsize = stepsize,
                     log10.ind = FALSE, 
                     BY = TRUE
                 )
