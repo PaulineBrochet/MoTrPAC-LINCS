@@ -7,14 +7,14 @@ library(dplyr)
 perform_gsea <- function(zscore_data, gene_list, output_file) {
     # Load KEGG and Reactome gene sets
     kegg_gene_sets <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:KEGG") %>%
-        dplyr::select(gs_name, ensembl_gene)
+        dplyr::select(gs_name, gene_symbol)
     
     reactome_gene_sets <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:REACTOME") %>%
-        dplyr::select(gs_name, ensembl_gene)
+        dplyr::select(gs_name, gene_symbol)
 
     # Convert gene sets into a list format for fgsea
-    kegg_list <- split(kegg_gene_sets$ensembl_gene, kegg_gene_sets$gs_name)
-    reactome_list <- split(reactome_gene_sets$ensembl_gene, reactome_gene_sets$gs_name)
+    kegg_list <- split(kegg_gene_sets$gene_symbol, kegg_gene_sets$gs_name)
+    reactome_list <- split(reactome_gene_sets$gene_symbol, reactome_gene_sets$gs_name)
 
     # Convert data to matrix (excluding Gene_ID)
     zscore_matrix <- as.matrix(zscore_data[,-1, with = FALSE])
@@ -30,10 +30,10 @@ perform_gsea <- function(zscore_data, gene_list, output_file) {
         # Rank genes (signed z-score as ranking metric)
         ranked_genes <- sort(setNames(zscore_matrix[, condition], rownames(zscore_matrix)), decreasing = TRUE)
         ranked_genes <- ranked_genes[is.finite(ranked_genes)]
-        print(head(ranked_genes))
 
         # fgsea for KEGG
         kegg_res <- fgsea(pathways = kegg_list, stats = ranked_genes, minSize = 10)
+        kegg_res <- kegg_res[kegg_res$padj <= 0.05,]
         if (nrow(kegg_res) > 0) {
             kegg_res <- kegg_res %>%
                 mutate(Condition = condition, Pathway = "KEGG", Leading_Edge_Genes = sapply(leadingEdge, paste, collapse = ",")) %>%
@@ -42,7 +42,8 @@ perform_gsea <- function(zscore_data, gene_list, output_file) {
         }
 
         # fgsea for Reactome
-        reactome_res <- fgsea(pathways = reactome_list, stats = ranked_genes, minSize = 10, maxSize = 500, nperm = 10000)
+        reactome_res <- fgsea(pathways = reactome_list, stats = ranked_genes, minSize = 10)
+        reactome_res <- reactome_res[reactome_res$padj <= 0.05,]
         if (nrow(reactome_res) > 0) {
             reactome_res <- reactome_res %>%
                 mutate(Condition = condition, Pathway = "Reactome", Leading_Edge_Genes = sapply(leadingEdge, paste, collapse = ",")) %>%
