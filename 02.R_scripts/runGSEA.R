@@ -29,6 +29,7 @@ perform_gsea <- function(zscore_data, gene_list, output_file) {
 
         # Rank genes (signed z-score as ranking metric)
         ranked_genes <- sort(setNames(zscore_matrix[, condition], rownames(zscore_matrix)), decreasing = TRUE)
+        ranked_genes <- ranked_genes[is.finite(ranked_genes)]
         print(head(ranked_genes))
 
         # fgsea for KEGG
