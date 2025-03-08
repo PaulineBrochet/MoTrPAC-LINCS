@@ -63,7 +63,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             df_bulk <- df_bulk %>% arrange(desc(abs(Score))) %>% head(2500)
 
             # **Adjust stepsize dynamically**
-            actual_stepsize <- min(50, floor(length(inter) / 10))  # Ensure stepsize is valid
+            actual_stepsize <- max(1, min(50, floor(length(inter) / 10)))  # Ensure valid stepsize
             if (actual_stepsize < 1) {
                 print("⚠️ Skipping RRHO - Stepsize too large for dataset")
                 next
@@ -157,6 +157,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     # Save results to file
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
+
 
 # **Snakemake input parameters**
 lincs_data_file <- snakemake@input[["lincs_data"]]
