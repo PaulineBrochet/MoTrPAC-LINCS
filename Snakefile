@@ -41,10 +41,10 @@ rule all:
         #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
         # Pairwise correlation results for landmark genes
-        # expand("/home/rstudio/02.Results/03.Rank_tests/02.Landmark_genes/{lincs}_{bulk}_rrho.txt",
-        #        zip,
-        #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
-        #        bulk=[pair[1] for pair in get_pairwise_comparisons()])
+        expand("/home/rstudio/02.Results/03.Rank_tests/02.Landmark_genes/{lincs}_{bulk}_rrho.txt",
+               zip,
+               lincs=[pair[0] for pair in get_pairwise_comparisons()],
+               bulk=[pair[1] for pair in get_pairwise_comparisons()])
 
         # GSEA enrichment
         # Expand for MoTrPAC & Bulk datasets
