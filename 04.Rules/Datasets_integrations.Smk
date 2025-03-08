@@ -54,7 +54,7 @@ rule compute_spearman_correlation_all_genes:
         function_name="compute_spearman_rank_correlation",
         test="All_genes"
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/computeSpearman.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
 rule compute_spearman_correlation_landmark_genes:
     input:
@@ -67,5 +67,5 @@ rule compute_spearman_correlation_landmark_genes:
         function_name="compute_spearman_rank_correlation",
         test="landmark"
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/computeSpearman.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
