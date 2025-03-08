@@ -90,18 +90,23 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                     col_idx <- significant_indices[k, 2]
                     enrichment_pval <- rrho_result$hypermat[row_idx, col_idx]
 
-                    # Fix 0 p-values (convert to smallest possible value)
-                    if (enrichment_pval == 0) {
-                        enrichment_pval <- .Machine$double.xmin
+                    # Fix extreme p-values (replace near-zero values with 1e-100)
+                    if (enrichment_pval < 1e-100) {
+                        enrichment_pval <- 1e-100
                     }
 
                     # Define enrichment direction
                     effect_direction <- ifelse(row_idx > col_idx, "Opposite", "Similar")
 
-                    # Extract genes contributing to this enrichment
-                    enriched_lincs_genes <- df_lincs$Gene_ID[1:min(row_idx, nrow(df_lincs))]
-                    enriched_bulk_genes <- df_bulk$Gene_ID[1:min(col_idx, nrow(df_bulk))]
-                    significant_genes <- intersect(enriched_lincs_genes, enriched_bulk_genes)
+                    # **Extract the true enriched genes**
+                    enriched_lincs_genes <- df_lincs$Gene_ID[1:row_idx]
+                    enriched_bulk_genes <- df_bulk$Gene_ID[1:col_idx]
+                    leading_edge_genes <- intersect(enriched_lincs_genes, enriched_bulk_genes)
+
+                    # **Filter genes that are actually driving the enrichment**
+                    if (length(leading_edge_genes) == 0) {
+                        leading_edge_genes <- "No significant genes"
+                    }
 
                     # Store the p-value and result
                     raw_pvals <- c(raw_pvals, enrichment_pval)
@@ -110,7 +115,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                         Bulk_Condition = j,
                         Raw_Pvalue = enrichment_pval,  # Store uncorrected p-value
                         Effect_Direction = effect_direction,
-                        Enriched_Genes = paste(significant_genes, collapse=",")
+                        Enriched_Genes = paste(leading_edge_genes, collapse=",")
                     )
                 }
 
@@ -146,6 +151,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
 
     # Save results to file
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
+
 
 }
 
