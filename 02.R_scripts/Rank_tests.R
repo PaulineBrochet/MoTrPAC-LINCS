@@ -6,6 +6,12 @@ library(RRHO)
 compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file) {
     # Select common genes
     common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
+    
+    if (length(common_genes) < 100) {
+        print("⚠️ Not enough common genes, skipping RRHO analysis.")
+        return()
+    }
+    
     lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
     bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
 
@@ -24,8 +30,12 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     rownames(lincs_matrix) <- lincs_data$Gene_ID
     rownames(bulk_matrix) <- bulk_data$Gene_ID
 
-    # Define a Z-score cutoff (lowered from 1.96 to 1.5)
-    z_cutoff <- 1.5  
+    # Normalize Z-scores per dataset (Mean=0, SD=1)
+    normalize_zscores <- function(mat) {
+        apply(mat, 2, function(col) (col - mean(col, na.rm = TRUE)) / sd(col, na.rm = TRUE))
+    }
+    lincs_matrix <- normalize_zscores(lincs_matrix)
+    bulk_matrix <- normalize_zscores(bulk_matrix)
 
     # Create an empty list to store results
     results_list <- list()
@@ -37,16 +47,8 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             ranked_lincs <- setNames(as.numeric(lincs_matrix[, i]), rownames(lincs_matrix))
             ranked_bulk <- setNames(as.numeric(bulk_matrix[, j]), rownames(bulk_matrix))
 
-            # Remove Inf and NA values
-            ranked_lincs <- ranked_lincs[is.finite(ranked_lincs) & !is.na(ranked_lincs)]
-            ranked_bulk <- ranked_bulk[is.finite(ranked_bulk) & !is.na(ranked_bulk)]
-
-            # Find common genes
+            # Ensure only common genes are present
             inter <- intersect(names(ranked_lincs), names(ranked_bulk))
-            if (length(inter) < 100) {
-                print(paste("⚠️ Skipping RRHO for:", i, "vs", j, "- Not enough common genes (", length(inter), ")"))
-                next
-            }
             ranked_lincs <- ranked_lincs[inter]
             ranked_bulk <- ranked_bulk[inter]
 
@@ -54,30 +56,20 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs)
             df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk)
 
-            # **Filter genes based on absolute Z-score threshold**
-            df_lincs <- df_lincs %>% filter(abs(Score) > z_cutoff)
-            df_bulk <- df_bulk %>% filter(abs(Score) > z_cutoff)
+            # **Sort genes by Z-score (descending order)**
+            df_lincs <- df_lincs %>% arrange(desc(Score))
+            df_bulk <- df_bulk %>% arrange(desc(Score))
 
-            # **Limit to max 2500 genes to control computational cost**
-            df_lincs <- df_lincs %>% arrange(desc(abs(Score))) %>% head(2500)
-            df_bulk <- df_bulk %>% arrange(desc(abs(Score))) %>% head(2500)
-
-            # **Adjust stepsize dynamically to avoid seq() errors**
-            actual_stepsize <- max(1, min(50, floor(nrow(df_lincs) / 10), floor(nrow(df_bulk) / 10)))
-            if (actual_stepsize < 1) {
-                print("⚠️ Skipping RRHO - Stepsize too large for dataset")
-                next
-            }
-
-            print(paste("📊 Dataset Size | LINCS:", nrow(df_lincs), "| Bulk:", nrow(df_bulk), "| Stepsize:", actual_stepsize))
+            # **Adjust stepsize**
+            stepsize <- 50
 
             # **Run RRHO with Error Handling**
             rrho_result <- tryCatch({
                 RRHO(
                     list1 = df_lincs,
                     list2 = df_bulk,
-                    alternative = "enrichment",
-                    stepsize = actual_stepsize,
+                    alternative = "two.sided",  # Tests for both over- and under-enrichment
+                    stepsize = stepsize,
                     log10.ind = FALSE, 
                     BY = TRUE
                 )
@@ -91,45 +83,33 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                 next
             }
 
-            # Convert -log(p) to actual p-values
-            pval_matrix <- exp(-rrho_result$hypermat)
+            # **Compute Resampling-Based Adjusted P-value**
+            fwer_pval <- tryCatch({
+                pvalRRHO(rrho_result, replications = 1000, stepsize = actual_stepsize, FUN = max)$pval
+            }, error = function(e) {
+                print(paste("❌ pvalRRHO failed for:", i, "vs", j, "- Error:", e$message))
+                return(NA)
+            })
 
-            # Extract all significant p-values (p ≤ 0.05)
-            significant_indices <- which(pval_matrix <= 0.05, arr.ind = TRUE)
-            if (length(significant_indices) == 0) {
-                print("⚠️ No significant RRHO enrichment found, skipping this pair.")
-                next
-            }
+            # Extract the most significant enrichment
+            min_pval <- min(exp(-rrho_result$hypermat), na.rm = TRUE)
 
-            # Store all results
-            for (k in 1:nrow(significant_indices)) {
-                row_idx <- significant_indices[k, 1]
-                col_idx <- significant_indices[k, 2]
-                enrichment_pval <- pval_matrix[row_idx, col_idx]
-
-                # Store result
-                results_list <- append(results_list, list(data.table(
-                    LINCS_Condition = i,
-                    Bulk_Condition = j,
-                    Pvalue = enrichment_pval
-                )))
-            }
+            # Store results
+            results_list <- append(results_list, list(data.table(
+                LINCS_Condition = i,
+                Bulk_Condition = j,
+                Min_Hyper_Pvalue = min_pval,   # Smallest hypergeometric test p-value
+                FWER_Pvalue = fwer_pval        # FWER-corrected p-value
+            )))
         }
     }
 
-    # Combine results
+    # Save results
     if (length(results_list) == 0) {
-        print("⚠️ No significant RRHO results found. Writing an empty results file.")
-        results_df <- data.table(
-            LINCS_Condition = character(),
-            Bulk_Condition = character(),
-            Pvalue = numeric()
-        )
+        results_df <- data.table(LINCS_Condition=character(), Bulk_Condition=character(), Min_Hyper_Pvalue=numeric(), FWER_Pvalue=numeric())
     } else {
         results_df <- rbindlist(results_list, fill = TRUE)
     }
-
-    # Save results
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
 
