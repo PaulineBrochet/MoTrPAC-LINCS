@@ -3,6 +3,18 @@ library(data.table)
 library(dplyr)
 library(RRHO)
 
+# Fisher’s Exact Test for Overlap Significance
+test_overlap_significance <- function(total_genes, list1_size, list2_size, overlap_size) {
+    fisher_test <- fisher.test(matrix(c(
+        overlap_size,                 # Genes in both lists
+        list1_size - overlap_size,     # Genes in list1 but not in list2
+        list2_size - overlap_size,     # Genes in list2 but not in list1
+        total_genes - list1_size - list2_size + overlap_size  # Genes in neither list
+    ), nrow = 2, byrow = TRUE))
+
+    return(fisher_test$p.value)
+}
+
 compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file) {
     # Select common genes
     common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
@@ -127,6 +139,14 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                 sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
                 similar_cutoff_range <- 2
 
+                # Compute Fisher’s Exact Test for gene overlap
+                fisher_pval <- test_overlap_significance(
+                    total_genes = length(common_genes),
+                    list1_size = length(genes_lincs),
+                    list2_size = length(genes_bulk),
+                    overlap_size = length(common_genes)
+                )
+
                 if(nrow(sig_thresholds) > 0){
                     for(z in 1:nrow(sig_thresholds)){
                         threshold1 <- sig_thresholds[z, 1]  # Threshold for list1
@@ -142,6 +162,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                                 LINCS_Condition = i,
                                 Bulk_Condition = j,
                                 Pvalue = region[threshold1, threshold2],
+                                Overlap_Pvalue = fisher_pval,
                                 Trend = trend_type,
                                 LINCS_nbGenes = threshold1*actual_stepsize,
                                 Bulk_nbGenes = threshold2*actual_stepsize,
