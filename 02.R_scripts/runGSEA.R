@@ -31,7 +31,7 @@ perform_gsea <- function(zscore_data, gene_list, output_file) {
         ranked_genes <- sort(setNames(zscore_matrix[, condition], rownames(zscore_matrix)), decreasing = TRUE)
 
         # fgsea for KEGG
-        kegg_res <- fgsea(pathways = kegg_list, stats = ranked_genes, minSize = 10, maxSize = 500, nperm = 10000)
+        kegg_res <- fgsea(pathways = kegg_list, stats = ranked_genes, minSize = 10)
         if (nrow(kegg_res) > 0) {
             kegg_res <- kegg_res %>%
                 mutate(Condition = condition, Pathway = "KEGG", Leading_Edge_Genes = sapply(leadingEdge, paste, collapse = ",")) %>%
