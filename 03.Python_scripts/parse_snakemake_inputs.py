@@ -60,3 +60,13 @@ def get_pairwise_comparisons():
     Returns a list of tuples (LINCS_cells, Bulk_data) for pairwise correlation analysis.
     """
     return df_associations[["LINCS_cells", "Bulk_data"]].drop_duplicates().values.tolist()
+
+def get_zscore_file(wildcards):
+    """Returns the correct input file path for z-score data"""
+    if wildcards.lincs:
+        return f"/home/rstudio/02.Results/01.Z_scores_matrix/LINCS_{wildcards.lincs}_zscore.txt"
+    elif wildcards.bulk:
+        gse = get_gse_for_bulk(wildcards)  # Ensure this function correctly gets the GSE
+        return f"/home/rstudio/02.Results/01.Z_scores_matrix/{gse}_{wildcards.bulk}_zscore.txt"
+    else:
+        raise ValueError(f"Invalid wildcards: {wildcards}")

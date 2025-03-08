@@ -1,7 +1,7 @@
 # Import functions from external Python file
 import sys
 sys.path.append("03.Python_scripts")
-from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons, get_gse_for_bulk
+from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons, get_gse_for_bulk, get_zscore_file
 
 rule create_placeholder:
     output:
@@ -41,7 +41,7 @@ rule compute_motrpac_z_scores:
 
 rule remove_duplicates:
     input:
-        lambda wildcards: get_expression_path(wildcards, config)
+        get_zscore_file
     output:
         lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
     params:
