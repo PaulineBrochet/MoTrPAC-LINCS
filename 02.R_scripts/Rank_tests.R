@@ -1,7 +1,7 @@
 library(data.table)
 library(dplyr)
 
-compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file, chunk_size = 50) {
+compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file, chunk_size = 10) {
     # Select common genes
     common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
     lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
