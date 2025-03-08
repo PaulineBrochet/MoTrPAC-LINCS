@@ -70,7 +70,7 @@ library(data.table)
 # Snakemake input parameters
 lincs_data_file <- snakemake@input[["lincs_data"]]
 bulk_data_file <- snakemake@input[["bulk_data"]]
-gene_metadata_file <- snakemake@input[["gene_metadata"]]
+gene_metadata_file <- snakemake@input[["gene_metadata_file"]]
 test_type <- snakemake@params[["test"]]
 output_file <- snakemake@output[[1]]
 
