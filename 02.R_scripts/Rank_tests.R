@@ -30,24 +30,6 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     rownames(lincs_matrix) <- lincs_data$Gene_ID
     rownames(bulk_matrix) <- bulk_data$Gene_ID
 
-    # # Normalize Z-scores per dataset (Mean=0, SD=1)
-    # normalize_zscores <- function(mat) {
-    #     apply(mat, 2, function(col) {
-    #         col_mean <- mean(col, na.rm = TRUE)
-    #         col_sd <- sd(col, na.rm = TRUE)
-            
-    #         # Avoid division by zero (constant column issue)
-    #         if (col_sd == 0 || is.na(col_sd)) {
-    #             return(rep(0, length(col)))  # Set all values to 0 for constant columns
-    #         } else {
-    #             return((col - col_mean) / (col_sd + 1e-8))  # Apply standard scaling
-    #         }
-    #     })
-    # }
-
-    # lincs_matrix <- normalize_zscores(lincs_matrix)
-    # bulk_matrix <- normalize_zscores(bulk_matrix)
-
     # Define the percentage of genes to retain (e.g., 10%)
     top_percent <- 0.25
 
@@ -100,8 +82,11 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
 
             df_lincs <- df_lincs[order(abs(df_lincs$Score), decreasing = TRUE),]
             df_bulk <- df_bulk[order(abs(df_bulk$Score), decreasing = TRUE),]
+
+            ########## Similar trend
+ 
             # **Adjust stepsize dynamically**
-            actual_stepsize <- 50
+            actual_stepsize <- 25
 
             # **Run RRHO with error handling**
             rrho_result <- tryCatch({
@@ -123,24 +108,82 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                 next
             }
 
-            # **Compute Resampling-Based Adjusted P-value**
-            fwer_pval <- tryCatch({
-                pvalRRHO(rrho_result, replications = 1000, stepsize = actual_stepsize, FUN = max)$pval
+            # Extract region pvalues
+            significance_cutoff <- 0.05
+            region <- exp(-rrho_result$hypermat)
+            sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
+            similar_cutoff_range <- 1
+
+            for(z in 1:nrow(sig_thresholds)){
+                threshold1 <- sig_thresholds[z, 1]  # Threshold for lzst1
+                threshold2 <- sig_thresholds[z, 2]  # Threshold for list2
+                if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
+                    genes_lincs <- paste(df_lincs$Gene_ID[1:(threshold1*actual_stepsize)], collapse = ',')
+                    genes_bulk <- paste(df_bulk$Gene_ID[1:(threshold2*actual_stepsize)], collapse = ',')
+
+                    # Store results
+                    results_list <- append(results_list, list(data.table(
+                        LINCS_Condition = i,
+                        Bulk_Condition = j,
+                        Pvalue = region[threshold1, threshold2],
+                        Trend = 'Similar',
+                        LINCS_nbGenes = threshold1*actual_stepsize,
+                        Bulk_nbGenes = threshold2*actual_stepsize,
+                        LINCS_genes = genes_lincs,
+                        Bulk_genes = genes_bulk
+                    )))
+                }
+            }
+
+            ############ Opposite trend
+           df_bulk$Score <- -df_bulk$Score
+            df_bulk <- df_bulk[order(abs(df_bulk$Score), decreasing = TRUE),]
+           # **Run RRHO with error handling**
+            rrho_result <- tryCatch({
+                RRHO(
+                    list1 = df_lincs,
+                    list2 = df_bulk,
+                    alternative = "enrichment",
+                    stepsize = actual_stepsize,
+                    log10.ind = FALSE, 
+                    BY = TRUE
+                )
             }, error = function(e) {
-                print(paste("❌ pvalRRHO failed for:", i, "vs", j, "- Error:", e$message))
-                return(NA)
+                print(paste("❌ RRHO failed for:", i, "vs", j, "- Error:", e$message))
+                return(NULL)
             })
 
-            # Extract the most significant enrichment
-            # min_pval <- min(exp(-rrho_result$hypermat), na.rm = TRUE)
+            if (is.null(rrho_result) || is.null(rrho_result$hypermat)) {
+                print("⚠️ RRHO failed, skipping this pair.")
+                next
+            }
 
-            # Store results
-            results_list <- append(results_list, list(data.table(
-                LINCS_Condition = i,
-                Bulk_Condition = j,
-                # Min_Hyper_Pvalue = min_pval,   # Smallest hypergeometric test p-value
-                FWER_Pvalue = fwer_pval        # FWER-corrected p-value
-            )))
+            # Extract region pvalues
+            significance_cutoff <- 0.05
+            region <- exp(-rrho_result$hypermat)
+            sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
+            similar_cutoff_range <- 1
+
+            for(z in 1:nrow(sig_thresholds)){
+                threshold1 <- sig_thresholds[z, 1]  # Threshold for list1
+                threshold2 <- sig_thresholds[z, 2]  # Threshold for list2
+                if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
+                    genes_lincs <- paste(df_lincs$Gene_ID[1:(threshold1*actual_stepsize)], collapse = ',')
+                    genes_bulk <- paste(df_bulk$Gene_ID[1:(threshold2*actual_stepsize)], collapse = ',')
+
+                    # Store results
+                    results_list <- append(results_list, list(data.table(
+                        LINCS_Condition = i,
+                        Bulk_Condition = j,
+                        Pvalue = region[threshold1, threshold2],
+                        Trend = 'Opposite',
+                        LINCS_nbGenes = threshold1*actual_stepsize,
+                        Bulk_nbGenes = threshold2*actual_stepsize,
+                        LINCS_genes = genes_lincs,
+                        Bulk_genes = genes_bulk
+                    )))
+                }
+            }
         }
     }
 
