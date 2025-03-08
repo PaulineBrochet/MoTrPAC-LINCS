@@ -106,7 +106,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             )
 
             # **Adjust stepsize dynamically**
-            actual_stepsize <- 25
+            actual_stepsize <- 50
 
             for (test in test_variants) {
                 df_test_lincs <- test[[1]]
@@ -139,14 +139,6 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                 sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
                 similar_cutoff_range <- 2
 
-                # Compute Fisher’s Exact Test for gene overlap
-                fisher_pval <- test_overlap_significance(
-                    total_genes = length(common_genes),
-                    list1_size = length(genes_lincs),
-                    list2_size = length(genes_bulk),
-                    overlap_size = length(common_genes)
-                )
-
                 if(nrow(sig_thresholds) > 0){
                     for(z in 1:nrow(sig_thresholds)){
                         threshold1 <- sig_thresholds[z, 1]  # Threshold for list1
@@ -156,7 +148,14 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                             genes_bulk <- df_test_bulk$Gene_ID[1:(threshold2*actual_stepsize)]
                             common_genes <- intersect(genes_lincs, genes_bulk)
 
-
+                            # Compute Fisher’s Exact Test for gene overlap
+                            fisher_pval <- test_overlap_significance(
+                                total_genes = length(common_genes),
+                                list1_size = length(genes_lincs),
+                                list2_size = length(genes_bulk),
+                                overlap_size = length(common_genes)
+                            )
+                            
                             # Store results
                             results_list <- append(results_list, list(data.table(
                                 LINCS_Condition = i,
