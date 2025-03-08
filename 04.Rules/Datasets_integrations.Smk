@@ -42,13 +42,14 @@ rule compute_motrpac_z_scores:
 # Rule for removing duplicates in  datasets
 rule remove_duplicates:
     input:
-        lambda wildcards: f"/home/rstudio/02.Results/01.Z_scores_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+        get_zscore_path  # Use function here
     output:
-        lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+        "/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{gse}_{bulk}_zscore.txt"
     params:
         function_name="remove_duplicate_genes"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
+
 
 rule compute_spearman_correlation_all_genes:
     input:
