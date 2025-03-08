@@ -68,9 +68,13 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
 
             # **Keep only genes present in at least one top set**
             selected_genes <- unique(c(df_lincs$Gene_ID, df_bulk$Gene_ID))
-            print(selected_genes)
             df_lincs <- df_lincs %>% filter(Gene_ID %in% selected_genes)
             df_bulk <- df_bulk %>% filter(Gene_ID %in% selected_genes)
+
+            print('lincs')
+            print(head(df_lincs))
+            print('bulk')
+            print(head(df_bulk))
 
             # **Adjust stepsize dynamically**
             actual_stepsize <- 50
