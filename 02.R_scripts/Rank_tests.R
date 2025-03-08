@@ -51,15 +51,19 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
             }
         }
 
-        # **Reshape correlation & p-values into a long format**
-        cor_long <- melt(cor_results, varnames = c("LINCS_Condition", "Bulk_Condition"), value.name = "Spearman_Correlation")
-        p_long <- melt(p_values, varnames = c("LINCS_Condition", "Bulk_Condition"), value.name = "P_value")
+        # **Convert matrices to data tables for reshaping**
+        cor_long <- as.data.table(as.table(cor_results))
+        p_long <- as.data.table(as.table(p_values))
+
+        # **Rename columns correctly**
+        setnames(cor_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "Spearman_Correlation"))
+        setnames(p_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "P_value"))
 
         # **Convert index numbers to real column names**
-        cor_long[, LINCS_Condition := lincs_conditions[LINCS_Condition]]
-        cor_long[, Bulk_Condition := bulk_conditions[Bulk_Condition]]
-        p_long[, LINCS_Condition := lincs_conditions[LINCS_Condition]]
-        p_long[, Bulk_Condition := bulk_conditions[Bulk_Condition]]
+        cor_long[, LINCS_Condition := lincs_conditions[as.numeric(LINCS_Condition)]]
+        cor_long[, Bulk_Condition := bulk_conditions[as.numeric(Bulk_Condition)]]
+        p_long[, LINCS_Condition := lincs_conditions[as.numeric(LINCS_Condition)]]
+        p_long[, Bulk_Condition := bulk_conditions[as.numeric(Bulk_Condition)]]
 
         # **Merge correlation & p-values**
         chunk_results <- merge(cor_long, p_long, by = c("LINCS_Condition", "Bulk_Condition"), all=TRUE)
