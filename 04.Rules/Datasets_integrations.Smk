@@ -46,7 +46,7 @@ rule compute_motrpac_z_scores:
 rule compute_spearman_correlation_all_genes:
     input:
         lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Z_scores_matrix/LINCS_{wildcards.lincs}_zscore.txt",
-        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Z_scores_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Z_scores_matrix/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
         gene_metadata="01.Environment/gene_metadata.txt"
     output:
         "/home/rstudio/02.Results/02.Pairwise_Correlations/01.All_genes/{lincs}_{bulk}_correlation.txt"
@@ -56,10 +56,11 @@ rule compute_spearman_correlation_all_genes:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
+
 rule compute_spearman_correlation_landmark_genes:
     input:
         lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Z_scores_matrix/LINCS_{wildcards.lincs}_zscore.txt",
-        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Z_scores_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Z_scores_matrix/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
         gene_metadata="01.Environment/gene_metadata.txt"
     output:
         "/home/rstudio/02.Results/02.Pairwise_Correlations/02.Landmark_genes/{lincs}_{bulk}_correlation.txt"
