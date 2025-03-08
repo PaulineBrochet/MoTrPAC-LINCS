@@ -19,6 +19,15 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
         bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes]
     }
 
+    # For duplicated genes, take the mean
+    lincs_data <- data.frame(lincs_data %>%
+        group_by(Gene_ID) %>%
+        summarise(across(everything(), mean, na.rm = TRUE), .groups = "drop"))
+    
+    bulk_data <- data.frame(bulk_data %>%
+        group_by(Gene_ID) %>%
+        summarise(across(everything(), mean, na.rm = TRUE), .groups = "drop"))
+
     # Format the dataframes
     rownames(lincs_data) <- lincs_data$Gene_ID
     lincs_data$Gene_ID <- NULL
