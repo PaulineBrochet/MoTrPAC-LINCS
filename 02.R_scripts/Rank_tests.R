@@ -30,15 +30,26 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     rownames(lincs_matrix) <- lincs_data$Gene_ID
     rownames(bulk_matrix) <- bulk_data$Gene_ID
 
-    # Normalize Z-scores per dataset (Mean=0, SD=1)
-    normalize_zscores <- function(mat) {
-        apply(mat, 2, function(col) (col - mean(col, na.rm = TRUE)) / sd(col, na.rm = TRUE))
-    }
-    lincs_matrix <- normalize_zscores(lincs_matrix)
-    bulk_matrix <- normalize_zscores(bulk_matrix)
+    # # Normalize Z-scores per dataset (Mean=0, SD=1)
+    # normalize_zscores <- function(mat) {
+    #     apply(mat, 2, function(col) {
+    #         col_mean <- mean(col, na.rm = TRUE)
+    #         col_sd <- sd(col, na.rm = TRUE)
+            
+    #         # Avoid division by zero (constant column issue)
+    #         if (col_sd == 0 || is.na(col_sd)) {
+    #             return(rep(0, length(col)))  # Set all values to 0 for constant columns
+    #         } else {
+    #             return((col - col_mean) / (col_sd + 1e-8))  # Apply standard scaling
+    #         }
+    #     })
+    # }
+
+    # lincs_matrix <- normalize_zscores(lincs_matrix)
+    # bulk_matrix <- normalize_zscores(bulk_matrix)
 
     # Define the percentage of genes to retain (e.g., 10%)
-    top_percent <- 0.10
+    top_percent <- 0.25
 
     # Create an empty list to store results
     results_list <- list()
@@ -77,9 +88,9 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             df_bulk <- df_bulk %>% filter(abs(Score) >= top_bulk)
 
             # **Keep only genes present in at least one top set**
-            selected_genes <- unique(c(df_lincs$Gene_ID, df_bulk$Gene_ID))
-            df_lincs <- df_lincs %>% filter(Gene_ID %in% selected_genes)
-            df_bulk <- df_bulk %>% filter(Gene_ID %in% selected_genes)
+            # selected_genes <- unique(c(df_lincs_tmp$Gene_ID, df_bulk_tmp$Gene_ID))
+            # df_lincs <- df_lincs %>% filter(Gene_ID %in% selected_genes)
+            # df_bulk <- df_bulk %>% filter(Gene_ID %in% selected_genes)
 
             # **Ensure datasets are not empty after filtering**
             if (nrow(df_lincs) == 0 || nrow(df_bulk) == 0) {
@@ -87,6 +98,8 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                 next
             }
 
+            df_lincs <- df_lincs[order(abs(df_lincs$Score), decreasing = TRUE),]
+            df_bulk <- df_bulk[order(abs(df_bulk$Score), decreasing = TRUE),]
             # **Adjust stepsize dynamically**
             actual_stepsize <- 50
 
@@ -119,13 +132,13 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             })
 
             # Extract the most significant enrichment
-            min_pval <- min(exp(-rrho_result$hypermat), na.rm = TRUE)
+            # min_pval <- min(exp(-rrho_result$hypermat), na.rm = TRUE)
 
             # Store results
             results_list <- append(results_list, list(data.table(
                 LINCS_Condition = i,
                 Bulk_Condition = j,
-                Min_Hyper_Pvalue = min_pval,   # Smallest hypergeometric test p-value
+                # Min_Hyper_Pvalue = min_pval,   # Smallest hypergeometric test p-value
                 FWER_Pvalue = fwer_pval        # FWER-corrected p-value
             )))
         }
