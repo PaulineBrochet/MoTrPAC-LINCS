@@ -30,7 +30,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     # Compute pairwise RRHO
     for (i in colnames(lincs_matrix)) {
         for (j in colnames(bulk_matrix)) {
-            
+
             # Convert matrix columns to named numeric vectors
             ranked_lincs <- setNames(as.numeric(lincs_matrix[, i]), rownames(lincs_matrix))
             ranked_bulk <- setNames(as.numeric(bulk_matrix[, j]), rownames(bulk_matrix))
@@ -76,13 +76,16 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             # Check RRHO output before extracting p-values
             if (!is.null(rrho_result) && !is.null(rrho_result$hypermat)) {
                 # Extract all significant p-values
-                significant_indices <- which(rrho_result$hypermat < 0.05, arr.ind = TRUE)
+                significant_indices <- which(rrho_result$hypermat < 1e-5, arr.ind = TRUE)
                 if (length(significant_indices) == 0) {
                     print("⚠️ No significant RRHO enrichment found, skipping this pair.")
                     next
                 }
 
-                # Store all significant enrichments
+                # Store all p-values before correction
+                raw_pvals <- c()
+                enrichment_results <- list()
+
                 for (k in 1:nrow(significant_indices)) {
                     row_idx <- significant_indices[k, 1]
                     col_idx <- significant_indices[k, 2]
@@ -91,19 +94,29 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                     # Define enrichment direction
                     effect_direction <- ifelse(row_idx > col_idx, "Opposite", "Similar")
 
-                    # Extract genes contributing to this enrichment
+                    # Extract genes associated with this enrichment
                     enriched_lincs_genes <- df_lincs$Gene_ID[1:row_idx]
                     enriched_bulk_genes <- df_bulk$Gene_ID[1:col_idx]
                     significant_genes <- intersect(enriched_lincs_genes, enriched_bulk_genes)
 
-                    # Store the result
-                    results_list <- append(results_list, list(data.table(
+                    # Store the p-value and result
+                    raw_pvals <- c(raw_pvals, enrichment_pval)
+                    enrichment_results <- append(enrichment_results, list(data.table(
                         LINCS_Condition = i,
                         Bulk_Condition = j,
-                        Pvalue = enrichment_pval,
+                        Raw_Pvalue = enrichment_pval,  # Store uncorrected p-value
                         Effect_Direction = effect_direction,
                         Enriched_Genes = paste(significant_genes, collapse=",")
                     )))
+                }
+
+                # Apply Benjamini-Hochberg (BH) FDR correction
+                adj_pvals <- p.adjust(raw_pvals, method = "BH")
+
+                # Update results with corrected p-values
+                for (k in seq_along(enrichment_results)) {
+                    enrichment_results[[k]][, Adj_Pvalue := adj_pvals[k]]
+                    results_list <- append(results_list, enrichment_results[[k]])
                 }
             } else {
                 print("⚠️ RRHO failed, skipping this pair.")
@@ -117,6 +130,8 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
 
     # Save results to file
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
+
+
 }
 
 # **Snakemake input parameters**
