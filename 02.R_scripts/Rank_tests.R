@@ -150,7 +150,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
 
                             # Compute Fisher’s Exact Test for gene overlap
                             fisher_pval <- test_overlap_significance(
-                                total_genes = length(common_genes),
+                                total_genes = length(unique(c(df_lincs$Gene_ID, df_bulk$Gene_ID))),
                                 list1_size = length(genes_lincs),
                                 list2_size = length(genes_bulk),
                                 overlap_size = length(common_genes)
