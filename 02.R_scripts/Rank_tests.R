@@ -16,8 +16,8 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
     }
 
     # Convert to matrix format (faster correlation computation)
-    lincs_matrix <- as.matrix(lincs_data[,-1])
-    bulk_matrix <- as.matrix(bulk_data[,-1])
+    lincs_matrix <- as.matrix(lincs_data[, -1, with=FALSE])
+    bulk_matrix <- as.matrix(bulk_data[, -1, with=FALSE])
 
     rownames(lincs_matrix) <- lincs_data$Gene_ID
     rownames(bulk_matrix) <- bulk_data$Gene_ID
@@ -26,12 +26,16 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
     fwrite(data.table(LINCS_Condition="LINCS_Column", Bulk_Condition="Bulk_Column", 
                       Correlation="Spearman_Correlation", Pvalue="P_value", Adjusted_Pvalue="FDR_Adjusted_P"), 
            output_file, sep = "\t", append = FALSE)
+
     flush.console()
 
     # **Divide LINCS matrix into chunks**
     lincs_chunks <- split(seq_len(ncol(lincs_matrix)), ceiling(seq_along(seq_len(ncol(lincs_matrix))) / chunk_size))
 
-    for (chunk in lincs_chunks) {
+    for (chunk_idx in seq_along(lincs_chunks)) {
+        chunk <- lincs_chunks[[chunk_idx]]
+        print(paste("Processing chunk:", chunk_idx, "of", length(lincs_chunks)))
+        
         # **Compute correlation efficiently**
         cor_results <- cor(lincs_matrix[, chunk, drop = FALSE], bulk_matrix, method = "spearman", use = "pairwise.complete.obs")
 
@@ -53,11 +57,17 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
         setnames(p_long, c("V1", "V2", "N"), c("LINCS_Condition", "Bulk_Condition", "P_value"))
 
         # **Merge correlation & p-values**
-        chunk_results <- merge(cor_long, p_long, by = c("LINCS_Condition", "Bulk_Condition"))
+        chunk_results <- merge(cor_long, p_long, by = c("LINCS_Condition", "Bulk_Condition"), all=TRUE)
 
         # **Write results incrementally**
         fwrite(chunk_results, output_file, sep = "\t", append = TRUE)
         flush.console()
+
+        # **Check file existence after first chunk**
+        if (chunk_idx == 1) {
+            print("First chunk written. Checking file size:")
+            print(file.info(output_file)$size)
+        }
 
         # **Cleanup memory**
         rm(cor_results, p_values, cor_long, p_long, chunk_results)
@@ -65,13 +75,14 @@ compute_spearman_rank_correlation <- function(lincs_data, bulk_data, gene_metada
     }
 
     # **Apply FDR correction at the end**
+    print("Applying FDR correction...")
     results <- fread(output_file, sep = "\t", header = TRUE)
     results$FDR_Adjusted_P <- p.adjust(results$P_value, method = "BH")
 
     # **Overwrite file with FDR-adjusted values**
     fwrite(results, output_file, sep = "\t", append = FALSE)
+    print("Finished writing output!")
 }
-
 
 # Snakemake input parameters
 lincs_data_file <- snakemake@input[["lincs_data"]]
