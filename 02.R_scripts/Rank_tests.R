@@ -51,17 +51,17 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs)
             df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk)
 
-            # Compute the 75th percentile cutoff on absolute values
-            cutoff_lincs <- quantile(abs(df_lincs$Score), 0.75)
-            cutoff_bulk <- quantile(abs(df_bulk$Score), 0.75)
+            # # Compute the 75th percentile cutoff on absolute values
+            # cutoff_lincs <- quantile(abs(df_lincs$Score), 0.75)
+            # cutoff_bulk <- quantile(abs(df_bulk$Score), 0.75)
 
-            # Filter genes based on absolute z-score, but keep original signs
-            df_lincs <- df_lincs %>% filter(abs(Score) > cutoff_lincs)
-            df_bulk <- df_bulk %>% filter(abs(Score) > cutoff_bulk)
+            # # Filter genes based on absolute z-score, but keep original signs
+            # df_lincs <- df_lincs %>% filter(abs(Score) > cutoff_lincs)
+            # df_bulk <- df_bulk %>% filter(abs(Score) > cutoff_bulk)
 
-            # Limit to a max of 2500 genes
-            df_lincs <- df_lincs %>% arrange(desc(abs(Score))) %>% head(2500)
-            df_bulk <- df_bulk %>% arrange(desc(abs(Score))) %>% head(2500)
+            # # Limit to a max of 2500 genes
+            # df_lincs <- df_lincs %>% arrange(desc(abs(Score))) %>% head(2500)
+            # df_bulk <- df_bulk %>% arrange(desc(abs(Score))) %>% head(2500)
 
             # Run RRHO analysis with natural log scale
             print(paste("Running RRHO for:", i, "vs", j))
