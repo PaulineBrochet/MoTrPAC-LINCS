@@ -49,7 +49,7 @@ rule compute_spearman_correlation_all_genes:
         bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Z_scores_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt",
         gene_metadata="01.Environment/gene_metadata.txt"
     output:
-        f"/home/rstudio/02.Results/03.Pairwise_Correlations/01.All_genes/{wildcards.lincs}_{wildcards.bulk}_correlation.txt"
+        lambda wildcards: f"/home/rstudio/02.Results/03.Pairwise_Correlations/01.All_genes/{wildcards.lincs}_{wildcards.bulk}_correlation.txt"
     params:
         function_name="compute_spearman_rank_correlation",
         test="All_genes"
@@ -62,7 +62,7 @@ rule compute_spearman_correlation_landmark_genes:
         bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Z_scores_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt",
         gene_metadata="01.Environment/gene_metadata.txt"
     output:
-        f"/home/rstudio/02.Results/03.Pairwise_Correlations/02.Landmark_genes/{wildcards.lincs}_{wildcards.bulk}_correlation.txt"
+        lambda wildcards: f"/home/rstudio/02.Results/03.Pairwise_Correlations/02.Landmark_genes/{wildcards.lincs}_{wildcards.bulk}_correlation.txt"
     params:
         function_name="compute_spearman_rank_correlation",
         test="landmark"
