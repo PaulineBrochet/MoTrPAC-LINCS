@@ -112,7 +112,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             significance_cutoff <- 0.05
             region <- exp(-rrho_result$hypermat)
             sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
-            similar_cutoff_range <- 1
+            similar_cutoff_range <- 2
             if(nrow(sig_thresholds) > 0){
                 for(z in 1:nrow(sig_thresholds)){
                     threshold1 <- sig_thresholds[z, 1]  # Threshold for lzst1
@@ -163,7 +163,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             significance_cutoff <- 0.05
             region <- exp(-rrho_result$hypermat)
             sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
-            similar_cutoff_range <- 1
+            similar_cutoff_range <- 2
             if(nrow(sig_thresholds) > 0){
                 for(z in 1:nrow(sig_thresholds)){
                     threshold1 <- sig_thresholds[z, 1]  # Threshold for list1
