@@ -6,9 +6,9 @@ library(tools)
 library(purrr)
 library(MotrpacRatTraining6moData)
 library(MotrpacRatTraining6mo)
-library(future.apply)
+library(pbmcapply)
 
-compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_file, data_type, output_file, output_file_2) {
+compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_file, data_type, output_file, output_file_2, num_threads) {
     print(paste("Running compute_zscore with data_type:", data_type))
 
     if (is.null(data_type) || data_type == "") {
@@ -93,7 +93,7 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
             z_scores <- (case_mean - control_mean) / control_sd
 
             # Parallel Wilcoxon test using future_mapply
-            p_values <- future_mapply(function(gene) {
+            p_values <- unlist(pbmclapply(rownames(data), function(gene) {
                 case_vals <- as.numeric(na.omit(data[gene, sample_cols]))
                 control_vals <- as.numeric(na.omit(data[gene, control_samples]))
 
@@ -102,7 +102,7 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
                 } else {
                     return(NA)
                 }
-            }, rownames(data), future.seed = TRUE)  # Ensures reproducibility
+            }, mc.cores = num_threads))
 
 
             # Adjust p-values using BH correction
@@ -166,7 +166,7 @@ data_type <- snakemake@params[["dataset_type"]]
 num_threads <- snakemake@threads[[1]]
 
 # Enable parallel execution
-plan(multisession, workers = num_threads)
+# plan(multisession, workers = num_threads)
 
 if (function_to_run == "compute_zscore") {
     compute_zscore(
@@ -175,7 +175,8 @@ if (function_to_run == "compute_zscore") {
         gene_metadata_file = snakemake@input[["gene_metadata_file"]],
         data_type = data_type,
         output_file = snakemake@output[["output_file"]],
-        output_file_2 = snakemake@output[["output_file_2"]]
+        output_file_2 = snakemake@output[["output_file_2"]],
+        num_threads = num_threads
     )
 } else {
     stop(paste("Error: Function", function_to_run, "not recognized"))

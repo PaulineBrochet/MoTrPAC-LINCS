@@ -4,6 +4,7 @@ library(fgsea)
 library(msigdbr)
 library(dplyr)
 library(future.apply)  # For parallel processing
+library(pbmcapply)
 
 perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE) {
     # Load KEGG and Reactome gene sets **once**
