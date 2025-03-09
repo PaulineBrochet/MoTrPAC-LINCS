@@ -10,14 +10,15 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     sep_char = "," if expression_data_file.endswith(".csv") else "\t"
     
     # Read data with the first column as index (ensuring it's a string)
-    data = pd.read_csv(expression_data_file, sep=sep_char, dtype=str, index_col=0)
-    print(data)
-    
-    # Ensure first column is treated as Gene_ID and convert values to numeric
-    first_col_name = data.columns[0]
-    data.set_index(first_col_name, inplace=True)
-    data.index = data.index.astype(str)  # Ensure Gene_IDs are treated as strings
+    data = pd.read_csv(expression_data_file, sep=sep_char, dtype=str)
 
+    if dataset_type == "LINCS":
+        # Ensure first column is treated as Gene_ID and convert values to numeric
+        first_col_name = data.columns[0]
+        data.set_index(first_col_name, inplace=True)
+        data.index = data.index.astype(str)  # Ensure Gene_IDs are treated as strings
+
+    print(data)
     # Convert expression values to float (while keeping index intact)
     data = data.apply(pd.to_numeric, errors="coerce")
 
