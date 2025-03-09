@@ -7,13 +7,14 @@ from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons
 rule filter_drug_lincs:
     input: 
         lincs_data=lambda wildcards: f"/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{wildcards.lincs}.csv",
-        metadata_file=lambda wildcards: f"{config['path']['data']['LINCS']['metadata']}"
+        metadata_file=config['path']['data']['LINCS']['metadata']
     output:
-        filtered_lincs_data=lambda wildcards: f"/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{wildcards.lincs}.csv"
+        filtered_lincs_data="/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{wildcards.lincs}_filtered.csv"  # Fixed output format
     params:
         metadata_file=config['path']['data']['LINCS']['metadata']
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/filter_lincs_data.R"
+
 
 
 rule create_placeholder:
