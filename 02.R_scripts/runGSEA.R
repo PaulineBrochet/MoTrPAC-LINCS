@@ -71,4 +71,4 @@ num_threads <- snakemake@threads[[1]]
 plan(multisession, workers = num_threads)
 
 # Run GSEA
-perform_gsea(zscore_data, gene_list, snakemake@output[[1]], parallel = TRUE)
+perform_gsea(zscore_data, gene_list, snakemake@output[[1]], parallel = FALSE)
