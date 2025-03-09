@@ -7,37 +7,34 @@ library(dplyr)
 # Fisher’s Exact Test for Overlap Significance
 test_overlap_significance <- function(total_items, list1_size, list2_size, overlap_size) {
     # Ensure overlap is not greater than list sizes
-    if (overlap_size > min(list1_size, list2_size)) {
-        overlap_size <- min(list1_size, list2_size)  # Cap overlap to max possible
-    }
+    overlap_size <- min(overlap_size, list1_size, list2_size)
 
     # Ensure all values are non-negative
     background = max(0, total_items - list1_size - list2_size + overlap_size)
 
-    # Ensure all values are nonzero (avoid Fisher test errors)
+    # Ensure values are nonzero to avoid Fisher test errors
     overlap_size <- max(0, overlap_size)
-    list1_size <- max(1, list1_size)  # Avoid 0-size lists
+    list1_size <- max(1, list1_size)
     list2_size <- max(1, list2_size)
-    background <- max(1, background)  # Ensure at least 1 background gene
+    background <- max(1, background)
 
     # Construct contingency table
     contingency_table <- matrix(c(
-        overlap_size,                # Genes in both lists
-        list1_size - overlap_size,    # Genes in list1 but not in list2
-        list2_size - overlap_size,    # Genes in list2 but not in list1
-        background                    # Genes in neither list
+        overlap_size,                 
+        list1_size - overlap_size,    
+        list2_size - overlap_size,    
+        background                    
     ), nrow = 2, byrow = TRUE)
 
-    # Ensure all values in matrix are valid
+    # Ensure valid values in matrix
     if (any(is.na(contingency_table) | contingency_table < 0 | !is.finite(contingency_table))) {
-        return(NA)  # Return NA if invalid values
+        return(NA)  
     }
 
     # Compute Fisher’s exact test
     fisher_test <- fisher.test(contingency_table)
     return(fisher_test$p.value)
 }
-
 
 # Function to Compare Two GSEA Results Across All Conditions
 compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, total_pathway_count, output_file) {
@@ -87,22 +84,24 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
                 row_1 <- pathway_data_1 %>% filter(Condition == condition1)
                 row_2 <- pathway_data_2 %>% filter(Condition == condition2)
 
-                # Compute Spearman correlation for enrichment scores (NES)
-                cor_test <- cor.test(row_1$NES, row_2$NES, method = "spearman")
-                spearman_pval <- cor_test$p.value
-                spearman_rho <- cor_test$estimate  # Correlation coefficient
+                # Ensure NES values are valid before correlation test
+                if (nrow(row_1) > 1 && nrow(row_2) > 1 &&
+                    all(is.finite(row_1$NES)) && all(is.finite(row_2$NES))) {
+                    
+                    cor_test <- cor.test(row_1$NES, row_2$NES, method = "spearman")
+                    spearman_pval <- cor_test$p.value
+                    spearman_rho <- cor_test$estimate  # Correlation coefficient
+                } else {
+                    spearman_pval <- NA  
+                    spearman_rho <- NA
+                }
 
                 # Extract leading-edge genes and compute overlap
-                genes_1 <- unlist(strsplit(row_1$Leading_Edge_Genes, ","))
-                genes_2 <- unlist(strsplit(row_2$Leading_Edge_Genes, ","))
+                genes_1 <- if (!is.na(row_1$Leading_Edge_Genes)) unlist(strsplit(row_1$Leading_Edge_Genes, ",")) else character(0)
+                genes_2 <- if (!is.na(row_2$Leading_Edge_Genes)) unlist(strsplit(row_2$Leading_Edge_Genes, ",")) else character(0)
 
                 common_genes <- intersect(genes_1, genes_2)
                 overlap_size <- length(common_genes)
-
-                # Avoid passing NA or Inf
-                if (is.na(overlap_size) || overlap_size < 0) {
-                    overlap_size <- 0
-}
 
                 # Compute Fisher’s Exact Test for gene overlap
                 fisher_pval <- test_overlap_significance(
@@ -143,7 +142,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
         )
     } else {
         results_df <- rbindlist(results_list, fill = TRUE)
-        results_df[, Pathway_Fisher_Pval := pathway_fisher_pval]  # Add pathway overlap p-value
+        results_df[, Pathway_Fisher_Pval := pathway_fisher_pval]  
     }
     
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
