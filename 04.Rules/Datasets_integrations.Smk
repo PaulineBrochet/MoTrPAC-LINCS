@@ -108,5 +108,15 @@ rule gsea_analysis:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runGSEA.R"
 
+rule compare_gsea:
+    input:
+        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt"
+    output:
+        "/home/rstudio/02.Results/05.Biological_process_comparison/{lincs}_{bulk}_gsea.txt"
+    params:
+        function_name="compare_gsea_results"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/compare_GSEA.R"
 
 
