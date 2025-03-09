@@ -37,7 +37,7 @@ rule compute_motrpac_z_scores:
         function_name="compute_zscore",
         dataset_type="MoTrPAC"
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/03.Python_scripts/prepareData.py"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
 
 # Rule for removing duplicates in  datasets
 rule remove_duplicates:

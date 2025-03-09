@@ -8,29 +8,35 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
 
     # Read expression data
     sep_char = "," if expression_data_file.endswith(".csv") else "\t"
-    data = pd.read_csv(expression_data_file, sep=sep_char, index_col=0, dtype=str)  # Prevent column name modifications
+    
+    # Read everything as string first to avoid type coercion
+    data = pd.read_csv(expression_data_file, sep=sep_char, dtype=str)
+    
+    # **Set first column as index and ensure it's a string (gene IDs)**
+    first_col_name = data.columns[0]
+    data.set_index(first_col_name, inplace=True)
+    data.index = data.index.astype(str)  # Explicitly ensure rownames are string
+
+    # Convert expression values to float while preserving index
+    data = data.apply(pd.to_numeric, errors="coerce")
 
     # Read metadata
     sep_meta = "," if metadata_file.endswith(".csv") else "\t"
     metadata = pd.read_csv(metadata_file, sep=sep_meta, dtype=str)
 
-    # Ensure column names and metadata Sample IDs are treated as strings
-    metadata["Sample"] = metadata["Sample"].astype(str)
-    data.columns = data.columns.astype(str)
+    # Ensure metadata sample names and data column names are strings
+    metadata["Sample"] = metadata["Sample"].astype(str).str.strip()
+    data.columns = data.columns.astype(str).str.strip()
 
-    # **Filter metadata to keep only samples present in expression matrix** (Equivalent to `%in%` in R)
+    # **Filter metadata to retain only samples present in expression matrix**
     metadata = metadata[metadata["Sample"].isin(data.columns)]
 
     # Ensure data only includes valid samples
-    data = data[metadata["Sample"]]  # Only keep columns present in metadata
+    data = data[metadata["Sample"]]  # Keep only columns available in metadata
 
     # Ensure metadata has required columns
     if "Sample" not in metadata.columns or "Group" not in metadata.columns:
         raise ValueError("Metadata file must contain 'Sample' and 'Group' columns")
-
-    # MoTrPAC data is loaded differently
-    if dataset_type == "MoTrPAC":
-        raise NotImplementedError("MoTrPAC data loading is not implemented in Python version")
 
     # Extract control samples
     control_samples = metadata.loc[metadata["Group"] == "control", "Sample"]

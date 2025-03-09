@@ -32,7 +32,7 @@ rule all:
 
         # Process MoTrPAC tissues independently
         expand("/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 
-               motrpac=get_motrpac_tissues()),
+               motrpac=get_motrpac_tissues())
 
         # Pairwise correlation results for all genes
         # expand("/home/rstudio/02.Results/03.Rank_tests/01.All_genes/{lincs}_{bulk}_rrho.txt",
@@ -62,7 +62,7 @@ rule all:
         # ),
 
         # Compare GSEA results
-        expand("/home/rstudio/02.Results/04.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt",
-               zip,
-               lincs=[pair[0] for pair in get_pairwise_comparisons()],
-               bulk=[pair[1] for pair in get_pairwise_comparisons()])
+        # expand("/home/rstudio/02.Results/04.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt",
+        #        zip,
+        #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
+        #        bulk=[pair[1] for pair in get_pairwise_comparisons()])
