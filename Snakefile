@@ -21,8 +21,8 @@ include: "04.Rules/Datasets_integrations.Smk"
 rule all:
     input:
         # Run only for LINCS drugs
-        expand("/home/rstudio/02.Results/01.Filtered_LINCS/{lincs}_filtered.txt", lincs=get_lincs()),
-        
+        expand("/home/rstudio/02.Results/01.Filtered_LINCS/{lincs}.txt", lincs=get_lincs()),
+
         # Process LINCS cell lines independently
         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/LINCS_{lincs}_zscore.txt", 
                lincs=get_lincs(None)),
