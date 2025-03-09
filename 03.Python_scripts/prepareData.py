@@ -55,7 +55,8 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     for (group, covariables, sex), case_samples in case_metadata:
         case_sample_ids = case_samples["Sample"].values
         case_data = data[case_sample_ids]
-
+        print('case_data')
+        print(case_data)
         if case_data.shape[1] > 1:
             case_mean = case_data.mean(axis=1, skipna=True)
             z_scores = (case_mean - control_mean) / control_sd
@@ -86,6 +87,8 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
 
     # Convert results to DataFrame and ensure Gene_ID is included
     results_df = pd.DataFrame(results, index=data.index).reset_index()
+    print('results')
+    print(results_df)
     results_df.rename(columns={"index": "Gene_ID"}, inplace=True)  # Ensure Gene_ID column is correctly labeled
 
     # Convert to human gene symbols if LINCS
@@ -97,7 +100,6 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     #     results_df.drop(columns=["gene_symbol"], inplace=True)
 
     # Save results (ensure Gene_ID is the first column)
-    print(results_df)
     results_df.to_csv(output_file, sep="\t", index=False, na_rep="NA")
 
 if __name__ == "__main__":
