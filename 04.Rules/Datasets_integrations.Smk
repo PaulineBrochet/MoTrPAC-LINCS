@@ -9,7 +9,7 @@ rule filter_drug_lincs:
         lincs_data=lambda wildcards: f"/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{wildcards.lincs}.csv",
         metadata_file=config['path']['data']['LINCS']['metadata']
     output:
-        filtered_lincs_data="/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{wildcards.lincs}_filtered.csv"  # Fixed output format
+        filtered_lincs_data="/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{wildcards.lincs}.csv"  # Fixed output format
     params:
         metadata_file=config['path']['data']['LINCS']['metadata']
     script:
