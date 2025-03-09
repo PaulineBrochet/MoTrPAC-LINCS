@@ -110,8 +110,8 @@ rule gsea_analysis:
 
 rule compare_gsea:
     input:
-        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
-        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt"
+        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/LINCS_{lincs}_gsea_results.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/{gse}_{bulk}_gsea_results.txt"
     output:
         "/home/rstudio/02.Results/05.Biological_process_comparison/{lincs}_{bulk}_gsea.txt"
     params:
