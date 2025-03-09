@@ -133,8 +133,7 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
     # Convert to human gene symbol
     if (data_type == 'LINCS') {
         gene_metadata <- fread(gene_metadata_file, sep = '\t', header = TRUE)
-        print(head(gene_metadata))
-        print(head(z_scores_matrix))
+        gene_metadata$gene_id <- as.character(gene_metadata$gene_id)
         setnames(gene_metadata, 'gene_id', 'Gene_ID')
         z_scores_matrix <- merge(z_scores_matrix, gene_metadata[, .(Gene_ID, gene_symbol)], by = "Gene_ID", all.x = TRUE)
         adj_pval_matrix <- merge(adj_pval_matrix, gene_metadata[, .(Gene_ID, gene_symbol)], by = "Gene_ID", all.x = TRUE)
