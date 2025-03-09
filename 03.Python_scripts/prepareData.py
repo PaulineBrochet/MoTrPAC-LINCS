@@ -33,7 +33,7 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
 
     # Ensure data only includes valid samples
     data = data[metadata["Sample"]]  # Keep only columns available in metadata
-
+    print(data)
     # Ensure metadata has required columns
     if "Sample" not in metadata.columns or "Group" not in metadata.columns:
         raise ValueError("Metadata file must contain 'Sample' and 'Group' columns")
