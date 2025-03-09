@@ -67,10 +67,15 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
                 try:
                     case_vals = case_data.loc[gene].dropna()
                     control_vals = control_data.loc[gene].dropna()
-                    
-                    # Ensure both groups have at least 2 unique values
+
+                    # **Ensure both case and control are aligned to the same index**
+                    common_index = case_vals.index.intersection(control_vals.index)
+                    case_vals = case_vals.loc[common_index]
+                    control_vals = control_vals.loc[common_index]
+
+                    # **Check if enough valid values exist**
                     if len(case_vals) < 2 or len(control_vals) < 2 or np.all(case_vals == control_vals):
-                        p_val = 1.0  # Assign non-significant p-value to avoid NaNs
+                        p_val = 1.0  # Assign non-significant p-value
                     else:
                         p_val = wilcoxon(case_vals, control_vals, alternative="two-sided")[1]
 
@@ -83,6 +88,7 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
             # Convert to NumPy array and fix zero p-values
             p_values = np.array(p_values)
             p_values[p_values == 0] = 1e-300  # Avoid log(0) errors
+
 
             # Compute Adjusted Scores: Z × -log10(P)
             transformed_scores = z_scores * -np.log10(p_values)
