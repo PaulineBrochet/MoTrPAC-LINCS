@@ -49,9 +49,11 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     control_sd = control_data.std(axis=1, skipna=True)
 
     # Compute case means & adjusted scores
-    case_metadata = metadata[metadata["Group"] != "control"].groupby(["Group", "Covariables", "Sex"])
+    case_metadata = metadata[metadata["Group"] != "control"]
     print('case_metadata')
     print(case_metadata)
+
+    case_metadata = case_metadata.groupby(["Group", "Covariables", "Sex"])
 
     results = {}
 
