@@ -110,8 +110,9 @@ rule gsea_analysis:
 
 rule compare_gsea:
     input:
-        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/LINCS_{lincs}_gsea_results.txt",
-        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/{gse}_{bulk}_gsea_results.txt"
+        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/LINCS_{wildcards.lincs}_gsea_results.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_gsea_results.txt",
+        total_gene_count = "/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
     output:
         "/home/rstudio/02.Results/05.Biological_process_comparison/{lincs}_{bulk}_gsea.txt"
     params:

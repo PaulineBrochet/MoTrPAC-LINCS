@@ -1,5 +1,7 @@
 # Load required libraries
 library(data.table)
+library(fgsea)
+library(msigdbr)
 library(dplyr)
 
 # Fisher’s Exact Test for Overlap Significance
@@ -118,14 +120,19 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
 }
 
 # **Run Snakemake Input Parameters**
-gsea_table_1 <- snakemake@input[["gsea_results_1"]]
-gsea_table_2 <- snakemake@input[["gsea_results_2"]]
-total_gene_count <- snakemake@params[["total_gene_count"]]
-total_pathway_count <- snakemake@params[["total_pathway_count"]]
+gsea_table_1 <- snakemake@input[["lincs_data"]]
+gsea_table_2 <- snakemake@input[["bulk_data"]]
+total_gene_count <- snakemake@input[["total_gene_count"]]
+total_gene_count <- fread(total_gene_count, header = FALSE)
+total_gene_count <- length(unique(total_gene_count$V1))
 output_file <- snakemake@output[[1]]
 
-print(paste("Checking file:", snakemake@input[["gsea_results_1"]]))
-print(paste("Checking file:", snakemake@input[["gsea_results_2"]]))
+# Load KEGG and Reactome gene sets
+kegg_gene_sets <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:KEGG") %>%
+        dplyr::select(gs_name, gene_symbol)
+reactome_gene_sets <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:REACTOME") %>%
+        dplyr::select(gs_name, gene_symbol)
+total_pathway_count <- length(unique(c(kegg_gene_sets$gs_name, reactome_gene_sets$gs_name)))
 
-
+# **Run the function with corrected arguments**
 compare_gsea_results(gsea_table_1, gsea_table_2, total_gene_count, total_pathway_count, output_file)
