@@ -86,38 +86,44 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
     # **Compute z-scores and incorporate p-values efficiently**
     adj_scores_list <- list()  # Store transformed scores efficiently
 
-    for (i in 1:nrow(case_metadata)) {
-        case <- case_metadata[i, ]
-        case_samples <- unlist(case$case_samples)
-        sample_cols <- intersect(colnames(data), case_samples)
+    # Extract case sample lists
+    case_sample_lists <- lapply(case_metadata$case_samples, function(samples) intersect(colnames(data), samples))
 
-        if(length(sample_cols) == 0){
-            print('No samples found for covariables!')
-        }
-
-        if (length(sample_cols) > 1) {
-            case_mean <- rowMeans(data[, colnames(data) %in% sample_cols], na.rm = TRUE)
-            z_scores <- (case_mean - control_mean) / control_sd
-
-            # Compute Wilcoxon p-values
-            p_values <- apply(data, 1, function(x) {
-                case_vals <- x[colnames(data) %in% case_samples]
-                control_vals <- x[colnames(data) %in% control_samples]
-                if (all(is.na(case_vals)) | all(is.na(control_vals))) {
-                    return(NA)
-                } else {
-                    return(wilcox.test(case_vals, control_vals, exact = FALSE)$p.value)
-                }
-            })
-
-            # Transform scores: **Z × -log10(P)**
-            transformed_scores <- z_scores * -log10(p_values)
-            transformed_scores[is.na(transformed_scores)] <- 0  # Handle NA cases
-
-            colname <- paste(case$Group, case$Sex, case$Covariables, sep = "_")
-            adj_scores_list[[colname]] <- transformed_scores
-        }
+    # Compute case means (vectorized with sapply)
+    case_means <- sapply(case_sample_lists, function(sample_cols) {
+    if (length(sample_cols) > 1) {
+        rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE)
+    } else {
+        rep(NA, nrow(data))  # Return NA if no valid samples
     }
+    })
+
+    # Compute Z-scores (vectorized)
+    z_scores <- sweep(case_means, 1, control_mean, "-") / control_sd
+
+    # Compute Wilcoxon p-values (vectorized with mapply)
+    p_values <- mapply(function(sample_cols) {
+    if (length(sample_cols) > 1) {
+        mapply(function(case_vals, control_vals) {
+        if (all(is.na(case_vals)) | all(is.na(control_vals))) {
+            return(NA)
+        } else {
+            return(wilcox.test(case_vals, control_vals, exact = FALSE)$p.value)
+        }
+        }, as.data.frame(data[, sample_cols, with = FALSE]), as.data.frame(control_data))
+    } else {
+        rep(NA, nrow(data))  # Return NA if no valid samples
+    }
+    }, case_sample_lists)
+
+    # Transform scores: **Z × -log10(P)**
+    transformed_scores <- z_scores * -log10(p_values)
+    transformed_scores[is.na(transformed_scores)] <- 0  # Replace NA with 0
+
+    # Store results
+    colnames(transformed_scores) <- paste(case_metadata$Group, case_metadata$Sex, case_metadata$Covariables, sep = "_")
+    adj_scores_matrix <- cbind(data.table(Gene_ID = rownames(data)), as.data.table(transformed_scores))
+
 
     adj_scores_dt <- as.data.table(do.call(cbind, adj_scores_list))
     adj_scores_matrix <- cbind(adj_scores_matrix, adj_scores_dt)
