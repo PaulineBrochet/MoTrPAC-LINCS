@@ -139,8 +139,8 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
 
                 significance_cutoff <- 0.05
                 region <- exp(-rrho_result$hypermat)
-                print(head(region))
                 sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
+                print(sig_thresholds)
 
                 if (nrow(sig_thresholds) > 0) {
                     for (z in 1:nrow(sig_thresholds)) {
