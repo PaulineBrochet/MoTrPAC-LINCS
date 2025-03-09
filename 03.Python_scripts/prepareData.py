@@ -40,7 +40,8 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     # Extract control samples
     control_samples = metadata.loc[metadata["Group"] == "control", "Sample"]
     control_data = data[control_samples]
-
+    print('control_data')
+    print(control_data)
     if control_data.shape[1] == 0:
         raise ValueError("No matching control samples found in expression data!")
 
@@ -49,6 +50,8 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
 
     # Compute case means & adjusted scores
     case_metadata = metadata[metadata["Group"] != "control"].groupby(["Group", "Covariables", "Sex"])
+    print('case_metadata')
+    print(case_metadata)
 
     results = {}
 
