@@ -8,11 +8,21 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
 
     # Read expression data
     sep_char = "," if expression_data_file.endswith(".csv") else "\t"
-    data = pd.read_csv(expression_data_file, sep=sep_char, index_col=0)
+    data = pd.read_csv(expression_data_file, sep=sep_char, index_col=0, dtype=str)  # Prevent column name modifications
 
     # Read metadata
     sep_meta = "," if metadata_file.endswith(".csv") else "\t"
-    metadata = pd.read_csv(metadata_file, sep=sep_meta)
+    metadata = pd.read_csv(metadata_file, sep=sep_meta, dtype=str)
+
+    # Ensure column names and metadata Sample IDs are treated as strings
+    metadata["Sample"] = metadata["Sample"].astype(str)
+    data.columns = data.columns.astype(str)
+
+    # **Filter metadata to keep only samples present in expression matrix** (Equivalent to `%in%` in R)
+    metadata = metadata[metadata["Sample"].isin(data.columns)]
+
+    # Ensure data only includes valid samples
+    data = data[metadata["Sample"]]  # Only keep columns present in metadata
 
     # Ensure metadata has required columns
     if "Sample" not in metadata.columns or "Group" not in metadata.columns:
