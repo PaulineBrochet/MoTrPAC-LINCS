@@ -6,14 +6,38 @@ library(dplyr)
 
 # Fisher’s Exact Test for Overlap Significance
 test_overlap_significance <- function(total_items, list1_size, list2_size, overlap_size) {
-    fisher_test <- fisher.test(matrix(c(
-        overlap_size,                # Items in both lists
-        list1_size - overlap_size,    # Items in list1 but not in list2
-        list2_size - overlap_size,    # Items in list2 but not in list1
-        total_items - list1_size - list2_size + overlap_size  # Items in neither list
-    ), nrow = 2, byrow = TRUE))
+    # Ensure overlap is not greater than list sizes
+    if (overlap_size > min(list1_size, list2_size)) {
+        overlap_size <- min(list1_size, list2_size)  # Cap overlap to max possible
+    }
+
+    # Ensure all values are non-negative
+    background = max(0, total_items - list1_size - list2_size + overlap_size)
+
+    # Ensure all values are nonzero (avoid Fisher test errors)
+    overlap_size <- max(0, overlap_size)
+    list1_size <- max(1, list1_size)  # Avoid 0-size lists
+    list2_size <- max(1, list2_size)
+    background <- max(1, background)  # Ensure at least 1 background gene
+
+    # Construct contingency table
+    contingency_table <- matrix(c(
+        overlap_size,                # Genes in both lists
+        list1_size - overlap_size,    # Genes in list1 but not in list2
+        list2_size - overlap_size,    # Genes in list2 but not in list1
+        background                    # Genes in neither list
+    ), nrow = 2, byrow = TRUE)
+
+    # Ensure all values in matrix are valid
+    if (any(is.na(contingency_table) | contingency_table < 0 | !is.finite(contingency_table))) {
+        return(NA)  # Return NA if invalid values
+    }
+
+    # Compute Fisher’s exact test
+    fisher_test <- fisher.test(contingency_table)
     return(fisher_test$p.value)
 }
+
 
 # Function to Compare Two GSEA Results Across All Conditions
 compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, total_pathway_count, output_file) {
@@ -73,13 +97,19 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
                 genes_2 <- unlist(strsplit(row_2$Leading_Edge_Genes, ","))
 
                 common_genes <- intersect(genes_1, genes_2)
+                overlap_size <- length(common_genes)
+
+                # Avoid passing NA or Inf
+                if (is.na(overlap_size) || overlap_size < 0) {
+                    overlap_size <- 0
+}
 
                 # Compute Fisher’s Exact Test for gene overlap
                 fisher_pval <- test_overlap_significance(
                     total_items = total_gene_count,
                     list1_size = length(genes_1),
                     list2_size = length(genes_2),
-                    overlap_size = length(common_genes)
+                    overlap_size = overlap_size
                 )
 
                 # Store results
