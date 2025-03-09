@@ -67,7 +67,8 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
                 try:
                     case_vals = case_data.loc[gene].dropna()
                     control_vals = control_data.loc[gene].dropna()
-
+                    print(case_vals)
+                    print(control_vals)
                     # **Ensure both case and control are aligned to the same index**
                     common_index = case_vals.index.intersection(control_vals.index)
                     case_vals = case_vals.loc[common_index]
