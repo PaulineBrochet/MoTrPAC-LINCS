@@ -18,7 +18,6 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
         data.set_index(first_col_name, inplace=True)
         data.index = data.index.astype(str)  # Ensure Gene_IDs are treated as strings
 
-    print(data)
     # Convert expression values to float (while keeping index intact)
     data = data.apply(pd.to_numeric, errors="coerce")
 
@@ -88,7 +87,14 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
 
     # Convert results to DataFrame and ensure Gene_ID is included
     results_df = pd.DataFrame(results, index=data.index).reset_index()
+
+    if dataset_type == "LINCS":
+        print('lincs')
+    else:
+        print('gse')
+    print(results_df)
     results_df.rename(columns={"index": "Gene_ID"}, inplace=True)  # Ensure Gene_ID column is correctly labeled
+    print(results_df)
 
     # Convert to human gene symbols if LINCS
     # if dataset_type == "LINCS":
