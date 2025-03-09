@@ -25,7 +25,7 @@ rule compute_z_scores:
         function_name="compute_zscore",
         dataset_type=lambda wildcards: wildcards.gse
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/03.Python_scripts/prepareData.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
 
 # Separate rule for MoTrPAC datasets (no input file needed)
 rule compute_motrpac_z_scores:
