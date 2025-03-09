@@ -140,10 +140,12 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                 significance_cutoff <- 0.05
                 region <- exp(-rrho_result$hypermat)
                 sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
-                print(sig_thresholds)
 
                 if (nrow(sig_thresholds) > 0) {
                     for (z in 1:nrow(sig_thresholds)) {
+                        pval_threshold1 <- sig_thresholds[z, 1]
+                        pval_threshold2 <- sig_thresholds[z, 2]
+
                         threshold1 <- sig_thresholds[z, 1] * actual_stepsize
                         threshold2 <- sig_thresholds[z, 2] * actual_stepsize
 
@@ -169,7 +171,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                         results_list <- append(results_list, list(data.table(
                             LINCS_Condition = i,
                             Bulk_Condition = j,
-                            Pvalue = region[threshold1, threshold2],
+                            Pvalue = region[threshpval_threshold1, pval_threshold2],
                             Overlap_Pvalue = fisher_pval,
                             Trend = trend_type,
                             LINCS_nbGenes = threshold1,
