@@ -28,7 +28,7 @@ test_overlap_significance <- function(total_items, list1_size, list2_size, overl
 }
 
 # Function to Compare Two GSEA Results Across All Conditions
-compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, total_pathway_count, output_file) {
+compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts, total_pathway_count, output_file) {
     # Read in GSEA results
     gsea1 <- fread(gsea_table_1, header = TRUE)
     gsea2 <- fread(gsea_table_2, header = TRUE)
@@ -99,9 +99,17 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
                 common_genes <- intersect(genes_1, genes_2)
                 overlap_size <- length(common_genes)
 
-                # **Compute Fisher’s exact test for leading-edge gene overlap**
+                # **Get the total number of genes in the pathway from KEGG/Reactome**
+                pathway_gene_universe <- pathway_gene_counts[[pathway]]
+
+                # If pathway not found in the reference sets, use a default large number (to avoid Fisher test errors)
+                if (is.null(pathway_gene_universe) || pathway_gene_universe < max(length(genes_1), length(genes_2))) {
+                    pathway_gene_universe <- max(length(genes_1), length(genes_2))
+                }
+
+                # **Compute Fisher’s exact test for leading-edge gene overlap using the pathway-specific universe**
                 fisher_pval <- test_overlap_significance(
-                    total_items = total_gene_count,
+                    total_items = pathway_gene_universe,
                     list1_size = length(genes_1),
                     list2_size = length(genes_2),
                     overlap_size = overlap_size
@@ -124,9 +132,9 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
     }
 
     # **Save results**
-    if (length(results_list) == 0) {
+    results_df <- if (length(results_list) == 0) {
         print("⚠️ No significant shared pathway enrichment found.")
-        results_df <- data.table(
+        data.table(
             Condition1=character(),
             Condition2=character(),
             Pathway=character(),
@@ -138,7 +146,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
             Common_Genes=character()
         )
     } else {
-        results_df <- rbindlist(results_list, fill = TRUE)
+        rbindlist(results_list, fill = TRUE)
     }
     
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
@@ -147,9 +155,6 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
 # **Run Snakemake Input Parameters**
 gsea_table_1 <- snakemake@input[["lincs_data"]]
 gsea_table_2 <- snakemake@input[["bulk_data"]]
-total_gene_count <- snakemake@input[["total_gene_count"]]
-total_gene_count <- fread(total_gene_count, header = FALSE)
-total_gene_count <- length(unique(total_gene_count$V1))
 output_file <- snakemake@output[[1]]
 
 # Load KEGG and Reactome gene sets
@@ -157,7 +162,12 @@ kegg_gene_sets <- msigdbr(species = "Homo sapiens", category = "C2", subcategory
         dplyr::select(gs_name, gene_symbol)
 reactome_gene_sets <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:REACTOME") %>%
         dplyr::select(gs_name, gene_symbol)
+
+# Compute total pathway count
 total_pathway_count <- length(unique(c(kegg_gene_sets$gs_name, reactome_gene_sets$gs_name)))
 
+# Create a dictionary of pathway sizes
+pathway_gene_counts <- table(c(kegg_gene_sets$gs_name, reactome_gene_sets$gs_name))
+
 # **Run the function with corrected arguments**
-compare_gsea_results(gsea_table_1, gsea_table_2, total_gene_count, total_pathway_count, output_file)
+compare_gsea_results(gsea_table_1, gsea_table_2, pathway_gene_counts, total_pathway_count, output_file)
