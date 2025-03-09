@@ -50,4 +50,5 @@ RUN R -e 'devtools::install_github("MoTrPAC/MotrpacRatTraining6mo")'
 RUN R -e "BiocManager::install(c('RRHO', 'fgsea', 'org.Hs.eg.db'))"
 RUN R -e "install.packages('msigdbr')"
 
-
+RUN pip install --no-cache-dir \
+    scipy
