@@ -23,6 +23,7 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     # Read metadata
     sep_meta = "," if metadata_file.endswith(".csv") else "\t"
     metadata = pd.read_csv(metadata_file, sep=sep_meta, dtype=str)
+    metadata["Sex"] = metadata["Sex"].fillna("None")
 
     # Ensure metadata sample names and data column names are strings
     metadata["Sample"] = metadata["Sample"].astype(str).str.strip()
