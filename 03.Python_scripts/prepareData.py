@@ -9,15 +9,15 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     # Read expression data
     sep_char = "," if expression_data_file.endswith(".csv") else "\t"
     
-    # Read everything as string first to avoid type coercion
+    # Read data with the first column as index (ensuring it's a string)
     data = pd.read_csv(expression_data_file, sep=sep_char, dtype=str)
     
-    # **Set first column as index and ensure it's a string (gene IDs)**
+    # Ensure first column is treated as Gene_ID and convert values to numeric
     first_col_name = data.columns[0]
     data.set_index(first_col_name, inplace=True)
-    data.index = data.index.astype(str)  # Explicitly ensure rownames are string
+    data.index = data.index.astype(str)  # Ensure Gene_IDs are treated as strings
 
-    # Convert expression values to float while preserving index
+    # Convert expression values to float (while keeping index intact)
     data = data.apply(pd.to_numeric, errors="coerce")
 
     # Read metadata
@@ -51,7 +51,7 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     # Compute case means & adjusted scores
     case_metadata = metadata[metadata["Group"] != "control"].groupby(["Group", "Covariables", "Sex"])
 
-    results = {"Gene_ID": data.index}
+    results = {}
 
     for (group, covariables, sex), case_samples in case_metadata:
         case_sample_ids = case_samples["Sample"].values
@@ -85,18 +85,19 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
             col_name = f"{group}_{sex}_{covariables}"
             results[col_name] = transformed_scores
 
-    # Convert results to DataFrame
-    results_df = pd.DataFrame(results)
-    
+    # Convert results to DataFrame and ensure Gene_ID is included
+    results_df = pd.DataFrame(results, index=data.index).reset_index()
+    results_df.rename(columns={"index": "Gene_ID"}, inplace=True)  # Ensure Gene_ID column is correctly labeled
+
     # Convert to human gene symbols if LINCS
     # if dataset_type == "LINCS":
-    #     gene_metadata = pd.read_csv(gene_metadata_file, sep="\t")
+    #     gene_metadata = pd.read_csv(gene_metadata_file, sep="\t", dtype=str)
     #     gene_metadata = gene_metadata.rename(columns={"gene_id": "Gene_ID"})
     #     results_df = results_df.merge(gene_metadata[["Gene_ID", "gene_symbol"]], on="Gene_ID", how="left")
-    #     results_df["Gene_ID"] = results_df["gene_symbol"]
+    #     results_df["Gene_ID"] = results_df["gene_symbol"].fillna(results_df["Gene_ID"])
     #     results_df.drop(columns=["gene_symbol"], inplace=True)
 
-    # Save results
+    # Save results (ensure Gene_ID is the first column)
     results_df.to_csv(output_file, sep="\t", index=False, na_rep="NA")
 
 if __name__ == "__main__":
