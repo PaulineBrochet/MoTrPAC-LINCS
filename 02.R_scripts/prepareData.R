@@ -41,6 +41,7 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
         if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
             stop("Error: Metadata file must contain 'Sample' and 'Group' columns")
         }
+        print(head(data[,1:5]))
     } else {
         # **For MoTrPAC data, load dataset based on `bulk` wildcard**
         tissue_name <- paste0("TRNSCRPT_", snakemake@wildcards[["bulk"]], "_NORM_DATA")  
