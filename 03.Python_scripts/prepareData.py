@@ -67,16 +67,22 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
                 try:
                     case_vals = case_data.loc[gene].dropna()
                     control_vals = control_data.loc[gene].dropna()
-                    if len(case_vals) > 0 and len(control_vals) > 0:
-                        p_val = wilcoxon(case_vals, control_vals, alternative="two-sided")[1]
+                    
+                    # Ensure both groups have at least 2 unique values
+                    if len(case_vals) < 2 or len(control_vals) < 2 or np.all(case_vals == control_vals):
+                        p_val = 1.0  # Assign non-significant p-value to avoid NaNs
                     else:
-                        p_val = np.nan
-                except:
-                    p_val = np.nan
+                        p_val = wilcoxon(case_vals, control_vals, alternative="two-sided")[1]
+
+                except Exception as e:
+                    print(f"⚠️ Warning: Wilcoxon failed for {gene} - {str(e)}")
+                    p_val = 1.0  # Assign a default non-significant value
+
                 p_values.append(p_val)
 
+            # Convert to NumPy array and fix zero p-values
             p_values = np.array(p_values)
-            p_values[p_values == 0] = 1e-300  # Avoid log(0) issues
+            p_values[p_values == 0] = 1e-300  # Avoid log(0) errors
 
             # Compute Adjusted Scores: Z × -log10(P)
             transformed_scores = z_scores * -np.log10(p_values)
@@ -89,12 +95,9 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     results_df = pd.DataFrame(results, index=data.index).reset_index()
 
     if dataset_type == "LINCS":
-        print('lincs')
+       results_df.rename(columns={"rid": "Gene_ID"}, inplace=True)
     else:
-        print('gse')
-    print(results_df)
-    results_df.rename(columns={"index": "Gene_ID"}, inplace=True)  # Ensure Gene_ID column is correctly labeled
-    print(results_df)
+        results_df.rename(columns={"index": "Gene_ID"}, inplace=True)  # Ensure Gene_ID column is correctly labeled
 
     # Convert to human gene symbols if LINCS
     # if dataset_type == "LINCS":
