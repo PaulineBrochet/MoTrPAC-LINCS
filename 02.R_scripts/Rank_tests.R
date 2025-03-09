@@ -171,7 +171,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                         results_list <- append(results_list, list(data.table(
                             LINCS_Condition = i,
                             Bulk_Condition = j,
-                            Pvalue = region[threshpval_threshold1, pval_threshold2],
+                            Pvalue = region[pval_threshold1, pval_threshold2],
                             Overlap_Pvalue = fisher_pval,
                             Trend = trend_type,
                             LINCS_nbGenes = threshold1,
