@@ -6,6 +6,7 @@ library(tools)
 library(purrr)
 library(MotrpacRatTraining6moData)
 library(MotrpacRatTraining6mo)
+library(future.apply)
 
 compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_file, data_type, output_file, output_file_2) {
     print(paste("Running compute_zscore with data_type:", data_type))
@@ -91,17 +92,17 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
             case_mean <- rowMeans(data[, sample_cols], na.rm = TRUE)
             z_scores <- (case_mean - control_mean) / control_sd
 
-            # Compute Wilcoxon p-values
-            p_values <- mapply(function(gene) {
-                case_vals <- as.numeric(na.omit(data[gene, sample_cols]))  # Ensure numeric
-                control_vals <- as.numeric(na.omit(data[gene, control_samples]))  # Ensure numeric
+            # Parallel Wilcoxon test using future_mapply
+            p_values <- future_mapply(function(gene) {
+                case_vals <- as.numeric(na.omit(data[gene, sample_cols]))
+                control_vals <- as.numeric(na.omit(data[gene, control_samples]))
 
                 if (length(case_vals) > 1 & length(control_vals) > 1) {
                     return(wilcox.test(case_vals, control_vals, exact = FALSE)$p.value)
                 } else {
                     return(NA)
                 }
-            }, rownames(data))
+            }, rownames(data), future.seed = TRUE)  # Ensures reproducibility
 
 
             # Adjust p-values using BH correction
@@ -160,6 +161,12 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
 # Determine function to run
 function_to_run <- snakemake@params[["function_name"]]
 data_type <- snakemake@params[["dataset_type"]]
+
+# Get number of available threads from Snakemake
+num_threads <- snakemake@threads[[1]]
+
+# Enable parallel execution
+plan(multisession, workers = num_threads)
 
 if (function_to_run == "compute_zscore") {
     compute_zscore(
