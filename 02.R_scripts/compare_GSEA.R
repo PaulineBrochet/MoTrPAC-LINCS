@@ -56,7 +56,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
             # Identify shared pathways
             common_pathways <- intersect(pathway_data_1$pathway, pathway_data_2$pathway)
 
-            # Compute pathway overlap significance (Fisher’s exact test)
+            # **Compute pathway overlap significance (Fisher’s exact test)**
             pathway_fisher_pval <- test_overlap_significance(
                 total_items = total_pathway_count,
                 list1_size = nrow(pathway_data_1),
@@ -64,7 +64,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
                 overlap_size = length(common_pathways)
             )
 
-            # Compute NES correlation for the Condition1-Condition2 pair
+            # **Compute NES correlation for the Condition1-Condition2 pair**
             if (length(common_pathways) > 0) {
                 nes_1 <- pathway_data_1 %>% filter(pathway %in% common_pathways) %>% pull(NES)
                 nes_2 <- pathway_data_2 %>% filter(pathway %in% common_pathways) %>% pull(NES)
@@ -82,7 +82,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
                 spearman_rho <- NA
             }
 
-            # If no shared pathways, skip to next condition pair
+            # **Skip if no shared pathways**
             if (length(common_pathways) == 0) {
                 next
             }
@@ -99,7 +99,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
                 common_genes <- intersect(genes_1, genes_2)
                 overlap_size <- length(common_genes)
 
-                # Compute Fisher’s exact test for leading-edge gene overlap
+                # **Compute Fisher’s exact test for leading-edge gene overlap**
                 fisher_pval <- test_overlap_significance(
                     total_items = total_gene_count,
                     list1_size = length(genes_1),
@@ -107,7 +107,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
                     overlap_size = overlap_size
                 )
 
-                # Store results per pathway within the Condition1-Condition2 pair
+                # **Store results per pathway within the Condition1-Condition2 pair**
                 results_list <- append(results_list, list(data.table(
                     Condition1 = condition1,
                     Condition2 = condition2,
@@ -123,7 +123,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
         }
     }
 
-    # Save results
+    # **Save results**
     if (length(results_list) == 0) {
         print("⚠️ No significant shared pathway enrichment found.")
         results_df <- data.table(
