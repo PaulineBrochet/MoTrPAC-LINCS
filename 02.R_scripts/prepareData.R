@@ -1,3 +1,4 @@
+# Load required libraries
 library(data.table)
 library(dplyr)
 library(tidyr)
@@ -73,17 +74,17 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
     control_mean <- rowMeans(control_data, na.rm = TRUE)
     control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
 
-    # Initialize Z-score matrix
-    z_scores_matrix <- data.table(Gene_ID = rownames(data))
+    # Initialize adjusted score matrix
+    adj_scores_matrix <- data.table(Gene_ID = rownames(data))
 
-    # Compute case means & z-scores for each group
+    # Compute case means & adjusted scores for each group
     case_metadata <- metadata %>%
         filter(Group != "control") %>%
         group_by(Group, Covariables, Sex) %>%
         summarise(case_samples = list(Sample), .groups = "drop")
     
-    # **Compute z-scores in a memory-efficient way**
-    z_scores_list <- list()  # Store z-scores efficiently
+    # **Compute z-scores and incorporate p-values efficiently**
+    adj_scores_list <- list()  # Store transformed scores efficiently
 
     for (i in 1:nrow(case_metadata)) {
         case <- case_metadata[i, ]
@@ -97,50 +98,57 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
         if (length(sample_cols) > 1) {
             case_mean <- rowMeans(data[, colnames(data) %in% sample_cols], na.rm = TRUE)
             z_scores <- (case_mean - control_mean) / control_sd
+
+            # Compute Wilcoxon p-values
+            p_values <- apply(data, 1, function(x) {
+                case_vals <- x[colnames(data) %in% case_samples]
+                control_vals <- x[colnames(data) %in% control_samples]
+                if (all(is.na(case_vals)) | all(is.na(control_vals))) {
+                    return(NA)
+                } else {
+                    return(wilcox.test(case_vals, control_vals, exact = FALSE)$p.value)
+                }
+            })
+
+            # Transform scores: **Z × -log10(P)**
+            transformed_scores <- z_scores * -log10(p_values)
+            transformed_scores[is.na(transformed_scores)] <- 0  # Handle NA cases
+
             colname <- paste(case$Group, case$Sex, case$Covariables, sep = "_")
-            z_scores_list[[colname]] <- z_scores
+            adj_scores_list[[colname]] <- transformed_scores
         }
     }
 
-    z_scores_dt <- as.data.table(do.call(cbind, z_scores_list))
-    z_scores_matrix <- cbind(z_scores_matrix, z_scores_dt)
-    z_scores_matrix <- data.frame(z_scores_matrix, check.names=FALSE)
+    adj_scores_dt <- as.data.table(do.call(cbind, adj_scores_list))
+    adj_scores_matrix <- cbind(adj_scores_matrix, adj_scores_dt)
+    adj_scores_matrix <- data.frame(adj_scores_matrix, check.names=FALSE)
 
     # Convert to human gene symbol
     if(data_type == 'LINCS'){
         gene_metadata <- read.table(gene_metadata_file, sep = '\t', header = TRUE)
         colnames(gene_metadata)[colnames(gene_metadata) == 'gene_id'] <- 'Gene_ID'
         gene_metadata$Gene_ID <- as.character(gene_metadata$Gene_ID)
-        z_scores_matrix$Gene_ID <- as.character(z_scores_matrix$Gene_ID)
-        z_scores_matrix <- left_join(z_scores_matrix, gene_metadata[, c('Gene_ID', 'gene_symbol')])
-        z_scores_matrix$Gene_ID <- NULL
-        colnames(z_scores_matrix)[colnames(z_scores_matrix) == 'gene_symbol'] <- 'Gene_ID'
-        z_scores_matrix <- z_scores_matrix[, c("Gene_ID", setdiff(colnames(z_scores_matrix), "Gene_ID"))]
-        z_scores_matrix$Gene_ID <- as.character(z_scores_matrix$Gene_ID)
-        # z_scores_matrix <- z_scores_matrix %>%
-        #     group_by(Gene_ID) %>%
-        #     filter(n() > 1, rowSums(abs(across(where(is.numeric)))) == max(rowSums(abs(across(where(is.numeric)))))) %>%
-        #     ungroup()
+        adj_scores_matrix$Gene_ID <- as.character(adj_scores_matrix$Gene_ID)
+        adj_scores_matrix <- left_join(adj_scores_matrix, gene_metadata[, c('Gene_ID', 'gene_symbol')])
+        adj_scores_matrix$Gene_ID <- NULL
+        colnames(adj_scores_matrix)[colnames(adj_scores_matrix) == 'gene_symbol'] <- 'Gene_ID'
+        adj_scores_matrix <- adj_scores_matrix[, c("Gene_ID", setdiff(colnames(adj_scores_matrix), "Gene_ID"))]
+        adj_scores_matrix$Gene_ID <- as.character(adj_scores_matrix$Gene_ID)
 
     }
     else{
         gene_metadata <- unique(RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_SYMBOL')])
         colnames(gene_metadata)[colnames(gene_metadata) == 'RAT_ENSEMBL_ID'] <- 'Gene_ID'
-        z_scores_matrix <- left_join(z_scores_matrix, gene_metadata)
-        z_scores_matrix$Gene_ID <- NULL
-        z_scores_matrix <- z_scores_matrix[!is.na(z_scores_matrix$HUMAN_ORTHOLOG_SYMBOL),]
-        colnames(z_scores_matrix)[colnames(z_scores_matrix) == 'HUMAN_ORTHOLOG_SYMBOL'] <- 'Gene_ID'
-        z_scores_matrix <- z_scores_matrix[, c("Gene_ID", setdiff(colnames(z_scores_matrix), "Gene_ID"))]
-        z_scores_matrix$Gene_ID <- as.character(z_scores_matrix$Gene_ID)
-        # z_scores_matrix <- z_scores_matrix %>%
-        #     group_by(Gene_ID) %>%
-        #     filter(n() > 1, rowSums(abs(across(where(is.numeric)))) == max(rowSums(abs(across(where(is.numeric)))))) %>%
-        #     ungroup()
-
+        adj_scores_matrix <- left_join(adj_scores_matrix, gene_metadata)
+        adj_scores_matrix$Gene_ID <- NULL
+        adj_scores_matrix <- adj_scores_matrix[!is.na(adj_scores_matrix$HUMAN_ORTHOLOG_SYMBOL),]
+        colnames(adj_scores_matrix)[colnames(adj_scores_matrix) == 'HUMAN_ORTHOLOG_SYMBOL'] <- 'Gene_ID'
+        adj_scores_matrix <- adj_scores_matrix[, c("Gene_ID", setdiff(colnames(adj_scores_matrix), "Gene_ID"))]
+        adj_scores_matrix$Gene_ID <- as.character(adj_scores_matrix$Gene_ID)
     }
 
     # **Write the table correctly**
-    fwrite(z_scores_matrix, output_file, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
+    fwrite(adj_scores_matrix, output_file, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
 }
 
 # Determine function to run

@@ -120,3 +120,15 @@ rule compare_gsea:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/compare_GSEA.R"
 
 
+
+
+
+rule cluster_drugs_gmm:
+    input:
+        lincs_zscores="path/to/LINCS_zscore_matrix.txt"
+    output:
+        clusters="path/to/LINCS_drug_clusters.txt"
+    params:
+        variance_threshold=0.90  # Retain 90% variance
+    script:
+        "scripts/cluster_drugs_gmm.R"
