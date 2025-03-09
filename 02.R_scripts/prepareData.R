@@ -140,6 +140,10 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
 
         z_scores_matrix[, Gene_ID := gene_symbol]
         adj_pval_matrix[, Gene_ID := gene_symbol]
+
+        z_scores_matrix$gene_symbol <- NULL
+        adj_pval_matrix$gene_symbol <- NULL
+
         z_scores_matrix[, gene_symbol := NULL]
         adj_pval_matrix[, gene_symbol := NULL]
     } else {
@@ -150,6 +154,10 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
 
         z_scores_matrix[, Gene_ID := HUMAN_ORTHOLOG_SYMBOL]
         adj_pval_matrix[, Gene_ID := HUMAN_ORTHOLOG_SYMBOL]
+
+        z_scores_matrix$HUMAN_ORTHOLOG_SYMBOL <- NULL
+        adj_pval_matrix$HUMAN_ORTHOLOG_SYMBOL <- NULL
+
         z_scores_matrix <- z_scores_matrix[!is.na(Gene_ID)]
         adj_pval_matrix <- adj_pval_matrix[!is.na(Gene_ID)]
     }
