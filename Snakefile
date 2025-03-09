@@ -25,7 +25,7 @@ rule all:
 
         # Process LINCS cell lines independently
         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/LINCS_{lincs}_zscore.txt", 
-               lincs=get_lincs(None)),
+               lincs=get_lincs()),
 
         # Process bulk datasets only within their assigned GSE dataset
         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt", 
@@ -73,7 +73,7 @@ rule all:
         # # Expand for LINCS separately
         # expand(
         #     "/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs}_gsea_results.txt",
-        #     lincs=get_lincs(None)
+        #     lincs=get_lincs()
         # )
 
         # Compare GSEA results
