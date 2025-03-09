@@ -60,6 +60,7 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
 
     # Extract control samples
     control_samples <- metadata$Sample[metadata$Group == "control"]
+    control_samples <- control_samples[control_samples %in% colnames(data)]
     control_data <- data[, colnames(data) %in% control_samples]
 
     if (ncol(control_data) == 0) {
