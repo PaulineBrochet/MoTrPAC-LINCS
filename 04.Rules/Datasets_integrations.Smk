@@ -102,7 +102,7 @@ rule gsea_analysis:
         zscore_data=get_gsea_zscore_path,  # Use function to determine correct input
         gene_list="/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
     output:
-        results="/home/rstudio/02.Results/04.Biological_processes/{gse}_{bulk}_gsea_results.txt"
+        results="/home/rstudio/02.Results/04.Biological_processes/01.GSEA_enrichment/{gse}_{bulk}_gsea_results.txt"
     params:
         function_name="perform_gsea"
     script:
@@ -110,10 +110,10 @@ rule gsea_analysis:
 
 rule compare_gsea:
     input:
-        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/LINCS_{wildcards.lincs}_gsea_results.txt",
-        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_gsea_results.txt"
+        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/01.GSEA_enrichment/LINCS_{wildcards.lincs}_gsea_results.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/01.GSEA_enrichment/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_gsea_results.txt"
     output:
-        "/home/rstudio/02.Results/05.Biological_process_comparison/{lincs}_{bulk}_gsea.txt"
+        "/home/rstudio/02.Results/04.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt"
     params:
         function_name="compare_gsea_results"
     script:
