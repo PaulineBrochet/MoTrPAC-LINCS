@@ -146,6 +146,14 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                         threshold1 <- sig_thresholds[z, 1] * actual_stepsize
                         threshold2 <- sig_thresholds[z, 2] * actual_stepsize
 
+                        if (threshold1 > nrow(df_test_lincs)) {
+                            threshold1 <- nrow(df_test_lincs)
+                        }
+
+                        if (threshold2 > ncol(df_test_bulk)) {
+                            threshold2 <- ncol(df_test_bulk)
+                        }
+
                         genes_lincs <- df_test_lincs$Gene_ID[1:threshold1]
                         genes_bulk <- df_test_bulk$Gene_ID[1:threshold2]
                         common_genes <- intersect(genes_lincs, genes_bulk)
