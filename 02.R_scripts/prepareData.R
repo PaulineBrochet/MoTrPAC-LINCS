@@ -90,19 +90,19 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
     case_sample_lists <- lapply(case_metadata$case_samples, function(samples) intersect(colnames(data), samples))
 
     # Compute case means (vectorized with sapply)
-    case_means <- sapply(case_sample_lists, function(sample_cols) {
+    case_means <- as.data.frame(sapply(case_sample_lists, function(sample_cols) {
     if (length(sample_cols) > 1) {
-        rowMeans(data[, sample_cols, with = FALSE], na.rm = TRUE)
+        rowMeans(data[, sample_cols, drop = FALSE], na.rm = TRUE)  # FIX: Use drop = FALSE instead of with = FALSE
     } else {
         rep(NA, nrow(data))  # Return NA if no valid samples
     }
-    })
+    }), check.names = FALSE)  # Ensure column names are not altered
 
     # Compute Z-scores (vectorized)
-    z_scores <- sweep(case_means, 1, control_mean, "-") / control_sd
+    z_scores <- as.data.frame(sweep(case_means, 1, control_mean, "-") / control_sd, check.names = FALSE)
 
     # Compute Wilcoxon p-values (vectorized with mapply)
-    p_values <- mapply(function(sample_cols) {
+    p_values <- as.data.frame(mapply(function(sample_cols) {
     if (length(sample_cols) > 1) {
         mapply(function(case_vals, control_vals) {
         if (all(is.na(case_vals)) | all(is.na(control_vals))) {
@@ -110,19 +110,21 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
         } else {
             return(wilcox.test(case_vals, control_vals, exact = FALSE)$p.value)
         }
-        }, as.data.frame(data[, sample_cols, with = FALSE]), as.data.frame(control_data))
+        }, as.data.frame(data[, sample_cols, drop = FALSE], check.names = FALSE), 
+        as.data.frame(control_data, check.names = FALSE))  # FIX: Use drop = FALSE
     } else {
         rep(NA, nrow(data))  # Return NA if no valid samples
     }
-    }, case_sample_lists)
+    }, case_sample_lists), check.names = FALSE)  # Ensure column names are not altered
 
     # Transform scores: **Z × -log10(P)**
-    transformed_scores <- z_scores * -log10(p_values)
+    transformed_scores <- as.data.frame(z_scores * -log10(p_values), check.names = FALSE)
     transformed_scores[is.na(transformed_scores)] <- 0  # Replace NA with 0
 
     # Store results
     colnames(transformed_scores) <- paste(case_metadata$Group, case_metadata$Sex, case_metadata$Covariables, sep = "_")
-    adj_scores_matrix <- cbind(data.table(Gene_ID = rownames(data)), as.data.table(transformed_scores))
+    adj_scores_matrix <- data.frame(Gene_ID = rownames(data), transformed_scores, check.names = FALSE)
+
 
 
     adj_scores_dt <- as.data.table(do.call(cbind, adj_scores_list))
