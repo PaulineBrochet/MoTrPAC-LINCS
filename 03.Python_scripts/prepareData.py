@@ -10,7 +10,7 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     sep_char = "," if expression_data_file.endswith(".csv") else "\t"
     
     # Read data with the first column as index (ensuring it's a string)
-    data = pd.read_csv(expression_data_file, sep=sep_char, dtype=str)
+    data = pd.read_csv(expression_data_file, sep=sep_char, dtype=str, index_col=0)
     
     # Ensure first column is treated as Gene_ID and convert values to numeric
     first_col_name = data.columns[0]
@@ -102,7 +102,8 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     #     results_df.drop(columns=["gene_symbol"], inplace=True)
 
     # Save results (ensure Gene_ID is the first column)
-    results_df.to_csv(output_file, sep="\t", index=False, na_rep="NA")
+    results_df.to_csv(output_file, sep="\t", index=True, na_rep="NA")
+
 
 if __name__ == "__main__":
     try:
