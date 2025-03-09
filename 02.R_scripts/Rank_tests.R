@@ -5,6 +5,30 @@ library(RRHO)
 
 # Fisher’s Exact Test for Overlap Significance
 test_overlap_significance <- function(total_genes, list1_size, list2_size, overlap_size) {
+    # Ensure values are valid and non-negative
+    if (overlap_size < 0) {
+        print("❌ Error: overlap_size is negative. Setting to 0.")
+        overlap_size <- 0
+    }
+    if (overlap_size > list1_size) {
+        print("⚠️ Warning: overlap_size > list1_size. Adjusting overlap_size.")
+        overlap_size <- list1_size
+    }
+    if (overlap_size > list2_size) {
+        print("⚠️ Warning: overlap_size > list2_size. Adjusting overlap_size.")
+        overlap_size <- list2_size
+    }
+
+    if (any(!is.finite(c(overlap_size, list1_size, list2_size, total_genes)))) {
+        print("❌ Error: Non-finite (NA, NaN, Inf) values detected in Fisher test.")
+        return(NA)
+    }
+
+    print(paste("Running Fisher test: overlap =", overlap_size, 
+                "list1_size =", list1_size, 
+                "list2_size =", list2_size, 
+                "total_genes =", total_genes))
+
     fisher_test <- fisher.test(matrix(c(
         overlap_size,                 # Genes in both lists
         list1_size - overlap_size,     # Genes in list1 but not in list2
@@ -64,48 +88,29 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             ranked_lincs <- ranked_lincs[inter]
             ranked_bulk <- ranked_bulk[inter]
 
-            # Convert to data frames for RRHO
-            df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs)
-            df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk)
-
-            # **Ensure no missing values before computing quantiles**
-            if (nrow(df_lincs) == 0 || nrow(df_bulk) == 0) {
-                print("⚠️ No valid Z-score data after filtering, skipping.")
+            if (length(inter) == 0) {
+                print("⚠️ No overlapping genes after filtering, skipping.")
                 next
             }
 
-            # **Select top percentage of highest absolute Z-score genes**
-            # top_lincs <- quantile(abs(df_lincs$Score), 1 - top_percent, na.rm = TRUE)
-            # top_bulk <- quantile(abs(df_bulk$Score), 1 - top_percent, na.rm = TRUE)
+            df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs)
+            df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk)
 
-            # df_lincs <- df_lincs %>% filter(abs(Score) >= top_lincs)
-            # df_bulk <- df_bulk %>% filter(abs(Score) >= top_bulk)
-
-            # **Ensure datasets are not empty after filtering**
             if (nrow(df_lincs) == 0 || nrow(df_bulk) == 0) {
-                print("⚠️ No significant genes remaining after filtering, skipping.")
+                print("⚠️ No valid Z-score data after filtering, skipping.")
                 next
             }
 
             df_lincs <- df_lincs[order(df_lincs$Score, decreasing = TRUE),]
             df_bulk <- df_bulk[order(df_bulk$Score, decreasing = TRUE),]
 
-            ########## Test 1: Similar Trend (`Score vs. Score`)
-            ########## Test 2: Similar Trend (`-Score vs. -Score`)
-            ########## Test 3: Opposite Trend (`Score vs. -Score`)
-            ########## Test 4: Opposite Trend (`-Score vs. Score`)
-
             test_variants <- list(
                 list(df_lincs, df_bulk, "Similar"),
-                list(df_lincs %>% mutate(Score = -Score) %>% arrange(desc(Score)), 
-                    df_bulk %>% mutate(Score = -Score) %>% arrange(desc(Score)), "Similar"),
-                list(df_lincs, 
-                    df_bulk %>% mutate(Score = -Score) %>% arrange(desc(Score)), "Opposite"),
-                list(df_lincs %>% mutate(Score = -Score) %>% arrange(desc(Score)), 
-                    df_bulk, "Opposite")
+                list(df_lincs %>% mutate(Score = -Score), df_bulk %>% mutate(Score = -Score), "Similar"),
+                list(df_lincs, df_bulk %>% mutate(Score = -Score), "Opposite"),
+                list(df_lincs %>% mutate(Score = -Score), df_bulk, "Opposite")
             )
 
-            # **Adjust stepsize dynamically**
             actual_stepsize <- 50
 
             for (test in test_variants) {
@@ -113,7 +118,6 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                 df_test_bulk <- test[[2]]
                 trend_type <- test[[3]]
 
-                # Run RRHO
                 rrho_result <- tryCatch({
                     RRHO(
                         list1 = df_test_lincs,
@@ -133,58 +137,47 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
                     next
                 }
 
-                # Extract significant p-values
                 significance_cutoff <- 0.05
                 region <- exp(-rrho_result$hypermat)
                 sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
-                similar_cutoff_range <- 2
 
-                if(nrow(sig_thresholds) > 0){
-                    for(z in 1:nrow(sig_thresholds)){
-                        threshold1 <- sig_thresholds[z, 1]  # Threshold for list1
-                        threshold2 <- sig_thresholds[z, 2]  # Threshold for list2
-                        # if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
-                            genes_lincs <- df_test_lincs$Gene_ID[1:(threshold1*actual_stepsize)]
-                            genes_bulk <- df_test_bulk$Gene_ID[1:(threshold2*actual_stepsize)]
-                            common_genes <- intersect(genes_lincs, genes_bulk)
+                if (nrow(sig_thresholds) > 0) {
+                    for (z in 1:nrow(sig_thresholds)) {
+                        threshold1 <- sig_thresholds[z, 1] * actual_stepsize
+                        threshold2 <- sig_thresholds[z, 2] * actual_stepsize
 
-                            # Compute Fisher’s Exact Test for gene overlap
-                            fisher_pval <- test_overlap_significance(
-                                total_genes = length(unique(c(df_lincs$Gene_ID, df_bulk$Gene_ID))),
-                                list1_size = length(genes_lincs),
-                                list2_size = length(genes_bulk),
-                                overlap_size = length(common_genes)
-                            )
+                        genes_lincs <- df_test_lincs$Gene_ID[1:threshold1]
+                        genes_bulk <- df_test_bulk$Gene_ID[1:threshold2]
+                        common_genes <- intersect(genes_lincs, genes_bulk)
 
-                            # Store results
-                            results_list <- append(results_list, list(data.table(
-                                LINCS_Condition = i,
-                                Bulk_Condition = j,
-                                Pvalue = region[threshold1, threshold2],
-                                Overlap_Pvalue = fisher_pval,
-                                Trend = trend_type,
-                                LINCS_nbGenes = threshold1*actual_stepsize,
-                                Bulk_nbGenes = threshold2*actual_stepsize,
-                                Nb_common_genes = length(common_genes),
-                                Common_genes = paste(common_genes, collapse = ',')
-                            )))
-                        # }
+                        fisher_pval <- test_overlap_significance(
+                            total_genes = length(unique(c(df_lincs$Gene_ID, df_bulk$Gene_ID))),
+                            list1_size = length(genes_lincs),
+                            list2_size = length(genes_bulk),
+                            overlap_size = length(common_genes)
+                        )
+
+                        results_list <- append(results_list, list(data.table(
+                            LINCS_Condition = i,
+                            Bulk_Condition = j,
+                            Pvalue = region[threshold1, threshold2],
+                            Overlap_Pvalue = fisher_pval,
+                            Trend = trend_type,
+                            LINCS_nbGenes = threshold1,
+                            Bulk_nbGenes = threshold2,
+                            Nb_common_genes = length(common_genes),
+                            Common_genes = paste(common_genes, collapse = ',')
+                        )))
                     }
                 }
             }
         }
     }
 
-    # Save results
-    if (length(results_list) == 0) {
-        results_df <- data.table(LINCS_Condition=character(), Bulk_Condition=character(), Pvalue=numeric(), Trend=character())
-    } else {
-        results_df <- rbindlist(results_list, fill = TRUE)
-    }
+    results_df <- if (length(results_list) == 0) data.table() else rbindlist(results_list, fill = TRUE)
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
 
-# **Run Snakemake Input Parameters**
 lincs_data <- fread(snakemake@input[["lincs_data"]], header = TRUE)
 bulk_data <- fread(snakemake@input[["bulk_data"]], header = TRUE)
 
