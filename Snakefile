@@ -61,7 +61,7 @@ rule all:
             lincs=get_lincs(None)
         ),
 
-        Compare GSEA results
+        # Compare GSEA results
         expand("/home/rstudio/02.Results/04.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt",
                zip,
                lincs=[pair[0] for pair in get_pairwise_comparisons()],
