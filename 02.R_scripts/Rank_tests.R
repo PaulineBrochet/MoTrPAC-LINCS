@@ -1,191 +1,172 @@
 # Load required libraries
 library(data.table)
 library(dplyr)
-library(RRHO)
+library(tidyr)
+library(tools)
+library(purrr)
+library(MotrpacRatTraining6moData)
+library(MotrpacRatTraining6mo)
 
-# Fisher’s Exact Test for Overlap Significance
-test_overlap_significance <- function(total_genes, list1_size, list2_size, overlap_size) {
-    fisher_test <- fisher.test(matrix(c(
-        overlap_size,                 # Genes in both lists
-        list1_size - overlap_size,     # Genes in list1 but not in list2
-        list2_size - overlap_size,     # Genes in list2 but not in list1
-        total_genes - list1_size - list2_size + overlap_size  # Genes in neither list
-    ), nrow = 2, byrow = TRUE))
+compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_file, data_type, output_file, output_file_2) {
+    print(paste("Running compute_zscore with data_type:", data_type))
 
-    return(fisher_test$p.value)
-}
-
-compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file) {
-    # Select common genes
-    common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
-    
-    if (length(common_genes) < 100) {
-        print("⚠️ Not enough common genes, skipping RRHO analysis.")
-        return()
-    }
-    
-    lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
-    bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
-
-    # Handle landmark genes if required
-    if (test == 'landmark') {
-        gene_metadata <- fread(gene_metadata_file, sep = '\t', header = TRUE)
-        common_genes <- common_genes[common_genes %in% gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']]
-        lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
-        bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
+    if (is.null(data_type) || data_type == "") {
+        stop("Error: data_type is missing or empty!")
     }
 
-    # Convert data to matrices
-    lincs_matrix <- as.matrix(lincs_data[,-1, with=FALSE])
-    bulk_matrix <- as.matrix(bulk_data[,-1, with=FALSE])
+    # Read expression data
+    if (data_type != 'MoTrPAC') {
+        ext <- tools::file_ext(expression_data_file)
+        sep_char <- ifelse(ext == 'csv', ',', '\t')
+        data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE), check.names = FALSE)
 
-    rownames(lincs_matrix) <- lincs_data$Gene_ID
-    rownames(bulk_matrix) <- bulk_data$Gene_ID
+        if (data_type != 'LINCS') {
+            colnames(data) <- gsub("-", ".", colnames(data))
+        }
+        rownames(data) <- data[[1]]
+        data[[1]] <- NULL
 
-    # Define the percentage of genes to retain (e.g., 50%)
-    top_percent <- 0.50
+        # Read metadata
+        ext_meta <- tools::file_ext(metadata_file)
+        sep_meta <- ifelse(ext_meta == 'csv', ',', '\t')
+        metadata <- data.frame(fread(metadata_file, sep = sep_meta, header = TRUE, check.names = FALSE))
 
-    # Create an empty list to store results
-    results_list <- list()
+        if (data_type != 'LINCS') {
+            metadata$Sample <- gsub("-", ".", metadata$Sample)
+            metadata <- metadata[metadata$Study == data_type, ]
+        } else {
+            metadata <- metadata[metadata$Sample %in% colnames(data),]
+        }
 
-    for (i in colnames(lincs_matrix)) {
-        for (j in colnames(bulk_matrix)) {
+        if (!"Sample" %in% colnames(metadata) || !"Group" %in% colnames(metadata)) {
+            stop("Error: Metadata file must contain 'Sample' and 'Group' columns")
+        }
+    } else {
+        # **For MoTrPAC data, load dataset based on `bulk` wildcard**
+        tissue_name <- paste0("TRNSCRPT_", snakemake@wildcards[["bulk"]], "_NORM_DATA")  
+        print(paste("Loading MoTrPAC dataset:", tissue_name))
 
-            # Convert matrix columns to named numeric vectors
-            ranked_lincs <- setNames(as.numeric(lincs_matrix[, i]), rownames(lincs_matrix))
-            ranked_bulk <- setNames(as.numeric(bulk_matrix[, j]), rownames(bulk_matrix))
+        data <- get(tissue_name)
+        rownames(data) <- data$feature_ID
+        data$feature_ID <- data$feature <- data$tissue <- data$assay <- NULL
 
-            # Remove NA values before computing quantiles
-            ranked_lincs <- ranked_lincs[!is.na(ranked_lincs)]
-            ranked_bulk <- ranked_bulk[!is.na(ranked_bulk)]
+        # Load metadata
+        metadata <- MotrpacRatTraining6moData::PHENO
+        metadata <- unique(metadata[metadata$viallabel %in% colnames(data), c('viallabel', 'group', 'sex')])
+        colnames(metadata) <- c('Sample', 'Group', 'Sex')
+        metadata$Covariables <- rep('None', nrow(metadata))
+        metadata <- metadata[, c('Sample', 'Sex', 'Group', 'Covariables')]
+    }
 
-            # Ensure only common genes are present
-            inter <- intersect(names(ranked_lincs), names(ranked_bulk))
-            ranked_lincs <- ranked_lincs[inter]
-            ranked_bulk <- ranked_bulk[inter]
+    # Extract control samples
+    control_samples <- metadata$Sample[metadata$Group == "control"]
+    control_data <- data[, colnames(data) %in% control_samples]
 
-            # Convert to data frames for RRHO
-            df_lincs <- data.frame(Gene_ID = names(ranked_lincs), Score = ranked_lincs)
-            df_bulk <- data.frame(Gene_ID = names(ranked_bulk), Score = ranked_bulk)
+    if (ncol(control_data) == 0) {
+        stop("Error: No matching control samples found in expression data!")
+    }
+    control_mean <- rowMeans(control_data, na.rm = TRUE)
+    control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
 
-            # **Ensure no missing values before computing quantiles**
-            if (nrow(df_lincs) == 0 || nrow(df_bulk) == 0) {
-                print("⚠️ No valid Z-score data after filtering, skipping.")
-                next
-            }
+    # Initialize Z-score matrices
+    z_scores_matrix <- data.table(Gene_ID = rownames(data))
+    adj_pval_matrix <- data.table(Gene_ID = rownames(data))
 
-            # **Select top percentage of highest absolute Z-score genes**
-            top_lincs <- quantile(abs(df_lincs$Score), 1 - top_percent, na.rm = TRUE)
-            top_bulk <- quantile(abs(df_bulk$Score), 1 - top_percent, na.rm = TRUE)
+    # Compute case means & z-scores for each group
+    case_metadata <- metadata %>%
+        filter(Group != "control") %>%
+        group_by(Group, Covariables, Sex) %>%
+        summarise(case_samples = list(Sample), .groups = "drop")
 
-            df_lincs <- df_lincs %>% filter(abs(Score) >= top_lincs)
-            df_bulk <- df_bulk %>% filter(abs(Score) >= top_bulk)
+    z_scores_list <- list()
+    adj_pval_list <- list()
 
-            # **Ensure datasets are not empty after filtering**
-            if (nrow(df_lincs) == 0 || nrow(df_bulk) == 0) {
-                print("⚠️ No significant genes remaining after filtering, skipping.")
-                next
-            }
+    for (i in 1:nrow(case_metadata)) {
+        case <- case_metadata[i, ]
+        case_samples <- unlist(case$case_samples)
+        sample_cols <- intersect(colnames(data), case_samples)
 
-            df_lincs <- df_lincs[order(df_lincs$Score, decreasing = TRUE),]
-            df_bulk <- df_bulk[order(df_bulk$Score, decreasing = TRUE),]
+        if (length(sample_cols) > 1) {
+            case_mean <- rowMeans(data[, sample_cols], na.rm = TRUE)
+            z_scores <- (case_mean - control_mean) / control_sd
 
-            ########## Test 1: Similar Trend (`Score vs. Score`)
-            ########## Test 2: Similar Trend (`-Score vs. -Score`)
-            ########## Test 3: Opposite Trend (`Score vs. -Score`)
-            ########## Test 4: Opposite Trend (`-Score vs. Score`)
-
-            test_variants <- list(
-                list(df_lincs, df_bulk, "Similar"),
-                list(df_lincs %>% mutate(Score = -Score) %>% arrange(desc(Score)), 
-                    df_bulk %>% mutate(Score = -Score) %>% arrange(desc(Score)), "Similar"),
-                list(df_lincs, 
-                    df_bulk %>% mutate(Score = -Score) %>% arrange(desc(Score)), "Opposite"),
-                list(df_lincs %>% mutate(Score = -Score) %>% arrange(desc(Score)), 
-                    df_bulk, "Opposite")
-            )
-
-            # **Adjust stepsize dynamically**
-            actual_stepsize <- 25
-
-            for (test in test_variants) {
-                df_test_lincs <- test[[1]]
-                df_test_bulk <- test[[2]]
-                trend_type <- test[[3]]
-
-                # Run RRHO
-                rrho_result <- tryCatch({
-                    RRHO(
-                        list1 = df_test_lincs,
-                        list2 = df_test_bulk,
-                        alternative = "enrichment",
-                        stepsize = actual_stepsize,
-                        log10.ind = FALSE, 
-                        BY = TRUE
-                    )
-                }, error = function(e) {
-                    print(paste("❌ RRHO failed for:", i, "vs", j, "- Error:", e$message))
-                    return(NULL)
-                })
-
-                if (is.null(rrho_result) || is.null(rrho_result$hypermat)) {
-                    print("⚠️ RRHO failed, skipping this pair.")
-                    next
+            # Compute Wilcoxon p-values
+            p_values <- mapply(function(gene) {
+                case_vals <- na.omit(data[gene, sample_cols])
+                control_vals <- na.omit(data[gene, control_samples])
+                if (length(case_vals) > 1 & length(control_vals) > 1) {
+                    return(wilcox.test(case_vals, control_vals, exact = FALSE)$p.value)
+                } else {
+                    return(NA)
                 }
+            }, rownames(data))
 
-                # Extract significant p-values
-                significance_cutoff <- 0.05
-                region <- exp(-rrho_result$hypermat)
-                sig_thresholds <- which(region < significance_cutoff, arr.ind = TRUE)
-                similar_cutoff_range <- 2
+            # Adjust p-values using BH correction
+            adj_pvals <- p.adjust(p_values, method = "BH")
 
-                if(nrow(sig_thresholds) > 0){
-                    for(z in 1:nrow(sig_thresholds)){
-                        threshold1 <- sig_thresholds[z, 1]  # Threshold for list1
-                        threshold2 <- sig_thresholds[z, 2]  # Threshold for list2
-                        # if (abs(threshold1 - threshold2) <= similar_cutoff_range) {
-                            genes_lincs <- df_test_lincs$Gene_ID[1:(threshold1*actual_stepsize)]
-                            genes_bulk <- df_test_bulk$Gene_ID[1:(threshold2*actual_stepsize)]
-                            common_genes <- intersect(genes_lincs, genes_bulk)
+            # Compute transformation scores
+            transformed_scores <- z_scores * -log10(p_values)
+            transformed_scores[is.na(transformed_scores)] <- 0
 
-                            # Compute Fisher’s Exact Test for gene overlap
-                            fisher_pval <- test_overlap_significance(
-                                total_genes = length(unique(c(df_lincs$Gene_ID, df_bulk$Gene_ID))),
-                                list1_size = length(genes_lincs),
-                                list2_size = length(genes_bulk),
-                                overlap_size = length(common_genes)
-                            )
+            # Compute sign(z) * adj p-value
+            sign_adj_pvals <- sign(z_scores) * adj_pvals
+            sign_adj_pvals[is.na(sign_adj_pvals)] <- 0
 
-                            # Store results
-                            results_list <- append(results_list, list(data.table(
-                                LINCS_Condition = i,
-                                Bulk_Condition = j,
-                                Pvalue = region[threshold1, threshold2],
-                                Overlap_Pvalue = fisher_pval,
-                                Trend = trend_type,
-                                LINCS_nbGenes = threshold1*actual_stepsize,
-                                Bulk_nbGenes = threshold2*actual_stepsize,
-                                Nb_common_genes = length(common_genes),
-                                Common_genes = paste(common_genes, collapse = ',')
-                            )))
-                        # }
-                    }
-                }
-            }
+            colname <- paste(case$Group, case$Sex, case$Covariables, sep = "_")
+            z_scores_list[[colname]] <- transformed_scores
+            adj_pval_list[[colname]] <- sign_adj_pvals
         }
     }
 
-    # Save results
-    if (length(results_list) == 0) {
-        results_df <- data.table(LINCS_Condition=character(), Bulk_Condition=character(), Pvalue=numeric(), Trend=character())
+    # Convert to data tables
+    z_scores_dt <- as.data.table(do.call(cbind, z_scores_list))
+    adj_pval_dt <- as.data.table(do.call(cbind, adj_pval_list))
+
+    # Merge with gene IDs
+    z_scores_matrix <- cbind(z_scores_matrix, z_scores_dt)
+    adj_pval_matrix <- cbind(adj_pval_matrix, adj_pval_dt)
+
+    # Convert to human gene symbol
+    if (data_type == 'LINCS') {
+        gene_metadata <- fread(gene_metadata_file, sep = '\t', header = TRUE)
+        setnames(gene_metadata, 'gene_id', 'Gene_ID')
+        z_scores_matrix <- merge(z_scores_matrix, gene_metadata[, .(Gene_ID, gene_symbol)], by = "Gene_ID", all.x = TRUE)
+        adj_pval_matrix <- merge(adj_pval_matrix, gene_metadata[, .(Gene_ID, gene_symbol)], by = "Gene_ID", all.x = TRUE)
+
+        z_scores_matrix[, Gene_ID := gene_symbol]
+        adj_pval_matrix[, Gene_ID := gene_symbol]
+        z_scores_matrix[, gene_symbol := NULL]
+        adj_pval_matrix[, gene_symbol := NULL]
     } else {
-        results_df <- rbindlist(results_list, fill = TRUE)
+        gene_metadata <- unique(RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_SYMBOL')])
+        setnames(gene_metadata, 'RAT_ENSEMBL_ID', 'Gene_ID')
+        z_scores_matrix <- merge(z_scores_matrix, gene_metadata, by = "Gene_ID", all.x = TRUE)
+        adj_pval_matrix <- merge(adj_pval_matrix, gene_metadata, by = "Gene_ID", all.x = TRUE)
+
+        z_scores_matrix[, Gene_ID := HUMAN_ORTHOLOG_SYMBOL]
+        adj_pval_matrix[, Gene_ID := HUMAN_ORTHOLOG_SYMBOL]
+        z_scores_matrix <- z_scores_matrix[!is.na(Gene_ID)]
+        adj_pval_matrix <- adj_pval_matrix[!is.na(Gene_ID)]
     }
-    fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
+
+    # Write outputs
+    fwrite(z_scores_matrix, output_file, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
+    fwrite(adj_pval_matrix, output_file_2, sep = '\t', row.names = FALSE, quote = FALSE, na = "NA")
 }
 
-# **Run Snakemake Input Parameters**
-lincs_data <- fread(snakemake@input[["lincs_data"]], header = TRUE)
-bulk_data <- fread(snakemake@input[["bulk_data"]], header = TRUE)
+# Determine function to run
+function_to_run <- snakemake@params[["function_name"]]
+data_type <- snakemake@params[["dataset_type"]]
 
-compute_rrho_enrichment(lincs_data, bulk_data, snakemake@input[["gene_metadata_file"]], snakemake@params[["test"]], snakemake@output[[1]])
+if (function_to_run == "compute_zscore") {
+    compute_zscore(
+        expression_data_file = snakemake@input[["expression_data_file"]],
+        metadata_file = snakemake@input[["metadata_file"]],
+        gene_metadata_file = snakemake@input[["gene_metadata_file"]],
+        data_type = data_type,
+        output_file = snakemake@output[["output_file"]],
+        output_file_2 = snakemake@output[["output_file_2"]]
+    )
+} else {
+    stop(paste("Error: Function", function_to_run, "not recognized"))
+}

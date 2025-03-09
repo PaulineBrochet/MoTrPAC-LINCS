@@ -64,6 +64,9 @@ def get_pairwise_comparisons():
 def get_zscore_path(wildcards):
     return f"/home/rstudio/02.Results/01.Z_scores_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
 
+def get_zscore_path_pvalue(wildcards):
+    return f"/home/rstudio/02.Results/03.Padj_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+
 def get_gsea_zscore_path(wildcards):
     """
     Returns the correct z-score file path based on whether the dataset is MoTrPAC, a GEO dataset, or LINCS.

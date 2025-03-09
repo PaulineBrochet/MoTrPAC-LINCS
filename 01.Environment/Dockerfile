@@ -52,3 +52,5 @@ RUN R -e "install.packages('msigdbr')"
 
 RUN pip install --no-cache-dir \
     scipy
+
+RUN R -e 'install.packages("future.apply")'
