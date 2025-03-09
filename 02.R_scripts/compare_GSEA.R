@@ -6,34 +6,25 @@ library(dplyr)
 
 # Fisher’s Exact Test for Overlap Significance
 test_overlap_significance <- function(total_items, list1_size, list2_size, overlap_size) {
-    # Ensure overlap is not greater than list sizes
-    overlap_size <- min(overlap_size, list1_size, list2_size)
-
-    # Ensure all values are non-negative
-    background = max(0, total_items - list1_size - list2_size + overlap_size)
-
-    # Ensure values are nonzero to avoid Fisher test errors
-    overlap_size <- max(0, overlap_size)
-    list1_size <- max(1, list1_size)
-    list2_size <- max(1, list2_size)
-    background <- max(1, background)
+    # Ensure valid overlap values
+    overlap_size <- max(0, min(overlap_size, list1_size, list2_size))
+    background = max(1, total_items - list1_size - list2_size + overlap_size)
 
     # Construct contingency table
     contingency_table <- matrix(c(
-        overlap_size,                 
-        list1_size - overlap_size,    
-        list2_size - overlap_size,    
-        background                    
+        overlap_size,                # Items in both lists
+        list1_size - overlap_size,    # Items in list1 but not in list2
+        list2_size - overlap_size,    # Items in list2 but not in list1
+        background                    # Items in neither list
     ), nrow = 2, byrow = TRUE)
 
-    # Ensure valid values in matrix
-    if (any(is.na(contingency_table) | contingency_table < 0 | !is.finite(contingency_table))) {
-        return(NA)  
-    }
-
     # Compute Fisher’s exact test
-    fisher_test <- fisher.test(contingency_table)
-    return(fisher_test$p.value)
+    if (any(contingency_table < 0 | is.na(contingency_table) | !is.finite(contingency_table))) {
+        return(NA)
+    } else {
+        fisher_test <- fisher.test(contingency_table)
+        return(fisher_test$p.value)
+    }
 }
 
 # Function to Compare Two GSEA Results Across All Conditions
@@ -52,58 +43,63 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
     gsea1 <- gsea1 %>% filter(padj <= 0.05)
     gsea2 <- gsea2 %>% filter(padj <= 0.05)
 
-    # Identify shared pathways between both datasets
-    common_pathways <- intersect(gsea1$pathway, gsea2$pathway)
-
-    # **Test for significant pathway (term) overlap**
-    pathway_fisher_pval <- test_overlap_significance(
-        total_items = total_pathway_count,
-        list1_size = nrow(gsea1),
-        list2_size = nrow(gsea2),
-        overlap_size = length(common_pathways)
-    )
-
-    # If no common pathways, exit early
-    if (length(common_pathways) == 0) {
-        print("⚠️ No shared enriched pathways found.")
-        fwrite(data.table(Pathway_Fisher_Pval = pathway_fisher_pval), output_file, sep = "\t", quote = FALSE, row.names = FALSE)
-        return()
-    }
-
-    # Create results list
+    # Initialize results list
     results_list <- list()
 
-    for (pathway in common_pathways) {
-        # Extract pathway data from both datasets
-        pathway_data_1 <- gsea1 %>% filter(pathway == !!pathway)
-        pathway_data_2 <- gsea2 %>% filter(pathway == !!pathway)
+    # Compare all conditions in dataset 1 with all conditions in dataset 2
+    for (condition1 in unique(gsea1$Condition)) {
+        for (condition2 in unique(gsea2$Condition)) {
+            # Extract pathway data for the specific Condition1-Condition2 pair
+            pathway_data_1 <- gsea1 %>% filter(Condition == condition1)
+            pathway_data_2 <- gsea2 %>% filter(Condition == condition2)
 
-        # Compare all conditions in dataset 1 with all conditions in dataset 2
-        for (condition1 in pathway_data_1$Condition) {
-            for (condition2 in pathway_data_2$Condition) {
-                row_1 <- pathway_data_1 %>% filter(Condition == condition1)
-                row_2 <- pathway_data_2 %>% filter(Condition == condition2)
+            # Identify shared pathways
+            common_pathways <- intersect(pathway_data_1$pathway, pathway_data_2$pathway)
 
-                # Ensure NES values are valid before correlation test
-                if (nrow(row_1) > 1 && nrow(row_2) > 1 &&
-                    all(is.finite(row_1$NES)) && all(is.finite(row_2$NES))) {
-                    
-                    cor_test <- cor.test(row_1$NES, row_2$NES, method = "spearman")
+            # Compute pathway overlap significance (Fisher’s exact test)
+            pathway_fisher_pval <- test_overlap_significance(
+                total_items = total_pathway_count,
+                list1_size = nrow(pathway_data_1),
+                list2_size = nrow(pathway_data_2),
+                overlap_size = length(common_pathways)
+            )
+
+            # Compute NES correlation for the Condition1-Condition2 pair
+            if (length(common_pathways) > 0) {
+                nes_1 <- pathway_data_1 %>% filter(pathway %in% common_pathways) %>% pull(NES)
+                nes_2 <- pathway_data_2 %>% filter(pathway %in% common_pathways) %>% pull(NES)
+
+                if (length(nes_1) > 1 && length(nes_2) > 1) {
+                    cor_test <- cor.test(nes_1, nes_2, method = "spearman")
                     spearman_pval <- cor_test$p.value
                     spearman_rho <- cor_test$estimate  # Correlation coefficient
                 } else {
-                    spearman_pval <- NA  
+                    spearman_pval <- NA
                     spearman_rho <- NA
                 }
+            } else {
+                spearman_pval <- NA
+                spearman_rho <- NA
+            }
 
-                # Extract leading-edge genes and compute overlap
+            # If no shared pathways, skip to next condition pair
+            if (length(common_pathways) == 0) {
+                next
+            }
+
+            # **Iterate through shared pathways to assess gene overlap**
+            for (pathway in common_pathways) {
+                row_1 <- pathway_data_1 %>% filter(pathway == !!pathway)
+                row_2 <- pathway_data_2 %>% filter(pathway == !!pathway)
+
+                # Extract leading-edge genes
                 genes_1 <- if (!is.na(row_1$Leading_Edge_Genes)) unlist(strsplit(row_1$Leading_Edge_Genes, ",")) else character(0)
                 genes_2 <- if (!is.na(row_2$Leading_Edge_Genes)) unlist(strsplit(row_2$Leading_Edge_Genes, ",")) else character(0)
 
                 common_genes <- intersect(genes_1, genes_2)
                 overlap_size <- length(common_genes)
 
-                # Compute Fisher’s Exact Test for gene overlap
+                # Compute Fisher’s exact test for leading-edge gene overlap
                 fisher_pval <- test_overlap_significance(
                     total_items = total_gene_count,
                     list1_size = length(genes_1),
@@ -111,15 +107,16 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
                     overlap_size = overlap_size
                 )
 
-                # Store results
+                # Store results per pathway within the Condition1-Condition2 pair
                 results_list <- append(results_list, list(data.table(
-                    Pathway = pathway,
                     Condition1 = condition1,
                     Condition2 = condition2,
+                    Pathway = pathway,
                     NES_Correlation_Rho = spearman_rho,
                     NES_Correlation_Pval = spearman_pval,
+                    Pathway_Fisher_Pval = pathway_fisher_pval,  # Repeated per pathway
                     Gene_Overlap_Pval = fisher_pval,
-                    Nb_Common_Genes = length(common_genes),
+                    Nb_Common_Genes = overlap_size,
                     Common_Genes = paste(common_genes, collapse = ",")
                 )))
             }
@@ -130,19 +127,18 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, total_gene_count, t
     if (length(results_list) == 0) {
         print("⚠️ No significant shared pathway enrichment found.")
         results_df <- data.table(
-            Pathway_Fisher_Pval = pathway_fisher_pval,
-            Pathway=character(),
             Condition1=character(),
             Condition2=character(),
+            Pathway=character(),
             NES_Correlation_Rho=numeric(),
             NES_Correlation_Pval=numeric(),
+            Pathway_Fisher_Pval=numeric(),
             Gene_Overlap_Pval=numeric(),
             Nb_Common_Genes=integer(),
             Common_Genes=character()
         )
     } else {
         results_df <- rbindlist(results_list, fill = TRUE)
-        results_df[, Pathway_Fisher_Pval := pathway_fisher_pval]  
     }
     
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
