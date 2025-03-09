@@ -67,24 +67,40 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
                 try:
                     case_vals = case_data.loc[gene].dropna()
                     control_vals = control_data.loc[gene].dropna()
-                    print(case_vals)
-                    print(control_vals)
-                    # **Ensure both case and control are aligned to the same index**
+
+                    # Ensure both case and control have the same index
                     common_index = case_vals.index.intersection(control_vals.index)
                     case_vals = case_vals.loc[common_index]
                     control_vals = control_vals.loc[common_index]
 
-                    # **Check if enough valid values exist**
-                    if len(case_vals) < 2 or len(control_vals) < 2 or np.all(case_vals == control_vals):
-                        p_val = 1.0  # Assign non-significant p-value
+                    # Debugging Prints
+                    if gene in data.index[:5]:  # Print only for first 5 genes
+                        print(f"🔹 Gene: {gene}")
+                        print(f"🔹 Case values ({len(case_vals)} samples): {case_vals.values}")
+                        print(f"🔹 Control values ({len(control_vals)} samples): {control_vals.values}")
+
+                    # Check if Wilcoxon can be computed
+                    if len(case_vals) < 2 or len(control_vals) < 2:
+                        print("⚠️ Skipping Wilcoxon: Not enough values")
+                        p_val = 1.0  # Too few values
+                    elif np.all(case_vals == control_vals):
+                        print("⚠️ Skipping Wilcoxon: Identical values")
+                        p_val = 1.0  # Identical values
                     else:
                         p_val = wilcoxon(case_vals, control_vals, alternative="two-sided")[1]
+                        print(f"✅ Wilcoxon p-value: {p_val}")
+
+                    # Ensure no zero p-values (log(0) issue)
+                    p_val = max(p_val, 1e-300)
 
                 except Exception as e:
                     print(f"⚠️ Warning: Wilcoxon failed for {gene} - {str(e)}")
                     p_val = 1.0  # Assign a default non-significant value
 
                 p_values.append(p_val)
+
+            p_values = np.array(p_values)
+
 
             # Convert to NumPy array and fix zero p-values
             p_values = np.array(p_values)
