@@ -124,4 +124,8 @@ total_gene_count <- snakemake@params[["total_gene_count"]]
 total_pathway_count <- snakemake@params[["total_pathway_count"]]
 output_file <- snakemake@output[[1]]
 
+print(paste("Checking file:", snakemake@input[["gsea_results_1"]]))
+print(paste("Checking file:", snakemake@input[["gsea_results_2"]]))
+
+
 compare_gsea_results(gsea_table_1, gsea_table_2, total_gene_count, total_pathway_count, output_file)
