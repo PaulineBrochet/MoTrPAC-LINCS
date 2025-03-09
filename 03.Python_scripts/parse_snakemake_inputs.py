@@ -62,16 +62,16 @@ def get_pairwise_comparisons():
     return df_associations[["LINCS_cells", "Bulk_data"]].drop_duplicates().values.tolist()
 
 def get_zscore_path(wildcards):
-    return f"/home/rstudio/02.Results/01.Z_scores_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+    return f"/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
 
 def get_zscore_path_pvalue(wildcards):
-    return f"/home/rstudio/02.Results/03.Padj_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+    return f"/home/rstudio/02.Results/01.Rank_matrix/03.Padj_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
 
 def get_gsea_zscore_path(wildcards):
     """
     Returns the correct z-score file path based on whether the dataset is MoTrPAC, a GEO dataset, or LINCS.
     """
     if wildcards.gse == "LINCS":
-        return f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.bulk}_zscore.txt"
+        return f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.bulk}_zscore.txt"
     else:
-        return f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+        return f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"

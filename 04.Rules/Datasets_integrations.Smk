@@ -20,8 +20,8 @@ rule compute_z_scores:
         ),
         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
     output:
-        output_file = "/home/rstudio/02.Results/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt",
-        output_file_2 = "/home/rstudio/02.Results/03.Padj_matrix/{gse}_{bulk}_zscore.txt"
+        output_file = "/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt",
+        output_file_2 = "/home/rstudio/02.Results/01.Rank_matrix/03.Padj_matrix/{gse}_{bulk}_zscore.txt"
     threads: 8
     params:
         function_name="compute_zscore",
@@ -34,8 +34,8 @@ rule compute_motrpac_z_scores:
     input:
        gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
     output:
-        output_file = "/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{bulk}_zscore.txt",
-        output_file_2 = "/home/rstudio/02.Results/03.Padj_matrix/MoTrPAC_{bulk}_zscore.txt"
+        output_file = "/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{bulk}_zscore.txt",
+        output_file_2 = "/home/rstudio/02.Results/01.Rank_matrix/03.Padj_matrix/MoTrPAC_{bulk}_zscore.txt"
     threads: 8
     params:
         function_name="compute_zscore",
@@ -48,7 +48,7 @@ rule remove_duplicates:
     input:
         get_zscore_path  # Use function here
     output:
-        "/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{gse}_{bulk}_zscore.txt"
+        "/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/{gse}_{bulk}_zscore.txt"
     threads: 1
     params:
         function_name="remove_duplicate_genes"
@@ -59,7 +59,7 @@ rule remove_duplicates_pvalue:
     input:
         get_zscore_path_pvalue  # Use function here
     output:
-        "/home/rstudio/02.Results/04.Pvalue_matrix_no_duplicates/{gse}_{bulk}_zscore.txt"
+        "/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/{gse}_{bulk}_zscore.txt"
     threads: 1
     params:
         function_name="remove_duplicate_genes"
@@ -68,11 +68,11 @@ rule remove_duplicates_pvalue:
 
 rule compute_rrho_test_correlation_all_genes:
     input:
-        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
-        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
+        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
     output:
-        "/home/rstudio/02.Results/03.Rank_tests/01.All_genes/{lincs}_{bulk}_rrho.txt"
+        "/home/rstudio/02.Results/02.Rank_tests/01.All_genes/{lincs}_{bulk}_rrho.txt"
     threads: 1
     params:
         function_name="compute_rrho_enrichment",
@@ -82,11 +82,11 @@ rule compute_rrho_test_correlation_all_genes:
 
 rule compute_rrho_test_landmark_genes:
     input:
-        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
-        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
+        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
     output:
-        "/home/rstudio/02.Results/03.Rank_tests/02.Landmark_genes/{lincs}_{bulk}_rrho.txt"
+        "/home/rstudio/02.Results/02.Rank_tests/02.Landmark_genes/{lincs}_{bulk}_rrho.txt"
     threads: 1
     params:
         function_name="compute_rrho_enrichment",
@@ -96,11 +96,11 @@ rule compute_rrho_test_landmark_genes:
 
 rule compute_rrho_test_correlation_all_genes_pvalue:
     input:
-        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/04.Pvalue_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
-        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/04.Pvalue_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
+        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
     output:
-        "/home/rstudio/02.Results/03.Rank_tests/03.All_genes_pvalue/{lincs}_{bulk}_rrho.txt"
+        "/home/rstudio/02.Results/02.Rank_tests/03.All_genes_pvalue/{lincs}_{bulk}_rrho.txt"
     threads: 1
     params:
         function_name="compute_rrho_enrichment",
@@ -110,11 +110,11 @@ rule compute_rrho_test_correlation_all_genes_pvalue:
 
 rule compute_rrho_test_landmark_genes_pvalue:
     input:
-        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/04.Pvalue_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
-        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/04.Pvalue_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
+        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
     output:
-        "/home/rstudio/02.Results/03.Rank_tests/04.Landmark_genes_pvalue/{lincs}_{bulk}_rrho.txt"
+        "/home/rstudio/02.Results/02.Rank_tests/04.Landmark_genes_pvalue/{lincs}_{bulk}_rrho.txt"
     threads: 1
     params:
         function_name="compute_rrho_enrichment",
@@ -124,9 +124,9 @@ rule compute_rrho_test_landmark_genes_pvalue:
 
 rule extract_motrpac_genes:
     input:
-        lambda wildcards: [f"/home/rstudio/02.Results/01.Z_scores_matrix/MoTrPAC_{tissue}_zscore.txt" for tissue in config["path"]["data"]["MoTrPAC"]["tissues"]]
+        lambda wildcards: [f"/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{tissue}_zscore.txt" for tissue in config["path"]["data"]["MoTrPAC"]["tissues"]]
     output:
-        "/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
+        "/home/rstudio/02.Results/03.Biological_processes/Common_Genes_MoTrPAC.txt"
     threads: 1
     run:
         import pandas as pd
@@ -146,9 +146,9 @@ rule extract_motrpac_genes:
 rule gsea_analysis:
     input:
         zscore_data=get_gsea_zscore_path,  # Use function to determine correct input
-        gene_list="/home/rstudio/02.Results/04.Biological_processes/Common_Genes_MoTrPAC.txt"
+        gene_list="/home/rstudio/02.Results/03.Biological_processes/Common_Genes_MoTrPAC.txt"
     output:
-        results="/home/rstudio/02.Results/04.Biological_processes/01.GSEA_enrichment/{gse}_{bulk}_gsea_results.txt"
+        results="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/{gse}_{bulk}_gsea_results.txt"
     threads: 12
     params:
         function_name="perform_gsea"
@@ -157,10 +157,10 @@ rule gsea_analysis:
 
 rule compare_gsea:
     input:
-        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/01.GSEA_enrichment/LINCS_{wildcards.lincs}_gsea_results.txt",
-        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/04.Biological_processes/01.GSEA_enrichment/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_gsea_results.txt"
+        lincs_data=lambda wildcards: f"/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{wildcards.lincs}_gsea_results.txt",
+        bulk_data=lambda wildcards: f"/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_gsea_results.txt"
     output:
-        "/home/rstudio/02.Results/04.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt"
+        "/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt"
     threads: 1
     params:
         function_name="compare_gsea_results"
