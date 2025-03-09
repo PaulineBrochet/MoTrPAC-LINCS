@@ -17,7 +17,6 @@ filter_lincs_data <- function(input_file, metadata_file, output_file) {
 
 # Read Snakemake input/output
 input_file <- snakemake@input[["lincs_data"]]
-print(input_file)
 metadata_file <- snakemake@input[["metadata_file"]]
 output_file <- snakemake@output[['filtered_lincs_data']]
 
