@@ -89,12 +89,12 @@ def compute_zscore(expression_data_file, metadata_file, gene_metadata_file, data
     results_df = pd.DataFrame(results)
     
     # Convert to human gene symbols if LINCS
-    if dataset_type == "LINCS":
-        gene_metadata = pd.read_csv(gene_metadata_file, sep="\t")
-        gene_metadata = gene_metadata.rename(columns={"gene_id": "Gene_ID"})
-        results_df = results_df.merge(gene_metadata[["Gene_ID", "gene_symbol"]], on="Gene_ID", how="left")
-        results_df["Gene_ID"] = results_df["gene_symbol"]
-        results_df.drop(columns=["gene_symbol"], inplace=True)
+    # if dataset_type == "LINCS":
+    #     gene_metadata = pd.read_csv(gene_metadata_file, sep="\t")
+    #     gene_metadata = gene_metadata.rename(columns={"gene_id": "Gene_ID"})
+    #     results_df = results_df.merge(gene_metadata[["Gene_ID", "gene_symbol"]], on="Gene_ID", how="left")
+    #     results_df["Gene_ID"] = results_df["gene_symbol"]
+    #     results_df.drop(columns=["gene_symbol"], inplace=True)
 
     # Save results
     results_df.to_csv(output_file, sep="\t", index=False, na_rep="NA")
