@@ -34,7 +34,6 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
         if (data_type != 'LINCS') {
             metadata$Sample <- gsub("-", ".", metadata$Sample)
             metadata <- metadata[metadata$Study == data_type, ]
-            print(head(data[,1:5]))
         } else {
             metadata <- metadata[metadata$Sample %in% colnames(data),]
         }
@@ -93,14 +92,16 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
 
             # Compute Wilcoxon p-values
             p_values <- mapply(function(gene) {
-                case_vals <- na.omit(data[gene, sample_cols])
-                control_vals <- na.omit(data[gene, control_samples])
+                case_vals <- as.numeric(na.omit(data[gene, sample_cols]))  # Ensure numeric
+                control_vals <- as.numeric(na.omit(data[gene, control_samples]))  # Ensure numeric
+
                 if (length(case_vals) > 1 & length(control_vals) > 1) {
                     return(wilcox.test(case_vals, control_vals, exact = FALSE)$p.value)
                 } else {
                     return(NA)
                 }
             }, rownames(data))
+
 
             # Adjust p-values using BH correction
             adj_pvals <- p.adjust(p_values, method = "BH")
