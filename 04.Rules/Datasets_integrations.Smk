@@ -13,7 +13,7 @@ rule filter_drug_lincs:
     params:
         metadata_file=config['path']['data']['LINCS']['metadata']
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/filter_lincs_data.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/select_drug_samples_LINCS.R"
 
 
 

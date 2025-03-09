@@ -5,7 +5,7 @@ import os
 df_associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",", dtype=str)
 
 # Function to get unique LINCS cell lines
-def get_lincs(wildcards):
+def get_lincs(wildcards=None):
     return df_associations["LINCS_cells"].unique().tolist()
 
 # Function to get unique Bulk data mapped to their correct GSE dataset
