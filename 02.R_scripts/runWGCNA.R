@@ -229,6 +229,22 @@ analyze_modules <- function(norm_data, metadata, colors, gene_metadata = NULL, d
   return(list(modules = module_stats, eigengenes = mME, plot = module_plot, gene_counts = gene_counts))
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # Function to compare modules between datasets using gene-gene correlation matrices and module preservation
 compare_modules <- function(data1, data2, colors1, colors2, n_cores) {
   allowWGCNAThreads(nThreads = n_cores)

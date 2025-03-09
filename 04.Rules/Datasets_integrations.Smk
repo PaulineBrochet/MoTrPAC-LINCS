@@ -3,6 +3,19 @@ import sys
 sys.path.append("03.Python_scripts")
 from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons, get_gse_for_bulk, get_zscore_path, get_gsea_zscore_path, get_zscore_path_pvalue
 
+
+rule filter_drug_lincs:
+    input: 
+        lincs_data=lambda wildcards: f"/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{wildcards.lincs}.csv",
+        metadata_file=lambda wildcards: f"{config['path']['data']['LINCS']['metadata']}"
+    output:
+        filtered_lincs_data=lambda wildcards: f"/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{wildcards.lincs}.csv"
+    params:
+        metadata_file=config['path']['data']['LINCS']['metadata']
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/filter_lincs_data.R"
+
+
 rule create_placeholder:
     output:
         "dummy_placeholder.txt"
