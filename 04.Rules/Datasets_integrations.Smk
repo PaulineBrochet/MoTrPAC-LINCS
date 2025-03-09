@@ -9,7 +9,7 @@ rule filter_drug_lincs:
         lincs_data=lambda wildcards: f"/home/rstudio/00.Data/02.LINCS/01.Cell_lines_level_3/{wildcards.lincs}.csv",
         metadata_file=config['path']['data']['LINCS']['metadata']
     output:
-        filtered_lincs_data="/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{.lincs}.csv"
+        filtered_lincs_data="/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{lincs}.csv"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/select_drug_samples_LINCS.R"
 
