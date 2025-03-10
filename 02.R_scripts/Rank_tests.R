@@ -69,6 +69,17 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     # Define the percentage of genes to retain (e.g., 50%)
     top_percent <- 0.50
 
+    # # Define threshold using quantiles
+    # zscore_threshold_lincs <- quantile(abs(lincs_rank_metric), probs = (1 - top_percent))
+    # zscore_threshold_bulk  <- quantile(abs(bulk_rank_metric), probs = (1 - top_percent))
+
+    # # Select genes that exceed the threshold in each dataset
+    # top_genes_lincs <- names(lincs_rank_metric[abs(lincs_rank_metric) >= zscore_threshold_lincs])
+    # top_genes_bulk  <- names(bulk_rank_metric[abs(bulk_rank_metric) >= zscore_threshold_bulk])
+
+    # # Combine unique top genes from both datasets
+    # top_genes <- unique(c(top_genes_lincs, top_genes_bulk))
+
     # Create an empty list to store results
     results_list <- list()
 
@@ -83,10 +94,13 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             ranked_lincs <- ranked_lincs[!is.na(ranked_lincs)]
             ranked_bulk <- ranked_bulk[!is.na(ranked_bulk)]
 
+            ranked_lincs <- ranked_lincs[abs(ranked_lincs) >= 1.3]
+            ranked_bulk <- ranked_bulk[abs(ranked_bulk) >= 1.3]
+
             # Ensure only common genes are present
-            inter <- intersect(names(ranked_lincs), names(ranked_bulk))
-            ranked_lincs <- ranked_lincs[inter]
-            ranked_bulk <- ranked_bulk[inter]
+            # inter <- intersect(names(ranked_lincs), names(ranked_bulk))
+            # ranked_lincs <- ranked_lincs[inter]
+            # ranked_bulk <- ranked_bulk[inter]
 
             if (length(inter) == 0) {
                 print("⚠️ No overlapping genes after filtering, skipping.")
