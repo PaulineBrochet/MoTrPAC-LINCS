@@ -9,7 +9,7 @@ library(MotrpacRatTraining6mo)
 library(pbmcapply)
 
 compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_file, data_type, output_file, output_file_2, num_threads) {
-    print(paste("Running compute_zscore with data_type:", data_type))
+    print(paste("Running compute_zscore with data_type:", expression_data_file))
 
     if (is.null(data_type) || data_type == "") {
         stop("Error: data_type is missing or empty!")
