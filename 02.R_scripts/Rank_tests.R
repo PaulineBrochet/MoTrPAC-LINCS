@@ -98,7 +98,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             ranked_bulk <- ranked_bulk[abs(ranked_bulk) >= 1.3]
 
             # Ensure only common genes are present
-            # inter <- intersect(names(ranked_lincs), names(ranked_bulk))
+            inter <- intersect(names(ranked_lincs), names(ranked_bulk))
             # ranked_lincs <- ranked_lincs[inter]
             # ranked_bulk <- ranked_bulk[inter]
 
