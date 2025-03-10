@@ -34,7 +34,7 @@ rule compute_z_scores:
     output:
         output_file = "/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt",
         output_file_2 = "/home/rstudio/02.Results/01.Rank_matrix/03.Padj_matrix/{gse}_{bulk}_zscore.txt"
-    threads: 8
+    threads: 4
     params:
         function_name="compute_zscore",
         dataset_type=lambda wildcards: wildcards.gse
@@ -48,7 +48,7 @@ rule compute_motrpac_z_scores:
     output:
         output_file = "/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{bulk}_zscore.txt",
         output_file_2 = "/home/rstudio/02.Results/01.Rank_matrix/03.Padj_matrix/MoTrPAC_{bulk}_zscore.txt"
-    threads: 8
+    threads: 4
     params:
         function_name="compute_zscore",
         dataset_type="MoTrPAC"
@@ -161,7 +161,7 @@ rule gsea_analysis:
         gene_list="/home/rstudio/02.Results/03.Biological_processes/Common_Genes_MoTrPAC.txt"
     output:
         results="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/{gse}_{bulk}_gsea_results.txt"
-    threads: 8
+    threads: 4
     params:
         function_name="perform_gsea"
     script:
