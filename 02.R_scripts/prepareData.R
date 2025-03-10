@@ -113,7 +113,7 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
             transformed_scores[is.na(transformed_scores)] <- 0
             print(min(p_values))
             # Compute sign(z) * adj p-value
-            sign_adj_pvals <- sign(z_scores) * (1 - adj_pvals)
+            sign_adj_pvals <- sign(z_scores) * (1 - p_values)
             sign_adj_pvals[is.na(sign_adj_pvals)] <- 0
 
             colname <- paste(case$Group, case$Sex, case$Covariables, sep = "_")
