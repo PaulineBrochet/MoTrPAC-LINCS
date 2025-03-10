@@ -72,6 +72,6 @@ def get_gsea_zscore_path(wildcards):
     Returns the correct z-score file path based on whether the dataset is MoTrPAC, a GEO dataset, or LINCS.
     """
     if wildcards.gse == "LINCS":
-        return f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.bulk}_zscore.txt"
+        return f"/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/LINCS_{wildcards.bulk}_zscore.txt"
     else:
-        return f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+        return f"/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"

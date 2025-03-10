@@ -136,7 +136,7 @@ rule compute_rrho_test_landmark_genes_pvalue:
 
 rule extract_motrpac_genes:
     input:
-        lambda wildcards: [f"/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{tissue}_zscore.txt" for tissue in config["path"]["data"]["MoTrPAC"]["tissues"]]
+        lambda wildcards: [f"/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/MoTrPAC_{tissue}_zscore.txt" for tissue in config["path"]["data"]["MoTrPAC"]["tissues"]]
     output:
         "/home/rstudio/02.Results/03.Biological_processes/Common_Genes_MoTrPAC.txt"
     threads: 1
