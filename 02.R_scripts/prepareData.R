@@ -111,7 +111,7 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
             # Compute transformation scores
             transformed_scores <- z_scores * -log10(p_values)
             transformed_scores[is.na(transformed_scores)] <- 0
-
+            print(min(p_values))
             # Compute sign(z) * adj p-value
             sign_adj_pvals <- sign(z_scores) * (1 - adj_pvals)
             sign_adj_pvals[is.na(sign_adj_pvals)] <- 0

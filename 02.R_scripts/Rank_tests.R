@@ -94,12 +94,12 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             ranked_lincs <- ranked_lincs[!is.na(ranked_lincs)]
             ranked_bulk <- ranked_bulk[!is.na(ranked_bulk)]
 
-            ranked_lincs <- ranked_lincs[abs(ranked_lincs) >= 1.3]
-            ranked_bulk <- ranked_bulk[abs(ranked_bulk) >= 1.3]
+            # ranked_lincs <- ranked_lincs[abs(ranked_lincs) >= 1.3]
+            # ranked_bulk <- ranked_bulk[abs(ranked_bulk) >= 1.3]
 
-            print(ranked_lincs)
-            print(ranked_bulk)
-            
+            # print(ranked_lincs)
+            # print(ranked_bulk)
+
             # Ensure only common genes are present
             inter <- intersect(names(ranked_lincs), names(ranked_bulk))
             ranked_lincs <- ranked_lincs[inter]
