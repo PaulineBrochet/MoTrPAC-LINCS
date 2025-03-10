@@ -59,7 +59,7 @@ rule all:
         expand("/home/rstudio/02.Results/02.Rank_tests/04.Landmark_genes_pvalue/{lincs}_{bulk}_rrho.txt",
                zip,
                lincs=[pair[0] for pair in get_pairwise_comparisons()],
-               bulk=[pair[1] for pair in get_pairwise_comparisons()]),
+               bulk=[pair[1] for pair in get_pairwise_comparisons()])
 
         # GSEA enrichment
         # Expand for MoTrPAC & Bulk datasets

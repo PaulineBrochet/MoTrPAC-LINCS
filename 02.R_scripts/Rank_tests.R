@@ -115,7 +115,9 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
 
             for (test in test_variants) {
                 df_test_lincs <- test[[1]]
+                df_test_lincs <- df_test_lincs[order(df_test_lincs$Score, decreasing = TRUE),]
                 df_test_bulk <- test[[2]]
+                df_test_bulk <- df_test_bulk[order(df_test_bulk$Score, decreasing = TRUE),]
                 trend_type <- test[[3]]
 
                 rrho_result <- tryCatch({
