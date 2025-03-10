@@ -62,7 +62,7 @@ rule all:
                bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
         # GSEA enrichment
-        Expand for MoTrPAC & Bulk datasets
+        #Expand for MoTrPAC & Bulk datasets
         expand(
             "/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/{gse}_{bulk}_gsea_results.txt",
             zip,
