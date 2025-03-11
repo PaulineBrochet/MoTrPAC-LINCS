@@ -210,12 +210,7 @@ list_results <- list()
 
 for (i in unique(metadata$Group[metadata$Group != 'control'])) {
     samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample[metadata$Group %in% c('control', i)]))
-    print(length(samples))
     norm_data <- data[, colnames(data) %in% samples]
-    print(class(norm_data))
-    print(dim(norm_data))
-    print(head(norm_data[,1:5]))
-    print(" ")
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
     # Select top genes based on quantile threshold
     my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
@@ -227,9 +222,7 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
           genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= cutoff]
           gene_list <- unique(c(gene_list, genes))
       }
-      print(head(gene_list))
       norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
-      print(head(norm_data[,1:5]))
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
           duplicated_genes <- norm_data$Gene_ID[duplicated(norm_data$Gene_ID) | duplicated(norm_data$Gene_ID, fromLast = TRUE)]
@@ -240,10 +233,10 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
 
       rownames(norm_data) <- norm_data$Gene_ID
       norm_data$Gene_ID <- NULL
-      print(dim(norm_data))
       power <- select_power(norm_data)
       num_threads <- snakemake@threads[[1]]
       wgcna_result <- compute_wgcna(norm_data, power, num_threads)
+      print('compute wgcna: ok')
 
       module_colors <- wgcna_result$colors
       names(module_colors) <- rownames(norm_data)
