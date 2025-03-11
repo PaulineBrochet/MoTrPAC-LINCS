@@ -55,4 +55,6 @@ RUN pip install --no-cache-dir \
 
 RUN R -e 'install.packages("future.apply")'
 RUN R -e 'install.packages("pbmcapply")'
+
+RUN R -e "BiocManager::install(c('GO.db', 'impute', 'preprocessCore'))"
 RUN R -e 'install.packages("WGCNA")'
