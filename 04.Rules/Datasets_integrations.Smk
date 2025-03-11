@@ -182,8 +182,8 @@ rule compare_gsea:
 
 rule run_WGCNA:
     input:
-        expression_data=lambda wildcards: 'MoTrPAC' if wildcards.gse == "MoTrPAC" else get_expression_path(wildcards, config),
-        score_data=get_gsea_zscore_path,
+        expression_data=lambda wildcards: get_expression_path(wildcards, config),  # Get LINCS, MoTrPAC, or GSE data
+        score_data=get_gsea_zscore_path,  # Get precomputed score data
         metadata=lambda wildcards: (
             config['path']['data']['LINCS']['metadata'] if wildcards.gse == "LINCS"
             else config['path']['data']['Controls']['metadata'] if wildcards.gse != "MoTrPAC"
@@ -201,25 +201,25 @@ rule run_WGCNA:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/run_WGCNA.R"
 
-
-# rule run_WGCNA_MoTrPAC:
-#     input:
-#         expression_data=lambda wildcards: get_expression_path(wildcards, config),  # Get LINCS, MoTrPAC, or GSE data
-#         score_data=lambda wildcards: get_zscore_path_pvalue(wildcards, config),  # Get precomputed score data
-#         metadata=lambda wildcards: (
-#             config['path']['data']['LINCS']['metadata'] if wildcards.gse == "LINCS"
-#             else config['path']['data']['Controls']['metadata'] if wildcards.gse != "MoTrPAC"
-#             else "MoTrPAC"
-#         )
-#     output:
-#         module_wilcoxon_results="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_wilcoxon_results.tsv",
-#         module_connectivity="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_connectivity.tsv",
-#         eigengene_values="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_eigengene_values.tsv"
-#     threads: 8
-#     params:
-#         function_name="perform_wgcna_analysis"
-#     script:
-#         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/run_WGCNA.R"
+rule run_WGCNA_MoTrPAC:
+    input:
+        score_data=get_gsea_zscore_path,  # Get precomputed score data
+        metadata=lambda wildcards: (
+            config['path']['data']['LINCS']['metadata'] if wildcards.gse == "LINCS"
+            else config['path']['data']['Controls']['metadata'] if wildcards.gse != "MoTrPAC"
+            else "MoTrPAC"
+        ),
+        gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
+    output:
+        module_wilcoxon_results="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{bulk}_module_wilcoxon_results.tsv",
+        module_connectivity="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{bulk}_module_connectivity.tsv",
+        eigengene_values="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{bulk}_eigengene_values.tsv"
+    threads: 32
+    params:
+        function_name="perform_wgcna_analysis",
+        dataset_type=lambda wildcards: wildcards.gse
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/run_WGCNA.R"
 
 
 rule cluster_drugs_gmm:
