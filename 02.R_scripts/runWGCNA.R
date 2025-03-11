@@ -163,6 +163,7 @@ if(data_type == 'LINCS'){
   colnames(gene_metadata)[1] <- 'Gene_ID'
   colnames(data)[1] <- 'Gene_ID'
   gene_metadata$Gene_ID <- as.character(gene_metadata$Gene_ID)
+  data$Gene_ID <- as.character(data$Gene_ID)
   data <- left_join(data, gene_metadata)
   data$Gene_ID <- NULL
   colnames(data)[colnames(data) == 'gene_symbol'] <- 'Gene_ID'
