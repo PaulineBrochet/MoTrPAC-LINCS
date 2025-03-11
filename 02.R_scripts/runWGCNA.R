@@ -4,6 +4,8 @@ library(data.table)
 library(dplyr)
 library(tidyr)
 library(ggplot2)
+library(MotrpacRatTraining6moData)
+library(MotrpacRatTraining6mo)
 
 # Enable multi-threading in WGCNA
 allowWGCNAThreads()
@@ -210,6 +212,17 @@ list_results <- list()
 
 for (i in unique(metadata$Group[metadata$Group != 'control'])) {
     samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample[metadata$Group %in% c('control', i)]))
+
+    # Sample controls if over represented
+    case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
+    control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
+    if(length(control) > length(case) + 5){
+      control <- sample(control, length(case))
+    }
+    
+    samples <- c('Gene_ID', control, case)
+    metadata$Sample[metadata$Group %in% c('control', i)]
+
     norm_data <- data[, colnames(data) %in% samples]
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
     # Select top genes based on quantile threshold
