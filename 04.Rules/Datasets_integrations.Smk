@@ -194,7 +194,7 @@ rule run_WGCNA:
         module_wilcoxon_results="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_wilcoxon_results.tsv",
         module_connectivity="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_connectivity.tsv",
         eigengene_values="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_eigengene_values.tsv"
-    threads: 8
+    threads: 32
     params:
         function_name="perform_wgcna_analysis",
         dataset_type=lambda wildcards: wildcards.gse
