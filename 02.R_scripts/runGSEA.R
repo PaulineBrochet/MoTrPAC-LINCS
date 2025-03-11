@@ -68,11 +68,20 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n
             Leading_Edge_Genes = character()
         )
     } else {
-        # Combine non-null results
-        final_results <- bind_rows(results_list)
+    # Combine non-null results
+    final_results <- bind_rows(results_list)
+
+    # Ensure "Leading_Edge_Genes" is a character column
+    if ("Leading_Edge_Genes" %in% colnames(final_results)) {
+        final_results$Leading_Edge_Genes <- sapply(final_results$Leading_Edge_Genes, function(x) {
+            if (is.null(x)) return("") # Handle NULL values
+            if (is.character(x)) return(x) # Already character
+            return(paste(x, collapse = ",")) # Convert list to comma-separated string
+        })
+    }
     }
 
-    print(head(final_results)[, 1:5])
+    print(head(final_results))
 
     # Save results to file
     fwrite(final_results, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
