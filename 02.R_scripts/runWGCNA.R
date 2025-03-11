@@ -159,19 +159,31 @@ if(data_type != 'MoTrPAC'){
 ### Put human orthologous genes
 if(data_type == 'LINCS'){
   gene_metadata <- data.frame(fread(gene_metadata_file, sep = '\t', header = TRUE))
-  gene_metadata <- gene_metadata[, 1:2]
+  gene_metadata <- gene_metadata[, 1:2]  # Keep first two columns
   colnames(gene_metadata)[1] <- 'Gene_ID'
   colnames(data)[1] <- 'Gene_ID'
+  
+  # Ensure Gene_ID is character type
   gene_metadata$Gene_ID <- as.character(gene_metadata$Gene_ID)
   data$Gene_ID <- as.character(data$Gene_ID)
-  data <- left_join(data, gene_metadata)
+
+  # Join data
+  data <- left_join(data, gene_metadata, by = "Gene_ID")
+
+  # Remove old column and rename new one
   data$Gene_ID <- NULL
   colnames(data)[colnames(data) == 'gene_symbol'] <- 'Gene_ID'
-} else{
+
+} else {
   gene_metadata <- unique(RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_SYMBOL')])
   setnames(gene_metadata, 'RAT_ENSEMBL_ID', 'Gene_ID')
   colnames(data)[1] <- 'Gene_ID'
-  data <- left_join(data, gene_metadata)  data$Gene_ID <- NULL
+
+  # Join data
+  data <- left_join(data, gene_metadata, by = "Gene_ID")
+
+  # **Fix misplaced `data`**
+  data$Gene_ID <- NULL
   colnames(data)[colnames(data) == 'HUMAN_ORTHOLOG_SYMBOL'] <- 'Gene_ID'
 }
 
