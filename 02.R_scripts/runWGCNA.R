@@ -259,11 +259,11 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
       num_threads <- snakemake@threads[[1]]
 
       norm_data <- t(norm_data)
-      
+
       wgcna_result <- compute_wgcna(norm_data, power, num_threads)
 
       module_colors <- wgcna_result$colors
-      names(module_colors) <- colnames(norm_data)
+      names(module_colors) <- rownames(norm_data)
 
       list_results[['module_results']][[i]] <- test_modules(norm_data, metadata, module_colors)
       print('test module')
