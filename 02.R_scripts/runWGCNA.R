@@ -56,7 +56,9 @@ test_modules <- function(norm_data, metadata, module_colors) {
         mutate(module = gsub("ME", "", module)) %>%
         filter(module != "grey")  # Exclude grey module
 
-
+    print("Checking unique values in Group, Sex, and Covariables:")
+    print(unique(mME[, c("Group", "Sex", "Covariables")]))
+    
     # Perform Wilcoxon tests per module, considering Group + Sex + Covariables
     module_stats <- mME %>%
         group_by(module, Group, Sex, Covariables) %>%
