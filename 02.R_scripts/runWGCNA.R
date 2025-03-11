@@ -72,7 +72,7 @@ test_modules <- function(norm_data, metadata, module_colors) {
     module_stats$adj_p_value <- p.adjust(module_stats$wilcoxon_p_value, method = "BH")
 
     # Ensure genes are correctly extracted per module
-    gene_to_module <- data.frame(GeneID = rownames(norm_data), module = module_colors)
+    gene_to_module <- data.frame(GeneID = colnames(norm_data), module = module_colors)
     gene_lists <- gene_to_module %>%
         group_by(module) %>%
         summarise(Gene_List = paste(GeneID, collapse = ","), .groups = "drop")
@@ -91,8 +91,8 @@ compute_connectivity <- function(norm_data, module_colors, power) {
     connectivity <- intramodularConnectivity(TOM, module_colors)
 
     connectivity_df <- data.frame(
-        GeneID = rownames(norm_data),  # Ensure GeneID is retained
-        Module = module_colors[rownames(norm_data)],
+        GeneID = colnames(norm_data),  # Ensure GeneID is retained
+        Module = module_colors[colnames(norm_data)],
         kIN = connectivity$kWithin
     ) %>%
     arrange(Module, desc(kIN))  # Sort by module & connectivity
@@ -258,12 +258,12 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
       power <- select_power(norm_data)
       num_threads <- snakemake@threads[[1]]
 
-      norm_data <- t(norm_data)
+      norm_data <- data.frame(t(norm_data), check.names=FALSE)
 
       wgcna_result <- compute_wgcna(norm_data, power, num_threads)
 
       module_colors <- wgcna_result$colors
-      names(module_colors) <- rownames(norm_data)
+      names(module_colors) <- colnames(norm_data)
 
       list_results[['module_results']][[i]] <- test_modules(norm_data, metadata, module_colors)
       print('test module')
