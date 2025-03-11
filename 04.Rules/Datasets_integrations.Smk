@@ -192,7 +192,7 @@ rule run_WGCNA_motrpac:
         function_name="perform_wgcna_analysis",
         dataset_type="MoTrPAC"
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/run_WGCNA.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runWGCNA.R"
 
 rule run_WGCNA_other:
     input:
@@ -213,7 +213,7 @@ rule run_WGCNA_other:
         function_name="perform_wgcna_analysis",
         dataset_type=lambda wildcards: wildcards.gse
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/run_WGCNA.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runWGCNA.R"
 
 
 rule cluster_drugs_gmm:
