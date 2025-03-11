@@ -88,7 +88,7 @@ rule compute_rrho_test_correlation_all_genes:
     threads: 1
     params:
         function_name="compute_rrho_enrichment",
-        test="All_genes"
+        test_to_do="All_genes"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
@@ -102,7 +102,7 @@ rule compute_rrho_test_landmark_genes:
     threads: 1
     params:
         function_name="compute_rrho_enrichment",
-        test="landmark"
+        test_to_do="landmark"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
@@ -116,7 +116,7 @@ rule compute_rrho_test_correlation_all_genes_pvalue:
     threads: 1
     params:
         function_name="compute_rrho_enrichment",
-        test="All_genes"
+        test_to_do="All_genes"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
@@ -130,7 +130,7 @@ rule compute_rrho_test_landmark_genes_pvalue:
     threads: 1
     params:
         function_name="compute_rrho_enrichment",
-        test="landmark"
+        test_to_do="landmark"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 

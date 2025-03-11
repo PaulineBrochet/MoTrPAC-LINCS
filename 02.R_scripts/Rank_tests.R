@@ -39,7 +39,7 @@ test_overlap_significance <- function(total_genes, list1_size, list2_size, overl
     return(fisher_test$p.value)
 }
 
-compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, test, output_file) {
+compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, test_to_do, output_file) {
     # Select common genes
     common_genes <- intersect(lincs_data$Gene_ID, bulk_data$Gene_ID)
     
@@ -94,7 +94,7 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             ranked_lincs <- ranked_lincs[!is.na(ranked_lincs)]
             ranked_bulk <- ranked_bulk[!is.na(ranked_bulk)]
 
-            if (test == 'landmark') {
+            if (test_to_do == 'landmark') {
                 ranked_lincs <- ranked_lincs[abs(ranked_lincs) >= 1.3]
                 ranked_bulk <- ranked_bulk[abs(ranked_bulk) >= 1.3]
             }
@@ -216,4 +216,4 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
 lincs_data <- fread(snakemake@input[["lincs_data"]], header = TRUE)
 bulk_data <- fread(snakemake@input[["bulk_data"]], header = TRUE)
 
-compute_rrho_enrichment(lincs_data, bulk_data, snakemake@input[["gene_metadata_file"]], snakemake@params[["test"]], snakemake@output[[1]])
+compute_rrho_enrichment(lincs_data, bulk_data, snakemake@input[["gene_metadata_file"]], snakemake@params[["test_to_do"]], snakemake@output[[1]])
