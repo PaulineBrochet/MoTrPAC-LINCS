@@ -112,14 +112,10 @@ extract_eigengene_values <- function(norm_data, metadata, module_colors) {
 }
 
 # **Run Snakemake Input Parameters**
-expression_data_file <- snakemake@input[["norm_data"]]
-print(expression_data_file)
+expression_data_file <- snakemake@input[["expression_data"]]
 metadata_file <- snakemake@input[["metadata"]]
-print(metadata_file)
 score_data_file <- snakemake@input[["score_data"]]
-print(score_data_file)
 data_type <- snakemake@params[["dataset_type"]]
-print(data_type)
 
 # Read expression data
 if(data_type != 'MoTrPAC'){
