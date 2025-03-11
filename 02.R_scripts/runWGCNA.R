@@ -106,7 +106,7 @@ extract_eigengene_values <- function(norm_data, metadata, module_colors) {
         pivot_longer(cols = starts_with("ME"), names_to = "module", values_to = "eigengene_value") %>%
         mutate(module = gsub("ME", "", module)) %>%
         filter(module != "grey") %>%
-        select(ID, module, Covariables, eigengene_value)
+        select(Sample, module, Covariables, eigengene_value)
 
     return(eigengene_long)
 }
