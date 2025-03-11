@@ -163,7 +163,7 @@ if(data_type == 'LINCS'){
   colnames(gene_metadata)[1] <- 'Gene_ID'
   colnames(data)[1] <- 'Gene_ID'
   gene_metadata$Gene_ID <- as.character(gene_metadata$Gene_ID)
-  data <- merge(data, gene_metadata[, .(Gene_ID, gene_symbol)], by = "Gene_ID", all.x = TRUE)
+  data <- left_join(data, gene_metadata)
   data$Gene_ID <- NULL
   colnames(data)[colnames(data) == 'gene_symbol'] <- 'Gene_ID'
 }
@@ -171,8 +171,7 @@ else{
   gene_metadata <- unique(RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_SYMBOL')])
   setnames(gene_metadata, 'RAT_ENSEMBL_ID', 'Gene_ID')
   colnames(data)[1] <- 'Gene_ID'
-  data <- merge(data, gene_metadata, by = "Gene_ID", all.x = TRUE)
-  data$Gene_ID <- NULL
+  data <- left_join(data, gene_metadata)  data$Gene_ID <- NULL
   colnames(data)[colnames(data) == 'HUMAN_ORTHOLOG_SYMBOL'] <- 'Gene_ID'
 }
 
