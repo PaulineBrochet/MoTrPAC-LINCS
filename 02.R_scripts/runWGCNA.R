@@ -225,10 +225,12 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
       norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
-          duplicated_genes <- norm_data$Gene_ID[duplicated(norm_data$Gene_ID) | duplicated(norm_data$Gene_ID, fromLast = TRUE)]
-          unique_data <- norm_data[!(norm_data$Gene_ID %in% duplicated_genes), ]
-          aggregated_data <- norm_data[norm_data$Gene_ID %in% duplicated_genes, lapply(.SD, mean, na.rm = TRUE), by = Gene_ID]
-          norm_data <- rbindlist(list(unique_data, aggregated_data))
+        norm_data <- setDT(norm_data)
+        duplicated_genes <- norm_data$Gene_ID[duplicated(norm_data$Gene_ID) | duplicated(norm_data$Gene_ID, fromLast = TRUE)]
+        unique_data <- norm_data[!(norm_data$Gene_ID %in% duplicated_genes), ]
+        aggregated_data <- norm_data[norm_data$Gene_ID %in% duplicated_genes, lapply(.SD, mean, na.rm = TRUE), by = Gene_ID]
+        norm_data <- rbindlist(list(unique_data, aggregated_data))
+        norm_data <- data.frame(norm_data, check.names=FALSE)
       }
 
       rownames(norm_data) <- norm_data$Gene_ID
