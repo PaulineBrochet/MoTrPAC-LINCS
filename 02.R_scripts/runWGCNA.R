@@ -116,6 +116,8 @@ expression_data_file <- snakemake@input[["expression_data"]]
 metadata_file <- snakemake@input[["metadata"]]
 score_data_file <- snakemake@input[["score_data"]]
 data_type <- snakemake@params[["dataset_type"]]
+gene_metadata_file <- snakemake@input[["gene_metadata_file"]]
+
 
 # Read expression data
 if(data_type != 'MoTrPAC'){
@@ -154,8 +156,28 @@ if(data_type != 'MoTrPAC'){
   metadata <- metadata[, c('Sample', 'Sex', 'Group', 'Covariables')]
 }
 
+### Put human orthologous genes
+if(data_type == 'LINCS'){
+  gene_metadata <- fread(gene_metadata_file, sep = '\t', header = TRUE)
+  gene_metadata$gene_id <- as.character(gene_metadata$gene_id)
+  setnames(gene_metadata, 'rid', 'Gene_ID')
+  data <- merge(data, gene_metadata[, .(Gene_ID, gene_symbol)], by = "Gene_ID", all.x = TRUE)
+  data$Gene_ID <- NULL
+  colnames(data)[colnames(data) == 'gene_symbol'] <- 'Gene_ID'
+}
+else{
+  gene_metadata <- unique(RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_SYMBOL')])
+  setnames(gene_metadata, 'RAT_ENSEMBL_ID', 'Gene_ID')
+  colnames(data)[1] <- 'Gene_ID'
+  data <- merge(data, gene_metadata, by = "Gene_ID", all.x = TRUE)
+  data$Gene_ID <- NULL
+  colnames(data)[colnames(data) == 'HUMAN_ORTHOLOG_SYMBOL'] <- 'Gene_ID'
+}
+
+
+
 # Read score data
-score_data <- fread(score_data_file, header = TRUE, sep = "\t", check.names = FALSE)
+score_data <- data.frame(fread(score_data_file, header = TRUE, sep = "\t", check.names = FALSE), check.names=FALSE)
 
 # Extract top genes based on quantile cutoff
 score_data_drug <- data.frame(
@@ -164,10 +186,16 @@ score_data_drug <- data.frame(
     check.names=FALSE
 )
 
+expression_data_file <- "/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/HFL1.csv"
+metadata_file <- "/home/rstudio/00.Data/02.LINCS/02.Metadata/LINCS_metadata.txt"
+score_data_file <- "/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/LINCS_HFL1_zscore.txt"
+
+#/home/rstudio/00.Data/02.LINCS/02.Metadata/geneinfo_beta.txt
+
 # **Filter and process each drug separately**
 list_results <- list()
 
-for (i in unique(metadata$Group)) {
+for (i in unique(metadata$Group[metadata$Group != 'control'])) {
     norm_data <- data[, colnames(data) %in% metadata$Sample[metadata$Group == i]]
 
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
