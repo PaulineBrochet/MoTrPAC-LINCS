@@ -209,8 +209,11 @@ score_data_drug <- data.frame(
 list_results <- list()
 
 for (i in unique(metadata$Group[metadata$Group != 'control'])) {
-    samples <- intersect(colnames(data), metadata$Sample[metadata$Group == i])
+    samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample[metadata$Group == i]))
+    print(length(samples))
     norm_data <- data[, colnames(data) %in% samples]
+    print(class(norm_data))
+    print(dim(norm_data))
     print(head(norm_data[,1:5]))
     print(" ")
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
