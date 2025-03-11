@@ -167,8 +167,7 @@ if(data_type == 'LINCS'){
   data <- left_join(data, gene_metadata)
   data$Gene_ID <- NULL
   colnames(data)[colnames(data) == 'gene_symbol'] <- 'Gene_ID'
-}
-else{
+} else{
   gene_metadata <- unique(RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_SYMBOL')])
   setnames(gene_metadata, 'RAT_ENSEMBL_ID', 'Gene_ID')
   colnames(data)[1] <- 'Gene_ID'
