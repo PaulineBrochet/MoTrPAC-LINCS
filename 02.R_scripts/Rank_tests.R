@@ -52,12 +52,12 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
     bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
 
     # Handle landmark genes if required
-    if (test == 'landmark') {
-        gene_metadata <- fread(gene_metadata_file, sep = '\t', header = TRUE)
-        common_genes <- common_genes[common_genes %in% gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']]
-        lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
-        bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
-    }
+    # if (test == 'landmark') {
+    #     gene_metadata <- fread(gene_metadata_file, sep = '\t', header = TRUE)
+    #     common_genes <- common_genes[common_genes %in% gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']]
+    #     lincs_data <- lincs_data[lincs_data$Gene_ID %in% common_genes, ]
+    #     bulk_data <- bulk_data[bulk_data$Gene_ID %in% common_genes, ]
+    # }
 
     # Convert data to matrices
     lincs_matrix <- as.matrix(lincs_data[,-1, with=FALSE])
@@ -93,6 +93,11 @@ compute_rrho_enrichment <- function(lincs_data, bulk_data, gene_metadata_file, t
             # Remove NA values before computing quantiles
             ranked_lincs <- ranked_lincs[!is.na(ranked_lincs)]
             ranked_bulk <- ranked_bulk[!is.na(ranked_bulk)]
+
+            if (test == 'landmark') {
+                ranked_lincs <- ranked_lincs[abs(ranked_lincs) >= 1.3]
+                ranked_bulk <- ranked_bulk[abs(ranked_bulk) >= 1.3]
+            }
 
             # ranked_lincs <- ranked_lincs[abs(ranked_lincs) >= 1.3]
             # ranked_bulk <- ranked_bulk[abs(ranked_bulk) >= 1.3]

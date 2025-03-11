@@ -64,8 +64,8 @@ test_modules <- function(norm_data, metadata, module_colors) {
             Covariables = factor(ifelse(Covariables == "None", "No_specific_value", Covariables))
         )
 
-    print("Checking unique values in Group, Sex, and Covariables (after replacement):")
-    print(unique(mME[, c("Group", "Sex", "Covariables")]))
+    # print("Checking unique values in Group, Sex, and Covariables (after replacement):")
+    # print(unique(mME[, c("Group", "Sex", "Covariables")]))
 
     # **New: Perform Wilcoxon tests by comparing Control vs Each Unique (Group, Sex, Covariables) Combination**
     module_stats <- mME %>%
@@ -79,7 +79,7 @@ test_modules <- function(norm_data, metadata, module_colors) {
                 test_values <- mME$eigengene_value[mME$Group == Group[1] & mME$Sex == Sex[1] & mME$Covariables == Covariables[1]]
 
                 if (length(control_values) > 1 && length(test_values) > 1) {
-                    print(paste("Running Wilcoxon for:", unique(module), "| Compared to Control"))  # Debugging
+                    # print(paste("Running Wilcoxon for:", unique(module), "| Compared to Control"))  # Debugging
                     test <- wilcox.test(control_values, test_values)
                     test$p.value
                 } else {
@@ -99,8 +99,6 @@ test_modules <- function(norm_data, metadata, module_colors) {
 
     # Adjust p-values for multiple comparisons
     module_stats$adj_p_value <- p.adjust(module_stats$wilcoxon_p_value, method = "BH")
-    print('stats results')
-    print(head(module_stats))
     # Ensure genes are correctly assigned to modules
     gene_to_module <- data.frame(
         GeneID = colnames(norm_data), 
