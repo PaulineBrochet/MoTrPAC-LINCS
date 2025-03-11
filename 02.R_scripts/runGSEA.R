@@ -51,8 +51,26 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n
         results_list <- lapply(colnames(zscore_matrix), run_fgsea)
     }
 
-    # Combine all results
-    final_results <- bind_rows(results_list)
+    # Remove NULL elements from results_list
+    results_list <- results_list[!sapply(results_list, is.null)]
+
+    # Check if results_list is empty
+    if (length(results_list) == 0) {
+        message("No significant GSEA results found. Writing an empty file.")
+
+        # Create an empty dataframe with column names to ensure fwrite() does not fail
+        final_results <- data.frame(
+            pathway = character(),
+            NES = numeric(),
+            pval = numeric(),
+            padj = numeric(),
+            Condition = character(),
+            Leading_Edge_Genes = character()
+        )
+    } else {
+        # Combine non-null results
+        final_results <- bind_rows(results_list)
+    }
 
     # Save results to file
     fwrite(final_results, output_file, sep = "\t", quote = FALSE, row.names = FALSE)

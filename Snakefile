@@ -81,3 +81,19 @@ rule all:
                zip,
                lincs=[pair[0] for pair in get_pairwise_comparisons()],
                bulk=[pair[1] for pair in get_pairwise_comparisons()])
+
+
+        # WGCNA enrichment
+        #Expand for MoTrPAC & Bulk datasets
+        # expand(
+        #     "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_wilcoxon_results.tsv",
+        #     zip,
+        #     bulk=[pair[0] for pair in get_bulk_gse_mapping()],
+        #     gse=[pair[1] for pair in get_bulk_gse_mapping()]
+        # ),
+
+        # # Expand for LINCS separately
+        # expand(
+        #    "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs}_module_wilcoxon_results.tsv",
+        #     lincs=get_lincs()
+        # )
