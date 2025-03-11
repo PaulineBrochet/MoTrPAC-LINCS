@@ -118,10 +118,26 @@ score_data_file <- snakemake@input[["score_data"]]
 data_type <- snakemake@params[["dataset_type"]]
 
 # Read expression data
-data <- fread(expression_data_file, header = TRUE, sep = "\t", check.names = FALSE)
+if(data_type != 'MoTrPAC'){
+  data <- fread(expression_data_file, header = TRUE, sep = "\t", check.names = FALSE)
+  # Read metadata
+  metadata <- fread(metadata_file, header = TRUE, sep = "\t", check.names = FALSE)
+}
+else{
+  # **For MoTrPAC data, load dataset based on `bulk` wildcard**
+  tissue_name <- paste0("TRNSCRPT_", snakemake@wildcards[["bulk"]], "_NORM_DATA")  
+  print(paste("Loading MoTrPAC dataset:", tissue_name))
 
-# Read metadata
-metadata <- fread(metadata_file, header = TRUE, sep = "\t", check.names = FALSE)
+  data <- get(tissue_name)
+  data$feature <- data$tissue <- data$assay <- NULL
+
+  # Load metadata
+  metadata <- MotrpacRatTraining6moData::PHENO
+  metadata <- unique(metadata[metadata$viallabel %in% colnames(data), c('viallabel', 'group', 'sex')])
+  colnames(metadata) <- c('Sample', 'Group', 'Sex')
+  metadata$Covariables <- rep('None', nrow(metadata))
+  metadata <- metadata[, c('Sample', 'Sex', 'Group', 'Covariables')]
+}
 
 # Read score data
 score_data <- fread(score_data_file, header = TRUE, sep = "\t", check.names = FALSE)
