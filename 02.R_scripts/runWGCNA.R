@@ -56,24 +56,34 @@ test_modules <- function(norm_data, metadata, module_colors) {
         mutate(module = gsub("ME", "", module)) %>%
         filter(module != "grey")  # Exclude grey module
 
-    print("Checking unique values in Group, Sex, and Covariables:")
+    # Replace 'None' values with 'No_specific_value' in Group, Sex, and Covariables
+    mME <- mME %>%
+        mutate(
+            Group = ifelse(Group == "None", "No_specific_value", Group),
+            Sex = ifelse(Sex == "None", "No_specific_value", Sex),
+            Covariables = ifelse(Covariables == "None", "No_specific_value", Covariables)
+        )
+
+    print("Checking unique values in Group, Sex, and Covariables (after replacement):")
     print(unique(mME[, c("Group", "Sex", "Covariables")]))
-    
+
     # Perform Wilcoxon tests per module, considering Group + Sex + Covariables
     module_stats <- mME %>%
         group_by(module, Group, Sex, Covariables) %>%
         summarise(
             wilcoxon_p_value = tryCatch({
+                # Ensure at least two unique values exist
                 if (length(unique(Group)) > 1) {
-                    wilcox.test(eigengene_value ~ Group)$p.value
+                    test <- wilcox.test(eigengene_value ~ Group)
+                    test$p.value
                 } else {
-                    NA
+                    NA  # Not enough values for Wilcoxon test
                 }
             }, error = function(e) NA),
 
             median_diff = tryCatch({
                 if (length(unique(Group)) > 1) {
-                    abs(median(eigengene_value[Group != "Control"]) - median(eigengene_value[Group == "Control"]))
+                    abs(median(eigengene_value[Group != "control"]) - median(eigengene_value[Group == "control"]))
                 } else {
                     NA
                 }
@@ -100,23 +110,6 @@ test_modules <- function(norm_data, metadata, module_colors) {
     return(final_results)
 }
 
-
-
-# Function to compute gene connectivity scores (kIN)
-compute_connectivity <- function(norm_data, module_colors, power) {
-    adj_matrix <- adjacency(norm_data, power = power, type = "signed")
-    TOM <- TOMsimilarity(adj_matrix)
-    connectivity <- intramodularConnectivity(TOM, module_colors)
-
-    connectivity_df <- data.frame(
-        GeneID = colnames(norm_data),  # Ensure GeneID is retained
-        Module = module_colors[colnames(norm_data)],
-        kIN = connectivity$kWithin
-    ) %>%
-    arrange(Module, desc(kIN))  # Sort by module & connectivity
-
-    return(connectivity_df)
-}
 
 
 # Function to extract eigengene values for each sample
