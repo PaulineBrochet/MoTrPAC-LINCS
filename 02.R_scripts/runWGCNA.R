@@ -47,41 +47,59 @@ test_modules <- function(norm_data, metadata, module_colors) {
     MEs <- orderMEs(MEs)
     MEs$Sample <- as.character(rownames(MEs))  # Ensure Sample is character
 
+    # Merge with metadata
     MEs <- left_join(MEs, metadata, by = "Sample")
 
+    # Convert to long format
     mME <- MEs %>%
         pivot_longer(cols = starts_with("ME"), names_to = "module", values_to = "eigengene_value") %>%
         mutate(module = gsub("ME", "", module)) %>%
         filter(module != "grey")  # Exclude grey module
-    print('mME')
-    print(head(mME))
-    # Perform Wilcoxon tests per module and covariable
+
+    print("Checking unique values in Group, Sex, and Covariables:")
+    print(unique(mME[, c("Group", "Sex", "Covariables")]))
+
+    # Perform Wilcoxon tests per module, considering Group + Sex + Covariables
     module_stats <- mME %>%
-        group_by(module, Covariables) %>%
+        group_by(module, Group, Sex, Covariables) %>%
         summarise(
             wilcoxon_p_value = tryCatch({
-                wilcox.test(eigengene_value ~ (Group == "Control"))$p.value
+                if (length(unique(Group)) > 1) {
+                    wilcox.test(eigengene_value ~ Group)$p.value
+                } else {
+                    NA
+                }
             }, error = function(e) NA),
+
             median_diff = tryCatch({
-                abs(median(eigengene_value[Group != "Control"]) - median(eigengene_value[Group == "Control"]))
+                if (length(unique(Group)) > 1) {
+                    abs(median(eigengene_value[Group != "Control"]) - median(eigengene_value[Group == "Control"]))
+                } else {
+                    NA
+                }
             }, error = function(e) NA),
             .groups = "drop"
         )
 
-    # Adjust p-values for multiple testing
+    # Adjust p-values for multiple comparisons
     module_stats$adj_p_value <- p.adjust(module_stats$wilcoxon_p_value, method = "BH")
 
-    # Ensure genes are correctly extracted per module
-    gene_to_module <- data.frame(GeneID = colnames(norm_data), module = module_colors)
+    # Ensure genes are correctly assigned to modules
+    gene_to_module <- data.frame(
+        GeneID = colnames(norm_data), 
+        module = module_colors[colnames(norm_data)]
+    )
+
     gene_lists <- gene_to_module %>%
         group_by(module) %>%
         summarise(Gene_List = paste(GeneID, collapse = ","), .groups = "drop")
 
-    # Merge with module stats
+    # Merge module statistics with gene lists
     final_results <- left_join(module_stats, gene_lists, by = "module")
 
     return(final_results)
 }
+
 
 
 # Function to compute gene connectivity scores (kIN)
@@ -233,8 +251,7 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
     norm_data <- data[, colnames(data) %in% samples]
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
 
-    metadata_filter$Covariables <- paste(metadata$Group, metadata$Sex, metadata$Covariables, sep = '_')
-
+    
     # Select top genes based on quantile threshold
     my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
     if(length(my_samples) > 0){
