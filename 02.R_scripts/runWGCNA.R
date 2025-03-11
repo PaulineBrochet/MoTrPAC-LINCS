@@ -186,9 +186,9 @@ score_data_drug <- data.frame(
     check.names=FALSE
 )
 
-expression_data_file <- "/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/HFL1.csv"
-metadata_file <- "/home/rstudio/00.Data/02.LINCS/02.Metadata/LINCS_metadata.txt"
-score_data_file <- "/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/LINCS_HFL1_zscore.txt"
+# expression_data_file <- "/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/HFL1.csv"
+# metadata_file <- "/home/rstudio/00.Data/02.LINCS/02.Metadata/LINCS_metadata.txt"
+# score_data_file <- "/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/LINCS_HFL1_zscore.txt"
 
 #/home/rstudio/00.Data/02.LINCS/02.Metadata/geneinfo_beta.txt
 
