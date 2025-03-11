@@ -112,6 +112,23 @@ test_modules <- function(norm_data, metadata, module_colors) {
 
 
 
+# Function to compute gene connectivity scores (kIN)
+compute_connectivity <- function(norm_data, module_colors, power) {
+    adj_matrix <- adjacency(norm_data, power = power, type = "signed")
+    TOM <- TOMsimilarity(adj_matrix)
+    connectivity <- intramodularConnectivity(TOM, module_colors)
+
+    connectivity_df <- data.frame(
+        GeneID = colnames(norm_data),  # Ensure GeneID is retained
+        Module = module_colors[colnames(norm_data)],
+        kIN = connectivity$kWithin
+    ) %>%
+    arrange(Module, desc(kIN))  # Sort by module & connectivity
+
+    return(connectivity_df)
+}
+
+
 # Function to extract eigengene values for each sample
 extract_eigengene_values <- function(norm_data, metadata, module_colors) {
     MEs <- moduleEigengenes(norm_data, module_colors)$eigengenes
