@@ -181,7 +181,7 @@ rule compare_gsea:
 
 rule run_WGCNA:
     input:
-        expression_data=lambda wildcards: None if wildcards.gse == "MoTrPAC" else get_expression_path_WGCNA(wildcards, config),
+        expression_data=lambda wildcards: 'MoTrPAC' if wildcards.gse == "MoTrPAC" else get_expression_path_WGCNA(wildcards, config),
         score_data=get_gsea_zscore_path,
         metadata=lambda wildcards: (
             config['path']['data']['LINCS']['metadata'] if wildcards.gse == "LINCS"
