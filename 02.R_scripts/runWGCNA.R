@@ -208,7 +208,13 @@ score_data_drug <- data.frame(
 # **Filter and process each drug separately**
 list_results <- list()
 
+print(head(metadata))
+
+
 for (i in unique(metadata$Group[metadata$Group != 'control'])) {
+    print(head(intersect(metadata$Sample[metadata$Group == i], colnames(data))))
+    print(' ')
+    print(head(colnames(data)))
     norm_data <- data[, colnames(data) %in% metadata$Sample[metadata$Group == i]]
     print(head(norm_data[,1:5]))
     print(" ")
