@@ -235,7 +235,7 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
 
       rownames(norm_data) <- norm_data$Gene_ID
       norm_data$Gene_ID <- NULL
-
+      print(dim(norm_data))
       power <- select_power(norm_data)
       num_threads <- snakemake@threads[[1]]
       wgcna_result <- compute_wgcna(norm_data, power, num_threads)
