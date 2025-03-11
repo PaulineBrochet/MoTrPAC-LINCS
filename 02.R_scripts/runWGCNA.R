@@ -209,7 +209,7 @@ score_data_drug <- data.frame(
 list_results <- list()
 
 for (i in unique(metadata$Group[metadata$Group != 'control'])) {
-    samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample[metadata$Group == i]))
+    samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample[metadata$Group %in% c('control', i)]))
     print(length(samples))
     norm_data <- data[, colnames(data) %in% samples]
     print(class(norm_data))
