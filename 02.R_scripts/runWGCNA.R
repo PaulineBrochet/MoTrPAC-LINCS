@@ -1,5 +1,3 @@
-print('run')
-
 # Load required libraries
 library(WGCNA)
 library(data.table)
@@ -115,13 +113,9 @@ extract_eigengene_values <- function(norm_data, metadata, module_colors) {
 
 # **Run Snakemake Input Parameters**
 expression_data_file <- snakemake@input[["expression_data"]]
-print(expression_data_file)
 metadata_file <- snakemake@input[["metadata"]]
-print(metadata_file)
 score_data_file <- snakemake@input[["score_data"]]
-print(score_data_file)
 data_type <- snakemake@params[["dataset_type"]]
-print(data_type)
 
 # Read expression data
 if(data_type != 'MoTrPAC'){
@@ -144,9 +138,7 @@ if(data_type != 'MoTrPAC'){
   } else {
       metadata <- metadata[metadata$Sample %in% colnames(data),]
   }
-}
-
-else{
+} else{
   # **For MoTrPAC data, load dataset based on `bulk` wildcard**
   tissue_name <- paste0("TRNSCRPT_", snakemake@wildcards[["bulk"]], "_NORM_DATA")  
   print(paste("Loading MoTrPAC dataset:", tissue_name))
