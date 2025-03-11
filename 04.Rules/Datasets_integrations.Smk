@@ -182,8 +182,8 @@ rule compare_gsea:
 
 rule run_WGCNA:
     input:
-        expression_data=lambda wildcards: get_expression_path(wildcards, config),  # Get LINCS, MoTrPAC, or GSE data
-        score_data=get_gsea_zscore_path,  # Get precomputed score data
+        expression_data=lambda wildcards: None if wildcards.gse == "MoTrPAC" else get_expression_path(wildcards, config),
+        score_data=get_gsea_zscore_path,
         metadata=lambda wildcards: (
             config['path']['data']['LINCS']['metadata'] if wildcards.gse == "LINCS"
             else config['path']['data']['Controls']['metadata'] if wildcards.gse != "MoTrPAC"
@@ -200,6 +200,7 @@ rule run_WGCNA:
         dataset_type=lambda wildcards: wildcards.gse
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/run_WGCNA.R"
+
 
 # rule run_WGCNA_MoTrPAC:
 #     input:
