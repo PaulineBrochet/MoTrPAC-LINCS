@@ -45,14 +45,14 @@ compute_wgcna <- function(data, power, n_cores, mergeCutHeight = 0.25) {
 test_modules <- function(norm_data, metadata, module_colors) {
     MEs <- moduleEigengenes(norm_data, module_colors)$eigengenes
     MEs <- orderMEs(MEs)
-    MEs$Sample <- rownames(MEs)
+    MEs$Sample <- as.character(rownames(MEs))  # Ensure Sample is character
+
     MEs <- left_join(MEs, metadata, by = "Sample")
 
-    # Convert to long format
     mME <- MEs %>%
         pivot_longer(cols = starts_with("ME"), names_to = "module", values_to = "eigengene_value") %>%
         mutate(module = gsub("ME", "", module)) %>%
-        filter(module != "grey")  # Exclude unassigned module
+        filter(module != "grey")  # Exclude grey module
 
     # Perform Wilcoxon tests per module and covariable
     module_stats <- mME %>%
@@ -70,8 +70,8 @@ test_modules <- function(norm_data, metadata, module_colors) {
     # Adjust p-values for multiple testing
     module_stats$adj_p_value <- p.adjust(module_stats$wilcoxon_p_value, method = "BH")
 
-    # Add list of genes in each module
-    gene_to_module <- data.frame(GeneID = colnames(norm_data), module = module_colors)
+    # Ensure genes are correctly extracted per module
+    gene_to_module <- data.frame(GeneID = rownames(norm_data), module = module_colors)
     gene_lists <- gene_to_module %>%
         group_by(module) %>%
         summarise(Gene_List = paste(GeneID, collapse = ","), .groups = "drop")
@@ -82,26 +82,32 @@ test_modules <- function(norm_data, metadata, module_colors) {
     return(final_results)
 }
 
+
 # Function to compute gene connectivity scores (kIN)
 compute_connectivity <- function(norm_data, module_colors, power) {
     adj_matrix <- adjacency(norm_data, power = power, type = "signed")
     TOM <- TOMsimilarity(adj_matrix)
     connectivity <- intramodularConnectivity(TOM, module_colors)
-    
+
     connectivity_df <- data.frame(
-        GeneID = rownames(connectivity),
-        Module = module_colors[rownames(connectivity)],
+        GeneID = rownames(norm_data),  # Ensure GeneID is retained
+        Module = module_colors[rownames(norm_data)],
         kIN = connectivity$kWithin
-    ) %>% arrange(Module, desc(kIN))  # Sort by module & connectivity
-    
+    ) %>%
+    arrange(Module, desc(kIN))  # Sort by module & connectivity
+
     return(connectivity_df)
 }
+
 
 # Function to extract eigengene values for each sample
 extract_eigengene_values <- function(norm_data, metadata, module_colors) {
     MEs <- moduleEigengenes(norm_data, module_colors)$eigengenes
     MEs <- orderMEs(MEs)
-    MEs$Sample <- rownames(MEs)
+
+    # Ensure Sample column is character
+    MEs$Sample <- as.character(rownames(MEs))
+
     MEs <- left_join(MEs, metadata, by = "Sample")
 
     eigengene_long <- MEs %>%
@@ -265,6 +271,13 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
 }
 
 # Save results
-fwrite(rbindlist(list_results[['module_results']]), snakemake@output[["module_wilcoxon_results"]], sep = "\t", quote = FALSE)
-fwrite(rbindlist(list_results[['connectivity_results']]), snakemake@output[["module_connectivity"]], sep = "\t", quote = FALSE)
-fwrite(rbindlist(list_results[['eigengene_results']]), snakemake@output[["eigengene_values"]], sep = "\t", quote = FALSE)
+# Save results with column headers
+fwrite(rbindlist(list_results[['module_results']]), snakemake@output[["module_wilcoxon_results"]], 
+       sep = "\t", quote = FALSE, row.names = FALSE, col.names = TRUE)
+
+fwrite(rbindlist(list_results[['connectivity_results']]), snakemake@output[["module_connectivity"]], 
+       sep = "\t", quote = FALSE, row.names = FALSE, col.names = TRUE)
+
+fwrite(rbindlist(list_results[['eigengene_results']]), snakemake@output[["eigengene_values"]], 
+       sep = "\t", quote = FALSE, row.names = FALSE, col.names = TRUE)
+
