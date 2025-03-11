@@ -84,7 +84,7 @@ rule all:
 
 
         # WGCNA enrichment
-        Expand for MoTrPAC & Bulk datasets
+        # Expand for MoTrPAC & Bulk datasets
         expand(
             "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_wilcoxon_results.tsv",
             zip,
