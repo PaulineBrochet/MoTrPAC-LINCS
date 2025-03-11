@@ -80,7 +80,7 @@ rule all:
         expand("/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt",
                zip,
                lincs=[pair[0] for pair in get_pairwise_comparisons()],
-               bulk=[pair[1] for pair in get_pairwise_comparisons()])
+               bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
 
         # WGCNA enrichment
