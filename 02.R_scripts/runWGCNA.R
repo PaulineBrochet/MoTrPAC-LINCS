@@ -67,25 +67,30 @@ test_modules <- function(norm_data, metadata, module_colors) {
     print("Checking unique values in Group, Sex, and Covariables (after replacement):")
     print(unique(mME[, c("Group", "Sex", "Covariables")]))
 
-    # Perform Wilcoxon tests per module, considering Group + Sex + Covariables
+    # **New: Perform Wilcoxon tests by comparing Control vs Each Unique (Group, Sex, Covariables) Combination**
     module_stats <- mME %>%
         group_by(module, Group, Sex, Covariables) %>%
         summarise(
-            sample_counts = n(),  # DEBUG: Count samples in each group
             wilcoxon_p_value = tryCatch({
-                if (length(unique(Group)) > 1) {
-                    print(paste("Running Wilcoxon for module:", unique(module)))  # Debugging
-                    print(table(Group))  # Debugging: Print counts per group
-                    test <- wilcox.test(eigengene_value ~ Group)
-                    test$p.value
+                # Ensure at least two unique groups exist (control + one other)
+                if (length(unique(mME$Group)) > 1 && Group[1] != "control") {
+                    print(paste("Running Wilcoxon for:", unique(module), "| Compared to Control"))  # Debugging
+                    control_values <- mME$eigengene_value[mME$Group == "control"]
+                    test_values <- mME$eigengene_value[mME$Group == Group[1] & mME$Sex == Sex[1] & mME$Covariables == Covariables[1]]
+                    if (length(control_values) > 0 && length(test_values) > 0) {
+                        test <- wilcox.test(control_values, test_values)
+                        test$p.value
+                    } else {
+                        NA
+                    }
                 } else {
                     NA  # Not enough values for Wilcoxon test
                 }
             }, error = function(e) NA),
 
             median_diff = tryCatch({
-                if (length(unique(Group)) > 1) {
-                    abs(median(eigengene_value[Group != "control"]) - median(eigengene_value[Group == "control"]))
+                if (length(unique(mME$Group)) > 1 && Group[1] != "control") {
+                    abs(median(mME$eigengene_value[mME$Group != "control"]) - median(mME$eigengene_value[mME$Group == "control"]))
                 } else {
                     NA
                 }
