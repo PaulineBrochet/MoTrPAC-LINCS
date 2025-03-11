@@ -72,6 +72,8 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n
         final_results <- bind_rows(results_list)
     }
 
+    print(head(final_results)[, 1:5])
+
     # Save results to file
     fwrite(final_results, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
