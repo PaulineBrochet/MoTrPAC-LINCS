@@ -1,7 +1,7 @@
 # Import functions from external Python file
 import sys
 sys.path.append("03.Python_scripts")
-from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons, get_gse_for_bulk, get_zscore_path, get_gsea_zscore_path, get_zscore_path_pvalue, get_expression_path_WGCNA
+from parse_snakemake_inputs import get_expression_path, get_pairwise_comparisons, get_gse_for_bulk, get_zscore_path, get_gsea_zscore_path, get_zscore_path_pvalue
 
 
 rule filter_drug_lincs:
@@ -179,14 +179,29 @@ rule compare_gsea:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/compare_GSEA.R"
 
-rule run_WGCNA:
+rule run_WGCNA_motrpac:
     input:
-        expression_data=lambda wildcards: 'MoTrPAC' if wildcards.gse == "MoTrPAC" else get_expression_path_WGCNA(wildcards, config),
+        score_data=get_gsea_zscore_path,  # Precomputed score data
+        metadata="MoTrPAC"  # No actual metadata file needed
+    output:
+        module_wilcoxon_results="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{bulk}_module_wilcoxon_results.tsv",
+        module_connectivity="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{bulk}_module_connectivity.tsv",
+        eigengene_values="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{bulk}_eigengene_values.tsv"
+    threads: 32
+    params:
+        function_name="perform_wgcna_analysis",
+        dataset_type="MoTrPAC"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/run_WGCNA_motrpac.R"
+
+rule run_WGCNA_other:
+    input:
+        expression_data=lambda wildcards: get_expression_path(wildcards, config),
         score_data=get_gsea_zscore_path,
         metadata=lambda wildcards: (
-            config['path']['data']['LINCS']['metadata'] if wildcards.gse == "LINCS"
-            else config['path']['data']['Controls']['metadata'] if wildcards.gse != "MoTrPAC"
-            else "MoTrPAC"
+            config['path']['data']['LINCS']['metadata']
+            if wildcards.gse == "LINCS"
+            else config['path']['data']['Controls']['metadata']
         ),
         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
     output:
@@ -198,7 +213,7 @@ rule run_WGCNA:
         function_name="perform_wgcna_analysis",
         dataset_type=lambda wildcards: wildcards.gse
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/run_WGCNA.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/run_WGCNA_other.R"
 
 
 rule cluster_drugs_gmm:

@@ -75,34 +75,3 @@ def get_gsea_zscore_path(wildcards):
         return f"/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/LINCS_{wildcards.bulk}_zscore.txt"
     else:
         return f"/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
-
-def get_expression_path_WGCNA(wildcards, config):
-    """
-    Determines the correct file path or dataset reference for LINCS, Bulk, or MoTrPAC dataset expressions.
-    """
-    if wildcards.gse == "MoTrPAC":
-        return "/home/rstudio/00.Data/MoTrPAC_dummy_expression.txt"  # Create a valid placeholder
-    
-    if wildcards.gse == "LINCS":
-        base_path = config['path']['data']['LINCS']['expression_data'].rstrip("/")
-        txt_path = f"{base_path}/{wildcards.bulk}.txt"
-        csv_path = f"{base_path}/{wildcards.bulk}.csv"
-
-        if os.path.exists(csv_path):
-            return csv_path  
-        elif os.path.exists(txt_path):
-            return txt_path
-        else:
-            raise FileNotFoundError(f"Neither {csv_path} nor {txt_path} found for LINCS dataset {wildcards.bulk}")
-
-    else:
-        gse_path = config['path']['data']['Controls']['expression_data'][wildcards.gse]
-        txt_path = f"{gse_path}/{wildcards.bulk}.txt"
-        csv_path = f"{gse_path}/{wildcards.bulk}.csv"
-
-        if os.path.exists(txt_path):
-            return txt_path
-        elif os.path.exists(csv_path):
-            return csv_path
-        else:
-            raise FileNotFoundError(f"Neither {csv_path} nor {txt_path} found in {gse_path} for bulk dataset {wildcards.bulk}")
