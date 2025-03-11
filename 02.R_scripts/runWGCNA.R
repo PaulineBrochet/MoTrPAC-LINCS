@@ -160,7 +160,8 @@ if(data_type != 'MoTrPAC'){
 if(data_type == 'LINCS'){
   gene_metadata <- fread(gene_metadata_file, sep = '\t', header = TRUE)
   gene_metadata$gene_id <- as.character(gene_metadata$gene_id)
-  setnames(gene_metadata, 'rid', 'Gene_ID')
+  setnames(gene_metadata, 'gene_id', 'Gene_ID')
+  setnames(data, 'gene_id', 'Gene_ID')
   data <- merge(data, gene_metadata[, .(Gene_ID, gene_symbol)], by = "Gene_ID", all.x = TRUE)
   data$Gene_ID <- NULL
   colnames(data)[colnames(data) == 'gene_symbol'] <- 'Gene_ID'
