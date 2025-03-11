@@ -3,14 +3,18 @@ library(data.table)
 library(fgsea)
 library(msigdbr)
 library(dplyr)
-library(future.apply)  # For parallel processing
-library(pbmcapply)
+library(pbmcapply)  # For parallel processing with progress bar
 
-perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE) {
-    # Load KEGG and Reactome gene sets **once**
+perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n_threads = 1) {
+    # Load KEGG and Reactome gene sets separately and combine
     message("Loading KEGG and Reactome gene sets...")
-    gene_sets <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = c("CP:KEGG", "CP:REACTOME")) %>%
+    gene_sets_kegg <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:KEGG") %>%
         dplyr::select(gs_name, gene_symbol)
+    gene_sets_reactome <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:REACTOME") %>%
+        dplyr::select(gs_name, gene_symbol)
+
+    # Combine gene sets
+    gene_sets <- bind_rows(gene_sets_kegg, gene_sets_reactome)
 
     # Convert gene sets into a list format for fgsea
     pathway_list <- split(gene_sets$gene_symbol, gene_sets$gs_name)
@@ -18,9 +22,6 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE) {
     # Convert data to matrix (excluding Gene_ID)
     zscore_matrix <- as.matrix(zscore_data[, -1, with = FALSE])
     rownames(zscore_matrix) <- zscore_data$Gene_ID
-
-    # Initialize results list
-    results_list <- list()
 
     # Function to run fgsea for a condition
     run_fgsea <- function(condition) {
@@ -43,10 +44,9 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE) {
         return(fgsea_res)
     }
 
-    # **Parallel Processing (Optional)**
+    # Parallel or sequential execution
     if (parallel) {
-        plan(multisession)  # Enable parallel execution
-        results_list <- future_lapply(colnames(zscore_matrix), run_fgsea)
+        results_list <- pbmclapply(colnames(zscore_matrix), run_fgsea, mc.cores = n_threads)
     } else {
         results_list <- lapply(colnames(zscore_matrix), run_fgsea)
     }
@@ -68,8 +68,5 @@ zscore_data <- zscore_data[zscore_data$Gene_ID %in% gene_list$V1,]
 # Get number of available threads from Snakemake
 num_threads <- snakemake@threads[[1]]
 
-# Enable parallel execution
-plan(multisession, workers = num_threads)
-
 # Run GSEA
-perform_gsea(zscore_data, gene_list, snakemake@output[[1]], parallel = TRUE)
+perform_gsea(zscore_data, gene_list, snakemake@output[[1]], parallel = TRUE, n_threads = num_threads)

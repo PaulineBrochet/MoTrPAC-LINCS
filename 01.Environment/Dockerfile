@@ -55,3 +55,4 @@ RUN pip install --no-cache-dir \
 
 RUN R -e 'install.packages("future.apply")'
 RUN R -e 'install.packages("pbmcapply")'
+RUN R -e 'install.packages("WGCNA")'
