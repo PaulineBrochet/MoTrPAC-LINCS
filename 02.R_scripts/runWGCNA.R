@@ -172,39 +172,39 @@ for (i in unique(metadata$Group)) {
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
     # Select top genes based on quantile threshold
     my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
-    print(head(my_samples))
-    significant_genes <- score_data[, colnames(score_data) %in% my_samples]
-    print(head(significant_genes))
-    gene_list <- c()
-    for (y in 2:ncol(significant_genes)) {
-        cutoff <- quantile(abs(significant_genes[, y]), 0.75)
-        genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= cutoff]
-        gene_list <- unique(c(gene_list, genes))
-    }
+    if(length(my_samples) > 0){
+      significant_genes <- score_data[, colnames(score_data) %in% my_samples]
+      gene_list <- c()
+      for (y in 2:ncol(significant_genes)) {
+          cutoff <- quantile(abs(significant_genes[, y]), 0.75)
+          genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= cutoff]
+          gene_list <- unique(c(gene_list, genes))
+      }
 
-    norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
+      norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
 
-    # Handle duplicated genes
-    if (any(duplicated(norm_data$Gene_ID))) {
-        duplicated_genes <- norm_data$Gene_ID[duplicated(norm_data$Gene_ID) | duplicated(norm_data$Gene_ID, fromLast = TRUE)]
-        unique_data <- norm_data[!(norm_data$Gene_ID %in% duplicated_genes), ]
-        aggregated_data <- norm_data[norm_data$Gene_ID %in% duplicated_genes, lapply(.SD, mean, na.rm = TRUE), by = Gene_ID]
-        norm_data <- rbindlist(list(unique_data, aggregated_data))
-    }
+      # Handle duplicated genes
+      if (any(duplicated(norm_data$Gene_ID))) {
+          duplicated_genes <- norm_data$Gene_ID[duplicated(norm_data$Gene_ID) | duplicated(norm_data$Gene_ID, fromLast = TRUE)]
+          unique_data <- norm_data[!(norm_data$Gene_ID %in% duplicated_genes), ]
+          aggregated_data <- norm_data[norm_data$Gene_ID %in% duplicated_genes, lapply(.SD, mean, na.rm = TRUE), by = Gene_ID]
+          norm_data <- rbindlist(list(unique_data, aggregated_data))
+      }
 
-    rownames(norm_data) <- norm_data$Gene_ID
-    norm_data$Gene_ID <- NULL
+      rownames(norm_data) <- norm_data$Gene_ID
+      norm_data$Gene_ID <- NULL
 
-    power <- select_power(norm_data)
-    num_threads <- snakemake@threads[[1]]
-    wgcna_result <- compute_wgcna(norm_data, power, num_threads)
+      power <- select_power(norm_data)
+      num_threads <- snakemake@threads[[1]]
+      wgcna_result <- compute_wgcna(norm_data, power, num_threads)
 
-    module_colors <- wgcna_result$colors
-    names(module_colors) <- rownames(norm_data)
+      module_colors <- wgcna_result$colors
+      names(module_colors) <- rownames(norm_data)
 
-    list_results[['module_results']][[i]] <- test_modules(norm_data, metadata, module_colors)
-    list_results[['connectivity_results']][[i]] <- compute_connectivity(norm_data, module_colors, power)
-    list_results[['eigengene_results']][[i]] <- extract_eigengene_values(norm_data, metadata, module_colors)
+      list_results[['module_results']][[i]] <- test_modules(norm_data, metadata, module_colors)
+      list_results[['connectivity_results']][[i]] <- compute_connectivity(norm_data, module_colors, power)
+      list_results[['eigengene_results']][[i]] <- extract_eigengene_values(norm_data, metadata, module_colors)
+  }
 }
 
 # Save results
