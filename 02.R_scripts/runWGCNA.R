@@ -53,7 +53,8 @@ test_modules <- function(norm_data, metadata, module_colors) {
         pivot_longer(cols = starts_with("ME"), names_to = "module", values_to = "eigengene_value") %>%
         mutate(module = gsub("ME", "", module)) %>%
         filter(module != "grey")  # Exclude grey module
-
+    print('mME')
+    print(head(mME))
     # Perform Wilcoxon tests per module and covariable
     module_stats <- mME %>%
         group_by(module, Covariables) %>%
@@ -256,6 +257,9 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
       norm_data$Gene_ID <- NULL
       power <- select_power(norm_data)
       num_threads <- snakemake@threads[[1]]
+
+      norm_data <- t(norm_data)
+      
       wgcna_result <- compute_wgcna(norm_data, power, num_threads)
 
       module_colors <- wgcna_result$colors
