@@ -160,7 +160,8 @@ score_data <- fread(score_data_file, header = TRUE, sep = "\t", check.names = FA
 # Extract top genes based on quantile cutoff
 score_data_drug <- data.frame(
     col_names = colnames(score_data),
-    drug = sapply(strsplit(colnames(score_data), "_"), `[`, 1)
+    drug = sapply(strsplit(colnames(score_data), "_"), `[`, 1),
+    check.names=FALSE
 )
 
 # **Filter and process each drug separately**
