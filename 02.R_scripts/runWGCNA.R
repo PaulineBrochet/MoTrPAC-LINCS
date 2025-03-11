@@ -158,12 +158,11 @@ if(data_type != 'MoTrPAC'){
 
 ### Put human orthologous genes
 if(data_type == 'LINCS'){
-  gene_metadata <- fread(gene_metadata_file, sep = '\t', header = TRUE)
-  print(head(gene_metadata))
-  print(head(data[,1:5]))
-  gene_metadata$gene_id <- as.character(gene_metadata$gene_id)
-  setnames(gene_metadata, 'gene_id', 'Gene_ID')
-  setnames(data, 'gene_id', 'Gene_ID')
+  gene_metadata <- data.frame(fread(gene_metadata_file, sep = '\t', header = TRUE))
+  gene_metadata <- gene_metadata[, 1:2]
+  colnames(gene_metadata)[1] <- 'Gene_ID'
+  colnames(data)[1] <- 'Gene_ID'
+  gene_metadata$Gene_ID <- as.character(gene_metadata$Gene_ID)
   data <- merge(data, gene_metadata[, .(Gene_ID, gene_symbol)], by = "Gene_ID", all.x = TRUE)
   data$Gene_ID <- NULL
   colnames(data)[colnames(data) == 'gene_symbol'] <- 'Gene_ID'
