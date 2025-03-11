@@ -56,8 +56,6 @@ test_modules <- function(norm_data, metadata, module_colors) {
         mutate(module = gsub("ME", "", module)) %>%
         filter(module != "grey")  # Exclude grey module
 
-    print("Checking unique values in Group, Sex, and Covariables:")
-    print(unique(mME[, c("Group", "Sex", "Covariables")]))
 
     # Perform Wilcoxon tests per module, considering Group + Sex + Covariables
     module_stats <- mME %>%
@@ -170,7 +168,6 @@ if(data_type != 'MoTrPAC'){
 } else{
   # **For MoTrPAC data, load dataset based on `bulk` wildcard**
   tissue_name <- paste0("TRNSCRPT_", snakemake@wildcards[["bulk"]], "_NORM_DATA")  
-  print(paste("Loading MoTrPAC dataset:", tissue_name))
 
   data <- get(tissue_name)
   data$feature <- data$tissue <- data$assay <- NULL
@@ -285,12 +282,9 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
       module_colors <- wgcna_result$colors
       names(module_colors) <- colnames(norm_data)
 
-      list_results[['module_results']][[i]] <- test_modules(norm_data, metadata_filter, module_colors)
-      print('test module')
+      list_results[['module_results']][[i]] <- test_modules(norm_data, metadata, module_colors)
       list_results[['connectivity_results']][[i]] <- compute_connectivity(norm_data, module_colors, power)
-      print('connectivity_results')
-      list_results[['eigengene_results']][[i]] <- extract_eigengene_values(norm_data, metadata_filter, module_colors)
-      print('eigengene_results')
+      list_results[['eigengene_results']][[i]] <- extract_eigengene_values(norm_data, metadata, module_colors)
   }
 }
 
