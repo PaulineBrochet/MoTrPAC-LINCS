@@ -239,6 +239,7 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
       print('compute wgcna: ok')
 
       module_colors <- wgcna_result$colors
+      print(module_colors)
       names(module_colors) <- rownames(norm_data)
 
       list_results[['module_results']][[i]] <- test_modules(norm_data, metadata, module_colors)
