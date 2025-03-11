@@ -59,9 +59,9 @@ test_modules <- function(norm_data, metadata, module_colors) {
     # Replace 'None' values with 'No_specific_value' in Group, Sex, and Covariables
     mME <- mME %>%
         mutate(
-            Group = ifelse(Group == "None", "No_specific_value", Group),
-            Sex = ifelse(Sex == "None", "No_specific_value", Sex),
-            Covariables = ifelse(Covariables == "None", "No_specific_value", Covariables)
+            Group = factor(ifelse(Group == "None", "No_specific_value", Group)),
+            Sex = factor(ifelse(Sex == "None", "No_specific_value", Sex)),
+            Covariables = factor(ifelse(Covariables == "None", "No_specific_value", Covariables))
         )
 
     print("Checking unique values in Group, Sex, and Covariables (after replacement):")
@@ -71,9 +71,11 @@ test_modules <- function(norm_data, metadata, module_colors) {
     module_stats <- mME %>%
         group_by(module, Group, Sex, Covariables) %>%
         summarise(
+            sample_counts = n(),  # DEBUG: Count samples in each group
             wilcoxon_p_value = tryCatch({
-                # Ensure at least two unique values exist
                 if (length(unique(Group)) > 1) {
+                    print(paste("Running Wilcoxon for module:", unique(module)))  # Debugging
+                    print(table(Group))  # Debugging: Print counts per group
                     test <- wilcox.test(eigengene_value ~ Group)
                     test$p.value
                 } else {
