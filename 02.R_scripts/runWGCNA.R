@@ -159,6 +159,8 @@ if(data_type != 'MoTrPAC'){
 ### Put human orthologous genes
 if(data_type == 'LINCS'){
   gene_metadata <- fread(gene_metadata_file, sep = '\t', header = TRUE)
+  print(head(gene_metadata))
+  print(head(data[,1:5]))
   gene_metadata$gene_id <- as.character(gene_metadata$gene_id)
   setnames(gene_metadata, 'gene_id', 'Gene_ID')
   setnames(data, 'gene_id', 'Gene_ID')
