@@ -170,7 +170,7 @@ for (i in unique(metadata$Group)) {
     norm_data <- data[, colnames(data) %in% metadata$Sample[metadata$Group == i]]
 
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
-    print(head(score_data))
+    print(head(score_data[,1:5]))
     print(colnames(score_data))
     print(head(score_data_drug))
     # Select top genes based on quantile threshold
