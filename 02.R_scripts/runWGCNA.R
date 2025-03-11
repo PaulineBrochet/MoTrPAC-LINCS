@@ -210,7 +210,8 @@ list_results <- list()
 
 for (i in unique(metadata$Group[metadata$Group != 'control'])) {
     norm_data <- data[, colnames(data) %in% metadata$Sample[metadata$Group == i]]
-
+    print(head(norm_data[,1:5]))
+    print(" ")
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
     # Select top genes based on quantile threshold
     my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
@@ -222,9 +223,9 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
           genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= cutoff]
           gene_list <- unique(c(gene_list, genes))
       }
-
+      print(head(gene_list))
       norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
-
+      print(head(norm_data[,1:5]))
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
           duplicated_genes <- norm_data$Gene_ID[duplicated(norm_data$Gene_ID) | duplicated(norm_data$Gene_ID, fromLast = TRUE)]
