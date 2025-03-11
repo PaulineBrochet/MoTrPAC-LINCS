@@ -43,8 +43,8 @@ compute_wgcna <- function(data, power, n_cores, mergeCutHeight = 0.25) {
 test_modules <- function(norm_data, metadata, module_colors) {
     MEs <- moduleEigengenes(norm_data, module_colors)$eigengenes
     MEs <- orderMEs(MEs)
-    MEs$ID <- rownames(MEs)
-    MEs <- left_join(MEs, metadata, by = "ID")
+    MEs$Sample <- rownames(MEs)
+    MEs <- left_join(MEs, metadata, by = "Sample")
 
     # Convert to long format
     mME <- MEs %>%
@@ -99,8 +99,8 @@ compute_connectivity <- function(norm_data, module_colors, power) {
 extract_eigengene_values <- function(norm_data, metadata, module_colors) {
     MEs <- moduleEigengenes(norm_data, module_colors)$eigengenes
     MEs <- orderMEs(MEs)
-    MEs$ID <- rownames(MEs)
-    MEs <- left_join(MEs, metadata, by = "ID")
+    MEs$Sample <- rownames(MEs)
+    MEs <- left_join(MEs, metadata, by = "Sample")
 
     eigengene_long <- MEs %>%
         pivot_longer(cols = starts_with("ME"), names_to = "module", values_to = "eigengene_value") %>%
