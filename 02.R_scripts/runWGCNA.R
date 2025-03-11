@@ -71,26 +71,25 @@ test_modules <- function(norm_data, metadata, module_colors) {
     module_stats <- mME %>%
         group_by(module, Group, Sex, Covariables) %>%
         summarise(
+            sample_counts = n(),  # Count samples per group
+
             wilcoxon_p_value = tryCatch({
-                # Ensure at least two unique groups exist (control + one other)
-                if (length(unique(mME$Group)) > 1 && Group[1] != "control") {
+                # Ensure enough samples exist in both groups
+                control_values <- mME$eigengene_value[mME$Group == "control"]
+                test_values <- mME$eigengene_value[mME$Group == Group[1] & mME$Sex == Sex[1] & mME$Covariables == Covariables[1]]
+
+                if (length(control_values) > 1 && length(test_values) > 1) {
                     print(paste("Running Wilcoxon for:", unique(module), "| Compared to Control"))  # Debugging
-                    control_values <- mME$eigengene_value[mME$Group == "control"]
-                    test_values <- mME$eigengene_value[mME$Group == Group[1] & mME$Sex == Sex[1] & mME$Covariables == Covariables[1]]
-                    if (length(control_values) > 0 && length(test_values) > 0) {
-                        test <- wilcox.test(control_values, test_values)
-                        test$p.value
-                    } else {
-                        NA
-                    }
+                    test <- wilcox.test(control_values, test_values)
+                    test$p.value
                 } else {
-                    NA  # Not enough values for Wilcoxon test
+                    NA
                 }
             }, error = function(e) NA),
 
             median_diff = tryCatch({
-                if (length(unique(mME$Group)) > 1 && Group[1] != "control") {
-                    abs(median(mME$eigengene_value[mME$Group != "control"]) - median(mME$eigengene_value[mME$Group == "control"]))
+                if (length(control_values) > 1 && length(test_values) > 1) {
+                    abs(median(test_values) - median(control_values))
                 } else {
                     NA
                 }
@@ -100,7 +99,8 @@ test_modules <- function(norm_data, metadata, module_colors) {
 
     # Adjust p-values for multiple comparisons
     module_stats$adj_p_value <- p.adjust(module_stats$wilcoxon_p_value, method = "BH")
-
+    print('stats results')
+    print(head(module_stats))
     # Ensure genes are correctly assigned to modules
     gene_to_module <- data.frame(
         GeneID = colnames(norm_data), 
