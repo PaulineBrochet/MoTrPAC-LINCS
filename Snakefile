@@ -58,44 +58,44 @@ rule all:
         # Pairwise correlation results for landmark genes pvalue ranking
 
         # Continue here
-        # expand("/home/rstudio/02.Results/02.Rank_tests/04.Landmark_genes_pvalue/{lincs}_{bulk}_rrho.txt",
-        #        zip,
-        #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
-        #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
+        expand("/home/rstudio/02.Results/02.Rank_tests/04.Landmark_genes_pvalue/{lincs}_{bulk}_rrho.txt",
+               zip,
+               lincs=[pair[0] for pair in get_pairwise_comparisons()],
+               bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
-        # # GSEA enrichment
-        # #Expand for MoTrPAC & Bulk datasets
-        # expand(
-        #     "/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/{gse}_{bulk}_gsea_results.txt",
-        #     zip,
-        #     bulk=[pair[0] for pair in get_bulk_gse_mapping()],
-        #     gse=[pair[1] for pair in get_bulk_gse_mapping()]
-        # ),
+        # GSEA enrichment
+        #Expand for MoTrPAC & Bulk datasets
+        expand(
+            "/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/{gse}_{bulk}_gsea_results.txt",
+            zip,
+            bulk=[pair[0] for pair in get_bulk_gse_mapping()],
+            gse=[pair[1] for pair in get_bulk_gse_mapping()]
+        ),
 
-        # # Expand for LINCS separately
-        # expand(
-        #     "/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs}_gsea_results.txt",
-        #     lincs=get_lincs()
-        # ),
+        # Expand for LINCS separately
+        expand(
+            "/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs}_gsea_results.txt",
+            lincs=get_lincs()
+        ),
 
-        # # Compare GSEA results
-        # expand("/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt",
-        #        zip,
-        #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
-        #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
+        # Compare GSEA results
+        expand("/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt",
+               zip,
+               lincs=[pair[0] for pair in get_pairwise_comparisons()],
+               bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
 
-        # # WGCNA enrichment
-        # # Expand for MoTrPAC & Bulk datasets
-        # expand(
-        #     "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_wilcoxon_results.tsv",
-        #     zip,
-        #     bulk=[pair[0] for pair in get_bulk_gse_mapping()],
-        #     gse=[pair[1] for pair in get_bulk_gse_mapping()]
-        # ),
+        # WGCNA enrichment
+        # Expand for MoTrPAC & Bulk datasets
+        expand(
+            "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_wilcoxon_results.tsv",
+            zip,
+            bulk=[pair[0] for pair in get_bulk_gse_mapping()],
+            gse=[pair[1] for pair in get_bulk_gse_mapping()]
+        ),
 
-        # # Expand for LINCS separately
-        # expand(
-        #    "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs}_module_wilcoxon_results.tsv",
-        #     lincs=get_lincs()
-        # )
+        # Expand for LINCS separately
+        expand(
+           "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs}_module_wilcoxon_results.tsv",
+            lincs=get_lincs()
+        )
