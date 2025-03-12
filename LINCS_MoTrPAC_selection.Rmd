@@ -967,7 +967,7 @@ print(paste('A total of ', length(unique(final_associations$cell_iname)), ' will
 
 ```{r, message = FALSE, warnings = FALSE}
 metadata_compounds <- data.frame(fread('../00.Data/02.LINCS/03.Metadata/instinfo_beta.txt', sep = '\t', header = TRUE))
-metadata_compounds_selected <- metadata_compounds[metadata_compounds$cell_iname %in% unique(final_associations$cell_iname),]
+metadata_compounds_selected <- metadata_compounds[metadata_compounds$cell_iname %in% unique(final_associations$cell_iname) & metadata_compounds$pert_type == 'trt_cp',]
 ```
 
 ```{r, message = FALSE, warnings = FALSE, fig.width=10}
@@ -1024,6 +1024,64 @@ p <- ggplot(dataPlot2, aes(x = Sex, y = cell_iname, color = Confidence, size = N
 # Display the plot
 plot(p)
 ```
+
+```{r}
+metadata_compounds_selected <- left_join(metadata_compounds_selected, dataPlot)
+stats_cell_lines_compounds <- data.frame()
+for(i in unique(metadata_compounds_selected$Tissue)){
+  data <- metadata_compounds_selected[metadata_compounds_selected$Tissue == i,]
+  tmp <- data.frame(Tissue = i, Nb_compounds = length(unique(data$pert_id))-1)
+  stats_cell_lines_compounds <- rbind(stats_cell_lines_compounds, tmp)
+}
+
+suppressWarnings(dataPlot2 <- left_join(dataPlot, stats_cell_lines_compounds))
+```
+
+
+```{r}
+library(ggplot2)
+library(dplyr)
+
+
+# Summarize data for stacked bars (count per Tissue, Sex, and Confidence)
+plot_data <- dataPlot2 %>%
+  group_by(Tissue, Sex, Confidence) %>%
+  summarise(Count = n(), .groups = "drop")
+
+# Summarize data for labels (one Nb_compounds per Tissue, avoiding duplicates)
+label_data <- dataPlot2 %>%
+  group_by(Tissue) %>%
+  summarise(Total_Count = sum(n()), Nb_compounds = max(Nb_compounds), .groups = "drop")
+
+dataPlot$Confidence <- factor(dataPlot$Confidence, levels = c("Low confidence", "Moderate confidence", "High confidence"))
+# Create the stacked bar plot with facet by Tissue
+p <- ggplot(plot_data, aes(x = Sex, y = Count, fill = Confidence)) +
+  geom_bar(stat = "identity") +
+  facet_wrap(~Tissue, nrow = 2) +  # Facet by Tissue
+  geom_text(data = label_data, aes(x = 1.5, y = (Total_Count/2) + 1, label = Nb_compounds), 
+            inherit.aes = FALSE, size = 4, vjust = 0) +  # Dynamically position text
+  scale_y_continuous(expand = expansion(mult = c(0.1, 0.15))) +  # Add more space above bars
+  theme_minimal() +
+ scale_fill_manual(values = c("High confidence" = "darkred", 
+                               "Low confidence" = "#ec7a1c", 
+                               "Moderate confidence" = "#9b806e")) +  # Custom fill colors
+  theme(
+    strip.text = element_text(margin = margin(b = 10)),  # Moves facet titles up
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 10)  # Rotate x-axis labels for readability
+    #panel.border = element_rect(color = "black", fill = NA, linewidth =0.5)  # Adds border around facets
+  ) +
+  labs(x = '',
+       y = "Number of cells")
+
+plot(p)
+
+ggsave('../03.Exploration/Control_merge_plot.svg', p, device = "svg", width = 8, height = 5)
+```
+
+
+
+
+
 
 
 ```{r, message = FALSE, warnings = FALSE, fig.height = 10, fig.width = 6}
