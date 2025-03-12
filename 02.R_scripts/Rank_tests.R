@@ -9,7 +9,7 @@ test_overlap_significance <- function(total_genes, list1_size, list2_size, overl
     }
     
     # Ensure that overlap_size is not greater than either list
-    overlap_size <- min(overlap_size, list1_size, list2_size)
+    # overlap_size <- min(overlap_size, list1_size, list2_size)
 
     # Construct contingency table
     contingency_table <- matrix(c(
@@ -86,8 +86,8 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
     p_all <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_all))
     p_up <- test_overlap_significance(total_genes, length(lincs_up), length(bulk_up), length(overlap_up))
     p_down <- test_overlap_significance(total_genes, length(lincs_down), length(bulk_down), length(overlap_down))
-    p_opposite_up_bulk <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_opposite_up_bulk))
-    p_opposite_down_bulk <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_opposite_down_bulk))
+    p_opposite_up_bulk <- test_overlap_significance(total_genes, length(lincs_down), length(bulk_up), length(overlap_opposite_up_bulk))
+    p_opposite_down_bulk <- test_overlap_significance(total_genes, length(lincs_up), length(bulk_down), length(overlap_opposite_down_bulk))
 
     # Determine relationship label
     relationship <- "No Significance"
