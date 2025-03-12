@@ -79,8 +79,14 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
 
     # Determine relationship label
     relationship <- "No Significance"
-    if (p_up < 0.05 | p_down < 0.05) relationship <- "Similar"
-    if (p_opposite_up_bulk < 0.05 | p_opposite_down_bulk < 0.05) relationship <- "Opposite"
+    if ((!is.na(p_up) && p_up < 0.05) | (!is.na(p_down) && p_down < 0.05)) {
+        relationship <- "Similar"
+    }
+    if ((!is.na(p_opposite_up_bulk) && p_opposite_up_bulk < 0.05) | 
+        (!is.na(p_opposite_down_bulk) && p_opposite_down_bulk < 0.05)) {
+        relationship <- "Opposite"
+    }
+
 
     # Return result as a data.table
     return(data.table(
