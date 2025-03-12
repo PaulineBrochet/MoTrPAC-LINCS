@@ -40,7 +40,9 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
 
     # Identify DE genes (|score| > 1.3)
     lincs_de <- names(lincs_scores[abs(lincs_scores) > 1.3])
+    print(length(lincs_de))
     bulk_de <- names(bulk_scores[abs(bulk_scores) > 1.3])
+    print(length(lincs_de))
 
     # Skip if no DE genes in either dataset
     if (length(lincs_de) == 0 || length(bulk_de) == 0) return(data.table(
@@ -79,7 +81,7 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
     print(' ')
     # Perform Fisher's exact tests
     total_genes <- length(common_genes)
-    print(length(total_genes))
+    print(total_genes)
     print(' ')
     p_all <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_all))
     p_up <- test_overlap_significance(total_genes, length(lincs_up), length(bulk_up), length(overlap_up))
