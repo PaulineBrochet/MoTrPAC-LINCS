@@ -34,6 +34,7 @@ test_overlap_significance <- function(total_genes, list1_size, list2_size, overl
 compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bulk_condition) {
     # All genes (universe)
     common_genes <- intersect(names(lincs_scores), names(bulk_scores))
+    print(head(common_genes))
     lincs_scores <- lincs_scores[common_genes]
     bulk_scores <- bulk_scores[common_genes]
 
