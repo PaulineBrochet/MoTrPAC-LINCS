@@ -59,16 +59,23 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
     # Define gene sets
     lincs_up <- names(lincs_scores[lincs_scores > 1.3])
     bulk_up <- names(bulk_scores[bulk_scores > 1.3])
+    print(length(bulk_up))
     lincs_down <- names(lincs_scores[lincs_scores < -1.3])
     bulk_down <- names(bulk_scores[bulk_scores < -1.3])
+    print(length(bulk_down))
     
     overlap_all <- intersect(lincs_de, bulk_de)
+    print(length(overlap_all))
     overlap_up <- intersect(lincs_up, bulk_up)
+    print(length(overlap_up))
     overlap_down <- intersect(lincs_down, bulk_down)
+    print(length(overlap_down))
     overlap_opposite_up_bulk <- intersect(lincs_down, bulk_up)
+    print(length(overlap_opposite_up_bulk))
     overlap_opposite_down_bulk <- intersect(lincs_up, bulk_down)
+    print(length(overlap_opposite_down_bulk))
 
-
+    print(' ')
     # Perform Fisher's exact tests
     total_genes <- length(common_genes)
     p_all <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_all))
