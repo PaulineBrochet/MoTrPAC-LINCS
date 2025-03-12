@@ -78,6 +78,8 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
     print(' ')
     # Perform Fisher's exact tests
     total_genes <- length(common_genes)
+    print(length(total_genes))
+    print(' ')
     p_all <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_all))
     p_up <- test_overlap_significance(total_genes, length(lincs_up), length(bulk_up), length(overlap_up))
     p_down <- test_overlap_significance(total_genes, length(lincs_down), length(bulk_down), length(overlap_down))
