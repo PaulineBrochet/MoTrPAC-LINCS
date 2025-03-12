@@ -77,9 +77,18 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
 
 # Main function to compare all condition pairs
 compute_pairwise_tests <- function(lincs_data, bulk_data, output_file) {
-    # Extract column names excluding Gene_ID
-    lincs_conditions <- setdiff(names(lincs_data), "Gene_ID")
-    bulk_conditions <- setdiff(names(bulk_data), "Gene_ID")
+    lincs_conditions <- colnames(lincs_data)[2:ncol(lincs_data)]
+    bulk_conditions <- colnames(bulk_data)[2:ncol(bulk_data)]
+    # Convert data tables into named lists of conditions (each condition as a named vector of gene scores)
+    lincs_list <- lapply(lincs_conditions, function(cond) {
+        setNames(lincs_data[[cond]], lincs_data$Gene_ID)
+    })
+    names(lincs_list) <- lincs_conditions
+
+    bulk_list <- lapply(bulk_conditions, function(cond) {
+        setNames(bulk_data[[cond]], bulk_data$Gene_ID)
+    })
+    names(bulk_list) <- bulk_conditions
 
     # Convert to named lists (for easier access)
     lincs_list <- split(lincs_data[, -1, with = FALSE], by = "Gene_ID")
