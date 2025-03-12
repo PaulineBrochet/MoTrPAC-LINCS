@@ -34,15 +34,17 @@ test_overlap_significance <- function(total_genes, list1_size, list2_size, overl
 compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bulk_condition) {
     # All genes (universe)
     common_genes <- intersect(names(lincs_scores), names(bulk_scores))
-    print(head(common_genes))
     lincs_scores <- lincs_scores[common_genes]
     bulk_scores <- bulk_scores[common_genes]
 
     # Identify DE genes (|score| > 1.3)
-    lincs_de <- names(lincs_scores[abs(lincs_scores) > 1.3])
-    print(length(lincs_de))
-    bulk_de <- names(bulk_scores[abs(bulk_scores) > 1.3])
-    print(length(bulk_de))
+    # lincs_de <- names(lincs_scores[abs(lincs_scores) > 1.3])
+    # bulk_de <- names(bulk_scores[abs(bulk_scores) > 1.3])
+
+    zscore_threshold <- quantile(abs(c(lincs_scores, bulk_scores)), probs = 0.75)  # Use 75th percentile instead of fixed 1.3
+    lincs_de <- names(lincs_scores[abs(lincs_scores) > zscore_threshold])
+    bulk_de <- names(bulk_scores[abs(bulk_scores) > zscore_threshold])
+
 
     # Skip if no DE genes in either dataset
     if (length(lincs_de) == 0 || length(bulk_de) == 0) return(data.table(
@@ -62,27 +64,17 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
     # Define gene sets
     lincs_up <- names(lincs_scores[lincs_scores > 1.3])
     bulk_up <- names(bulk_scores[bulk_scores > 1.3])
-    print(length(bulk_up))
     lincs_down <- names(lincs_scores[lincs_scores < -1.3])
     bulk_down <- names(bulk_scores[bulk_scores < -1.3])
-    print(length(bulk_down))
     
     overlap_all <- intersect(lincs_de, bulk_de)
-    print(length(overlap_all))
     overlap_up <- intersect(lincs_up, bulk_up)
-    print(length(overlap_up))
     overlap_down <- intersect(lincs_down, bulk_down)
-    print(length(overlap_down))
     overlap_opposite_up_bulk <- intersect(lincs_down, bulk_up)
-    print(length(overlap_opposite_up_bulk))
     overlap_opposite_down_bulk <- intersect(lincs_up, bulk_down)
-    print(length(overlap_opposite_down_bulk))
 
-    print(' ')
     # Perform Fisher's exact tests
     total_genes <- length(common_genes)
-    print(total_genes)
-    print(' ')
     p_all <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_all))
     p_up <- test_overlap_significance(total_genes, length(lincs_up), length(bulk_up), length(overlap_up))
     p_down <- test_overlap_significance(total_genes, length(lincs_down), length(bulk_down), length(overlap_down))
