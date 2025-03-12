@@ -113,7 +113,7 @@ rule compute_rrho_test_correlation_all_genes_pvalue:
         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
     output:
         "/home/rstudio/02.Results/02.Rank_tests/03.All_genes_pvalue/{lincs}_{bulk}_rrho.txt"
-    threads: 1
+    threads: 5
     params:
         function_name="compute_rrho_enrichment",
         test_to_do="All_genes"
