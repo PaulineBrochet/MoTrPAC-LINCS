@@ -35,7 +35,7 @@ rule all:
 
         # Process MoTrPAC tissues independently
         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 
-               motrpac=get_motrpac_tissues())
+               motrpac=get_motrpac_tissues()),
 
         # Pairwise correlation results for all genes
         # expand("/home/rstudio/02.Results/02.Rank_tests/01.All_genes/{lincs}_{bulk}_rrho.txt",
