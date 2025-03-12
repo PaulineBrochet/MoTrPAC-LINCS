@@ -50,10 +50,10 @@ rule all:
         #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
         # Pairwise correlation results for all genes pvalue ranking
-        expand("/home/rstudio/02.Results/02.Rank_tests/03.All_genes_pvalue/{lincs}_{bulk}_rrho.txt",
-               zip,
-               lincs=[pair[0] for pair in get_pairwise_comparisons()],
-               bulk=[pair[1] for pair in get_pairwise_comparisons()]),
+        # expand("/home/rstudio/02.Results/02.Rank_tests/03.All_genes_pvalue/{lincs}_{bulk}_rrho.txt",
+        #        zip,
+        #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
+        #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
         # Pairwise correlation results for landmark genes pvalue ranking
         expand("/home/rstudio/02.Results/02.Rank_tests/04.Landmark_genes_pvalue/{lincs}_{bulk}_rrho.txt",
