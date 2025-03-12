@@ -42,7 +42,7 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
     lincs_de <- names(lincs_scores[abs(lincs_scores) > 1.3])
     print(length(lincs_de))
     bulk_de <- names(bulk_scores[abs(bulk_scores) > 1.3])
-    print(length(lincs_de))
+    print(length(bulk_de))
 
     # Skip if no DE genes in either dataset
     if (length(lincs_de) == 0 || length(bulk_de) == 0) return(data.table(
