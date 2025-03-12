@@ -161,7 +161,7 @@ rule gsea_analysis:
         gene_list="/home/rstudio/02.Results/03.Biological_processes/Common_Genes_MoTrPAC.txt"
     output:
         results="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/{gse}_{bulk}_gsea_results.txt"
-    threads: 14
+    threads: 4
     params:
         function_name="perform_gsea"
     script:
