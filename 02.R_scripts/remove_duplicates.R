@@ -5,6 +5,11 @@ remove_duplicate_genes <- function(input_file, output_file) {
     # Read input file
     data <- fread(input_file, sep = "\t", header = TRUE)
 
+    data[, (2:ncol(data)) := lapply(.SD, function(score) {
+        pvalues <- 1 - abs(score)  # Recover p-values
+        padj <- p.adjust(pvalues, method = 'BH')  # Adjust p-values using BH correction
+        sign(score) * -log10(padj)  # Compute transformed values
+    }), .SDcols = 2:ncol(data)]  # Apply only to columns 2 and onward
     # Check if Gene_ID exists
     if (!"Gene_ID" %in% colnames(data)) {
         stop(paste("Error: 'Gene_ID' column not found in", input_file))
