@@ -3,14 +3,32 @@ library(parallel)
 
 # Function to perform Fisher's Exact Test
 test_overlap_significance <- function(total_genes, list1_size, list2_size, overlap_size) {
-    fisher_test <- fisher.test(matrix(c(
-        overlap_size,                 
-        list1_size - overlap_size,     
+    # Ensure values are non-negative and valid
+    if (total_genes <= 0 || list1_size < 0 || list2_size < 0 || overlap_size < 0) {
+        return(NA)  # Return NA if values are invalid
+    }
+    
+    # Ensure that overlap_size is not greater than either list
+    overlap_size <- min(overlap_size, list1_size, list2_size)
+
+    # Construct contingency table
+    contingency_table <- matrix(c(
+        overlap_size,                
+        list1_size - overlap_size,    
         list2_size - overlap_size,    
-        total_genes - list1_size - list2_size + overlap_size  
-    ), nrow = 2, byrow = TRUE))
+        total_genes - list1_size - list2_size + overlap_size
+    ), nrow = 2, byrow = TRUE)
+    
+    # Ensure all values are non-negative and finite
+    if (any(contingency_table < 0 | is.na(contingency_table) | is.infinite(contingency_table))) {
+        return(NA)  # Avoid crashing due to invalid inputs
+    }
+    
+    # Perform Fisher's exact test
+    fisher_test <- fisher.test(contingency_table)
     return(fisher_test$p.value)
 }
+
 
 # Function to compute overlap significance for a given pair of conditions
 compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bulk_condition) {
@@ -30,7 +48,8 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
     Pvalue_All = numeric(),
     Pvalue_Up = numeric(),
     Pvalue_Down = numeric(),
-    Pvalue_Opposite = numeric(),
+    Pvalue_Opposite_Up_Bulk =  numeric(),
+    Pvalue_Opposite_Down_Bulk =  numeric(),
     Relationship = character(),
     Nb_LINCS_DE = integer(),
     Nb_Bulk_DE = integer(),
@@ -46,19 +65,22 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
     overlap_all <- intersect(lincs_de, bulk_de)
     overlap_up <- intersect(lincs_up, bulk_up)
     overlap_down <- intersect(lincs_down, bulk_down)
-    overlap_opposite <- unique(c(intersect(lincs_up, bulk_down), intersect(lincs_down, bulk_up)))
+    overlap_opposite_up_bulk <- intersect(lincs_down, bulk_up)
+    overlap_opposite_down_bulk <- intersect(lincs_up, bulk_down)
+
 
     # Perform Fisher's exact tests
     total_genes <- length(common_genes)
     p_all <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_all))
     p_up <- test_overlap_significance(total_genes, length(lincs_up), length(bulk_up), length(overlap_up))
     p_down <- test_overlap_significance(total_genes, length(lincs_down), length(bulk_down), length(overlap_down))
-    p_opposite <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_opposite))
+    p_opposite_up_bulk <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_opposite_up_bulk))
+    p_opposite_down_bulk <- test_overlap_significance(total_genes, length(lincs_de), length(bulk_de), length(overlap_opposite_down_bulk))
 
     # Determine relationship label
     relationship <- "No Significance"
     if (p_up < 0.05 | p_down < 0.05) relationship <- "Similar"
-    if (p_opposite < 0.05) relationship <- "Opposite"
+    if (p_opposite_up_bulk < 0.05 | p_opposite_down_bulk < 0.05) relationship <- "Opposite"
 
     # Return result as a data.table
     return(data.table(
@@ -67,7 +89,8 @@ compute_overlap_tests <- function(lincs_scores, bulk_scores, lincs_condition, bu
         Pvalue_All = p_all,
         Pvalue_Up = p_up,
         Pvalue_Down = p_down,
-        Pvalue_Opposite = p_opposite,
+        Pvalue_Opposite_Up_Bulk = p_opposite_up_bulk,
+        Pvalue_Opposite_Down_Bulk = p_opposite_down_bulk,
         Relationship = relationship,
         Nb_LINCS_DE = length(lincs_de),
         Nb_Bulk_DE = length(bulk_de),
