@@ -90,10 +90,6 @@ compute_pairwise_tests <- function(lincs_data, bulk_data, output_file) {
     })
     names(bulk_list) <- bulk_conditions
 
-    # Convert to named lists (for easier access)
-    lincs_list <- split(lincs_data[, -1, with = FALSE], by = "Gene_ID")
-    bulk_list <- split(bulk_data[, -1, with = FALSE], by = "Gene_ID")
-
     # Create all possible pairwise condition comparisons
     condition_pairs <- expand.grid(lincs_conditions, bulk_conditions, stringsAsFactors = FALSE)
 
