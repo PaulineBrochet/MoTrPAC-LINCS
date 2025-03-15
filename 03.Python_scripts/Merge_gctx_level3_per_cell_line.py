@@ -31,46 +31,46 @@ base_gctx_path = os.path.join(gctx_folder, base_gctx_file)
 # List all other GCTX files
 gctx_files = sorted([f for f in os.listdir(gctx_folder) if f.endswith(".gctx") and f != base_gctx_file])
 
-# **Step 1: Process the Control Data (once for all cell lines)**
-if os.path.exists(base_gctx_path):
-    print(f"Processing the control file {base_gctx_file}...")
+# # **Step 1: Process the Control Data (once for all cell lines)**
+# if os.path.exists(base_gctx_path):
+#     print(f"Processing the control file {base_gctx_file}...")
 
-    # Load the control GCTX file
-    gct_object = parse(base_gctx_path, rid=None, cid=None, make_multiindex=False)
-    base_data = gct_object.data_df  # Gene expression data
+#     # Load the control GCTX file
+#     gct_object = parse(base_gctx_path, rid=None, cid=None, make_multiindex=False)
+#     base_data = gct_object.data_df  # Gene expression data
 
-    # **Ensure Gene IDs (rid) are Always Strings**
-    base_data.index = base_data.index.astype(str)
+#     # **Ensure Gene IDs (rid) are Always Strings**
+#     base_data.index = base_data.index.astype(str)
 
-    # **Step 1a: Save Control Data Per Cell Line**
-    for cell_line in target_cell_lines:
-        # Check if control data already exists
-        control_output_file = os.path.join(output_folder, f"{cell_line}_control.csv")
+#     # **Step 1a: Save Control Data Per Cell Line**
+#     for cell_line in target_cell_lines:
+#         # Check if control data already exists
+#         control_output_file = os.path.join(output_folder, f"{cell_line}_control.csv")
         
-        if os.path.exists(control_output_file):
-            print(f"⚠️ Control data already exists for {cell_line}. Skipping...\n")
-            continue
+#         if os.path.exists(control_output_file):
+#             print(f"⚠️ Control data already exists for {cell_line}. Skipping...\n")
+#             continue
 
-        # Filter metadata for the current cell line and qc_pass = 1
-        cell_metadata = metadata[(metadata["cell_mfc_name"] == cell_line) & (metadata["qc_pass"] == 1)]
-        sample_ids = cell_metadata["sample_id"].astype(str).tolist()
+#         # Filter metadata for the current cell line and qc_pass = 1
+#         cell_metadata = metadata[(metadata["cell_mfc_name"] == cell_line) & (metadata["qc_pass"] == 1)]
+#         sample_ids = cell_metadata["sample_id"].astype(str).tolist()
 
-        # Skip if no samples exist for this cell line
-        if len(sample_ids) == 0:
-            print(f"⚠️ No samples found for {cell_line}. Skipping...")
-            continue
+#         # Skip if no samples exist for this cell line
+#         if len(sample_ids) == 0:
+#             print(f"⚠️ No samples found for {cell_line}. Skipping...")
+#             continue
 
-        # Filter the base data to only include the columns (samples) for the current cell line
-        matching_sample_ids = [s for s in sample_ids if s in base_data.columns]
-        filtered_base_data = base_data[matching_sample_ids]  # Keep only matching samples
+#         # Filter the base data to only include the columns (samples) for the current cell line
+#         matching_sample_ids = [s for s in sample_ids if s in base_data.columns]
+#         filtered_base_data = base_data[matching_sample_ids]  # Keep only matching samples
 
-        # Save the control data for this cell line
-        filtered_base_data.to_csv(control_output_file)
-        print(f"✅ Control dataset saved for {cell_line}.\n")
+#         # Save the control data for this cell line
+#         filtered_base_data.to_csv(control_output_file)
+#         print(f"✅ Control dataset saved for {cell_line}.\n")
 
-else:
-    print(f"❌ Error: Base control file {base_gctx_file} not found!")
-    exit()
+# else:
+#     print(f"❌ Error: Base control file {base_gctx_file} not found!")
+#     exit()
 
 # **Step 2: Process Additional GCTX Files and Save Case Data**
 for gctx_file in gctx_files:
@@ -98,29 +98,15 @@ for gctx_file in gctx_files:
             continue
         
         # Ensure both dataframes are sorted by the gene names (index)
-        control_data = pd.read_csv(control_file, index_col=0)
-        control_data = control_data.sort_index()
         new_data = new_data.sort_index()
-
-        # **Filter the new data to only include the genes (rows) that exist in both control and new data**
-        common_genes = control_data.index.intersection(new_data.index)
-        print(f"⚠️ Found {len(common_genes)} common genes for cell line {cell_line}.")
-        
-        # Check if there are common genes to process
-        if len(common_genes) == 0:
-            print(f"⚠️ No common genes found for {cell_line}. Skipping saving case data.")
-            continue
-
-        # Filter both dataframes to keep only the common genes
-        filtered_new_data = new_data.loc[common_genes]
 
         # Save the case data for this cell line
         case_output_file = os.path.join(output_folder, f"{cell_line}_case.csv")
-        filtered_new_data.to_csv(case_output_file)
+        new_data.to_csv(case_output_file)
         print(f"✅ Case dataset saved for {cell_line}.\n")
 
         # Free memory
-        del filtered_new_data
+        del new_data
         gc.collect()
 
 # **Step 3: Merge Control and Case Data**
