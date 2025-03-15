@@ -82,8 +82,6 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
     
       if (length(control_samples) > 1) {  # Avoid empty selection
         # Combine control and test samples
-        print(i)
-        print(class(i))
         test_data <- data[, c(control_samples, samples_cols)]
         conditions_to_keep <- c(conditions_to_keep, i)
         # Run Wilcoxon test for each gene (row) in the data
@@ -111,11 +109,6 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   # Convert the result into a data frame and handle naming
   pvalue_data <- as.data.frame(pvalue_data, check.names = FALSE)
   colnames(pvalue_data) <- pvalue_list$condition
-  print(head(conditions_to_keep))
-  print(class(conditions_to_keep))
-  print(length(conditions_to_keep))
-  print(class(pvalue_data))
-  print(dim(pvalue_data))
   # Print the first few rows of the p-value matrix for verification
   print('pvalue_data')
   print(head(pvalue_data[, 1:5]))
