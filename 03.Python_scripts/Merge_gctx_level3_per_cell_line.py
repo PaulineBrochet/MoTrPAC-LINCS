@@ -103,14 +103,12 @@ for gctx_file in gctx_files:
         common_genes = control_data.index.intersection(new_data.index)
         filtered_new_data = new_data.loc[common_genes]  # Keep only matching genes (rows)
 
-        # Ensure that the columns in both control and new data match by sample IDs
-        cell_metadata = metadata[(metadata["cell_mfc_name"] == cell_line) & (metadata["qc_pass"] == 1)]
-        sample_ids = cell_metadata["sample_id"].astype(str).tolist()
-        matching_sample_ids = [s for s in sample_ids if s in filtered_new_data.columns]
-        filtered_new_data = filtered_new_data[matching_sample_ids]  # Keep only matching samples (columns)
+        # **Merge Control and New Data (based on rows only - matching genes)**
+        merged_data = pd.concat([control_data.loc[common_genes], filtered_new_data], axis=1, join="outer")
 
-        # **Merge Control and New Data**
-        merged_data = pd.concat([control_data[common_genes], filtered_new_data], axis=1, join="outer")
+        # **Check if the merged data has NaNs (if so, handle them)**
+        if merged_data.isnull().values.any():
+            print(f"⚠️ Warning: Merged data for {cell_line} contains NaNs. Reviewing missing data...")
 
         # Save the merged data for the cell line
         output_file = os.path.join(output_folder, f"{cell_line}.csv")
