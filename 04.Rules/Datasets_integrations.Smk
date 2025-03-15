@@ -9,8 +9,8 @@ rule process_lincs_data:
         data_file = "../../00.Data/02.LINCS/01.Cell_lines_level_3/{lincs_raw}.csv",  # Path to each LINCS raw data file
         metadata_file = "../../00.Data/02.LINCS/03.Metadata/instinfo_beta.txt",  # Path to metadata
     output:
-        score_matrix = "/home/rstudio/02.Results/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}_score_matrix.csv",
-        adjusted_pvalue_matrix = "/home/rstudio/02.Results/02.Results/01.Rank_matrix/02.Padj_matrix/{lincs_raw}_adjusted_pvalue_matrix.csv"
+        score_matrix = "/home/rstudio/02.Results/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv",
+        adjusted_pvalue_matrix = "/home/rstudio/02.Results/02.Results/01.Rank_matrix/02.Padj_matrix/{lincs_raw}.csv"
     shell:
         """
         Rscript process_lincs_data.R {wildcards.lincs_raw}
