@@ -161,8 +161,8 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_dir, 
 
 # Snakemake main function
 compute_lincs_data <- function() {
-  cell_line <- snakemake@wildcards[["data_file"]]  # Extract the cell line from wildcards
-  data_file <- paste0(cell_line, ".csv")  # Assuming data file for each cell line is named like 'cell_line.csv'
+  cell_line <- snakemake@wildcards[["cell_line"]]  # Extract the cell line from wildcards
+  data_file <- snakemake@wildcards[["data_file"]]  # Assuming data file for each cell line is named like 'cell_line.csv'
   metadata_file <- snakemake@wildcards[["metadata_file"]]  # Path to metadata
   output_dir <- "/home/rstudio/02.Results/02.Results/01.Rank_matrix/01.Pvalue_matrix/"  # Path to save output
   num_threads <- snakemake@threads  # Use Snakemake's thread option
