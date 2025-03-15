@@ -59,6 +59,8 @@ remove_low_variance_genes <- function(data) {
   variance_threshold <- quantile(gene_expression_variance, 0.25)  # Remove 25% of least variable genes
   high_variance_genes <- rownames(data)[gene_expression_variance >= variance_threshold]
   data <- data[high_variance_genes,]
+  print('variance')
+  print(head(data[,1:5]))
   return(data)
 }
 
@@ -83,6 +85,8 @@ compute_wilcoxon_test <- function(data, metadata, conditions) {
   }, mc.cores = snakemake@threads)
   
   pvalue_data <- as.data.frame(pvalue_list, check.names = FALSE)
+  print('pvalue_data')
+  print(head(pvalue_data[,1:5]))
   return(pvalue_data)
 }
 
@@ -90,6 +94,8 @@ compute_wilcoxon_test <- function(data, metadata, conditions) {
 adjust_p_values <- function(pvalue_data) {
   adjusted_pvalues <- apply(pvalue_data, 2, function(x) p.adjust(x, method = "BH"))
   adjusted_pvalue_data <- as.data.frame(adjusted_pvalues, check.names=FALSE)
+  print('adjusted_pvalue_data')
+  print(head(adjusted_pvalue_data[,1:5]))
   return(adjusted_pvalue_data)
 }
 
@@ -133,6 +139,8 @@ compute_z_score_matrix <- function(data, metadata, control_time) {
   }, mc.cores = snakemake@threads)
   
   z_score_data <- as.data.frame(z_score_list, check.names = FALSE)
+  print('z_score_data')
+  print(head(z_score_data[,1:5]))
   return(z_score_data)
 }
 
@@ -143,6 +151,8 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1
   
   # Step 2: Read the data and filter low variance genes
   data <- read_expression_data(data_file, metadata)
+  print('read data')
+  print(head(data[,1:5]))
   data <- remove_low_variance_genes(data)
   
   # Step 3: Compute the Wilcoxon test p-values (parallelized)
