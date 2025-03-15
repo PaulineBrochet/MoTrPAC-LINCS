@@ -109,6 +109,11 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   # Convert the result into a data frame and handle naming
   pvalue_data <- as.data.frame(pvalue_data, check.names = FALSE)
   colnames(pvalue_data) <- conditions_to_keep
+  print(head(conditions_to_keep))
+  print(class(conditions_to_keep))
+  print(length(conditions_to_keep))
+  print(class(pvalue_data))
+  print(dim(pvalue_data))
   # Print the first few rows of the p-value matrix for verification
   print('pvalue_data')
   print(head(pvalue_data[, 1:5]))
@@ -166,9 +171,11 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
     }
     return(NULL)
   }, mc.cores = num_threads)
+
+  z_score_data <- do.call(cbind, z_score_list)
   
-  # Combine the results into a data frame
-  z_score_data <- as.data.frame(z_score_list, check.names = FALSE)
+  # Convert the result into a data frame and handle naming
+  z_score_data <- as.data.frame(z_score_data, check.names = FALSE)
   
   # Print the first few rows of the Z-score matrix for verification
   print('z_score_data')
