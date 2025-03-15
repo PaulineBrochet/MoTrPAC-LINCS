@@ -13,7 +13,12 @@ os.makedirs(output_folder, exist_ok=True)
 
 # List of target cell lines
 target_cell_lines = {
-    'PHH.MGH', 'ASC.C', 'ASC', 'NPC-3', 'MNEU.E', 'PHH', 'NPC-4', 'SKB', 'MICROGLIA-PSEN1', 'SKL', 'SKL.C', 'NPC-6', 'SNUC4', 'AGS', 'NPC-5', 'NEU', 'HUH7', 'SAD2_1_NPC_2', 'NPC-8', 'HL60', 'HUH751', 'SW948', 'HEPG2', 'CD34', 'NCIH508', 'NPC-2', 'CL34', 'HT115', 'APP1_1_NPC_1', 'SB1_NPC_3', 'MKN45', 'LOVO', 'CW2', 'JHH5', 'SUDHL4', 'THP1', '15_2_NPC_2', 'PL21', 'NOMO1', 'IMR90', 'U937', 'OCILY10', 'HBL1', 'MINO', 'NALM6', 'OCILY19', 'WSUDLCL2', 'WI38', 'HFL1', 'H1563', 'NPC', '22_1_NPC_1', 'NPC.CAS9', 'NPC.TAK', 'RCC10RGB', 'NKDBA', 'HA1E', 'HEK293T', 'G401', 'KMS34', 'TMD8', 'SKM1', 'OCILY3', 'OV7', 'OVTOKO', 'EFO27', 'RMGI', 'TYKNU'
+    'PHH.MGH', 'ASC.C', 'ASC', 'NPC-3', 'MNEU.E', 'PHH', 'NPC-4', 'SKB', 'MICROGLIA-PSEN1', 'SKL', 'SKL.C', 'NPC-6', 
+    'SNUC4', 'AGS', 'NPC-5', 'NEU', 'HUH7', 'SAD2_1_NPC_2', 'NPC-8', 'HL60', 'HUH751', 'SW948', 'HEPG2', 'CD34', 
+    'NCIH508', 'NPC-2', 'CL34', 'HT115', 'APP1_1_NPC_1', 'SB1_NPC_3', 'MKN45', 'LOVO', 'CW2', 'JHH5', 'SUDHL4', 'THP1', 
+    '15_2_NPC_2', 'PL21', 'NOMO1', 'IMR90', 'U937', 'OCILY10', 'HBL1', 'MINO', 'NALM6', 'OCILY19', 'WSUDLCL2', 'WI38', 
+    'HFL1', 'H1563', 'NPC', '22_1_NPC_1', 'NPC.CAS9', 'NPC.TAK', 'RCC10RGB', 'NKDBA', 'HA1E', 'HEK293T', 'G401', 'KMS34', 
+    'TMD8', 'SKM1', 'OCILY3', 'OV7', 'OVTOKO', 'EFO27', 'RMGI', 'TYKNU'
 }
 
 # Read metadata
@@ -39,6 +44,13 @@ if os.path.exists(base_gctx_path):
 
     # **Step 1a: Save Control Data Per Cell Line**
     for cell_line in target_cell_lines:
+        # Check if control data already exists
+        control_output_file = os.path.join(output_folder, f"{cell_line}_control.csv")
+        
+        if os.path.exists(control_output_file):
+            print(f"⚠️ Control data already exists for {cell_line}. Skipping...\n")
+            continue
+
         # Filter metadata for the current cell line and qc_pass = 1
         cell_metadata = metadata[(metadata["cell_mfc_name"] == cell_line) & (metadata["qc_pass"] == 1)]
         sample_ids = cell_metadata["sample_id"].astype(str).tolist()
@@ -53,7 +65,6 @@ if os.path.exists(base_gctx_path):
         filtered_base_data = base_data[matching_sample_ids]  # Keep only matching samples
 
         # Save the control data for this cell line
-        control_output_file = os.path.join(output_folder, f"{cell_line}_control.csv")
         filtered_base_data.to_csv(control_output_file)
         print(f"✅ Control dataset saved for {cell_line}.\n")
 
@@ -80,16 +91,26 @@ for gctx_file in gctx_files:
 
         # Load control data for this cell line
         control_file = os.path.join(output_folder, f"{cell_line}_control.csv")
+        
+        # Skip processing if control data does not exist (skip previously processed cell lines)
+        if not os.path.exists(control_file):
+            print(f"⚠️ Control data for {cell_line} not found. Skipping GCTX file processing.")
+            continue
+        
         control_data = pd.read_csv(control_file, index_col=0)
 
-        # Filter the new data to only include the samples for the current cell line
+        # Filter the new data to only include the genes (rows) that exist in both control and new data
+        common_genes = control_data.index.intersection(new_data.index)
+        filtered_new_data = new_data.loc[common_genes]  # Keep only matching genes (rows)
+
+        # Ensure that the columns in both control and new data match by sample IDs
         cell_metadata = metadata[(metadata["cell_mfc_name"] == cell_line) & (metadata["qc_pass"] == 1)]
         sample_ids = cell_metadata["sample_id"].astype(str).tolist()
-        matching_sample_ids = [s for s in sample_ids if s in new_data.columns]
-        filtered_new_data = new_data[matching_sample_ids]  # Keep only matching samples
+        matching_sample_ids = [s for s in sample_ids if s in filtered_new_data.columns]
+        filtered_new_data = filtered_new_data[matching_sample_ids]  # Keep only matching samples (columns)
 
         # **Merge Control and New Data**
-        merged_data = pd.concat([control_data, filtered_new_data], axis=1, join="outer")
+        merged_data = pd.concat([control_data[common_genes], filtered_new_data], axis=1, join="outer")
 
         # Save the merged data for the cell line
         output_file = os.path.join(output_folder, f"{cell_line}.csv")
