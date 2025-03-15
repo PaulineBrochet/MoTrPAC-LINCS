@@ -65,7 +65,7 @@ remove_low_variance_genes <- function(data) {
 # Function to compute the Wilcoxon test (parallelized)
 compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   print(dim(data))  # Print dimensions of the data to debug
-  conditions_to_keep <- unique(metadata$Test)
+  conditions_to_keep <- c()
   # Parallel Wilcoxon test for each condition (Test)
   pvalue_list <- pbmclapply(conditions, function(i) {
     # Get the sample IDs for the current condition (Test)
@@ -83,7 +83,7 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
       if (length(control_samples) > 1) {  # Avoid empty selection
         # Combine control and test samples
         test_data <- data[, c(control_samples, samples_cols)]
-        
+        conditions_to_keep <- c(conditions_to_keep, i)
         # Run Wilcoxon test for each gene (row) in the data
         test_pvalues <- apply(test_data, 1, function(x) {
           wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value
