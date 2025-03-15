@@ -64,14 +64,11 @@ remove_low_variance_genes <- function(data) {
 
 # Function to compute the Wilcoxon test (parallelized)
 compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
-    # Print dimensions of the data to debug
-  
   # Parallel Wilcoxon test for each condition (Test)
   pvalue_list <- pbmclapply(conditions, function(i) {
     # Get the sample IDs for the current condition (Test)
     samples_cols <- metadata$sample_id[metadata$Test == i]
     samples_cols <- samples_cols[samples_cols %in% colnames(data)]
-    conditions_to_keep <- c()
     if (length(samples_cols) > 1) {
       # Find the time for the current condition
       time <- unique(metadata$pert_itime[metadata$Test == i])
@@ -83,38 +80,39 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
       if (length(control_samples) > 1) {  # Avoid empty selection
         # Combine control and test samples
         test_data <- data[, c(control_samples, samples_cols)]
-        conditions_to_keep <- c(conditions_to_keep, i)
+        
         # Run Wilcoxon test for each gene (row) in the data
         test_pvalues <- apply(test_data, 1, function(x) {
           wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value
         })
         
-        # Return the p-values for this condition
-        return(list(pvalue = test_pvalues), condition = conditions_to_keep)
+        # Return a list containing p-values and condition
+        return(list(pvalue = test_pvalues, condition = i))
       }
     }
     
     # Return NULL if no valid samples are found
     return(NULL)
   }, mc.cores = num_threads)
-  
-  # Check the structure of pvalue_list to ensure all conditions have valid results
-#   if (length(pvalue_list) == 0 || all(sapply(pvalue_list, is.null))) {
-#     stop("No p-values were computed. Check the input data and conditions.")
-#   }
-  
-  # Combine the results into a data frame (ensure all p-value lists have equal lengths)
-  pvalue_data <- do.call(cbind, pvalue_list$pvalue)
-  
+
+  # Remove NULL values from pvalue_list
+  pvalue_list <- pvalue_list[!sapply(pvalue_list, is.null)]
+
+  # Extract the p-values and conditions
+  pvalue_data <- do.call(cbind, lapply(pvalue_list, function(x) x$pvalue))
+  conditions_to_keep <- sapply(pvalue_list, function(x) x$condition)
+
   # Convert the result into a data frame and handle naming
   pvalue_data <- as.data.frame(pvalue_data, check.names = FALSE)
-  colnames(pvalue_data) <- pvalue_list$condition
+  colnames(pvalue_data) <- conditions_to_keep
+
   # Print the first few rows of the p-value matrix for verification
   print('pvalue_data')
   print(head(pvalue_data[, 1:5]))
-  
+
   return(pvalue_data)
 }
+
 # Function to adjust p-values
 adjust_p_values <- function(pvalue_data) {
   adjusted_pvalues <- apply(pvalue_data, 2, function(x) p.adjust(x, method = "BH"))
@@ -149,35 +147,52 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
   
   # Step 2: Parallel computation of Z-scores
   conditions_to_keep <- unique(metadata$Test)  # Get unique conditions from metadata
+  
   z_score_list <- pbmclapply(conditions_to_keep, function(i) {
+    # Get the sample IDs for the current condition (Test)
     samples_cols <- metadata$sample_id[metadata$Test == i]
     samples_cols <- samples_cols[samples_cols %in% colnames(data)]
     
-    if(length(samples_cols) > 1){
+    if(length(samples_cols) > 1) {
+      # Find the time for the current condition
       time <- unique(metadata$pert_itime[metadata$Test == i])
+      
+      # Get the control statistics for the current time
       if (!is.null(control_list[[paste('Time', time, sep = '_')]])) {
         control_mean <- control_list[[paste('Time', time, sep = '_')]]$Mean
         control_sd <- control_list[[paste('Time', time, sep = '_')]]$Sd
+        
+        # Compute the mean expression for the test samples
         case_mean <- rowMeans(data[, samples_cols], na.rm = TRUE)
-        common_genes <- intersect(names(control_mean), names(case_mean))
-        z_scores <- (case_mean[common_genes] - control_mean[common_genes]) / control_sd[common_genes]
-        return(z_scores)
+        
+        # Compute Z-scores
+        z_scores <- (case_mean - control_mean) / control_sd
+        
+        # Return both the Z-scores and the condition name
+        return(list(z_scores = z_scores, condition = i))
       }
     }
     return(NULL)
   }, mc.cores = num_threads)
 
-  z_score_data <- do.call(cbind, z_score_list)
+  # Remove NULL results (in case there were no valid conditions)
+  z_score_list <- z_score_list[!sapply(z_score_list, is.null)]
   
+  # Extract Z-scores and conditions from the list
+  z_score_data <- do.call(cbind, lapply(z_score_list, function(x) x$z_scores))
+  conditions_to_keep <- sapply(z_score_list, function(x) x$condition)
+
   # Convert the result into a data frame and handle naming
   z_score_data <- as.data.frame(z_score_data, check.names = FALSE)
+  colnames(z_score_data) <- conditions_to_keep
   
   # Print the first few rows of the Z-score matrix for verification
   print('z_score_data')
-  print(head(z_score_data[,1:5]))
-  
+  print(head(z_score_data[, 1:5]))
+
   return(z_score_data)
 }
+
 
 
 # Main function to process the data and save the result
