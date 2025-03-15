@@ -82,7 +82,8 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
     }
     return(NULL)
   }, mc.cores = snakemake@threads)
-  
+  print(length(pvalue_list))
+  print(head(pvalue_list[[1]]))
   pvalue_data <- as.data.frame(pvalue_list, check.names = FALSE)
   print('pvalue_data')
   print(head(pvalue_data[,1:5]))
