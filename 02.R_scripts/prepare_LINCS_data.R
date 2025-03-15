@@ -108,7 +108,7 @@ compute_final_score <- function(z_score_data_numeric, pvalue_data, adjusted_pval
 # Function to convert gene IDs to human gene names
 convert_to_human_gene_name <- function(final_score_data) {
     # Read the gene metadata file containing gene IDs and corresponding gene symbols
-    gene_metadata <- fread('../../00.Data/02.LINCS/03.Metadata/geneinfo_beta.txt', sep = '\t', header = TRUE)
+    gene_metadata <- fread('../../00.Data/02.LINCS/02.Metadata/geneinfo_beta.txt', sep = '\t', header = TRUE)
     gene_metadata$gene_id <- as.character(gene_metadata$gene_id)  # Ensure gene_id is in character format
 
     # Add gene_id to final_score_data
@@ -163,7 +163,7 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_dir, 
 compute_lincs_data <- function() {
   cell_line <- snakemake@wildcards[["lincs_raw"]]  # Extract the cell line from wildcards
   data_file <- paste0(cell_line, ".csv")  # Assuming data file for each cell line is named like 'cell_line.csv'
-  metadata_file <- "../../00.Data/02.LINCS/03.Metadata/instinfo_beta.txt"  # Path to metadata
+  metadata_file <- "../../00.Data/02.LINCS/02.Metadata/instinfo_beta.txt"  # Path to metadata
   output_dir <- "/home/rstudio/02.Results/02.Results/01.Rank_matrix/01.Pvalue_matrix/"  # Path to save output
   num_threads <- snakemake@threads  # Use Snakemake's thread option
 
