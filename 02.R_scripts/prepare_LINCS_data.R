@@ -106,10 +106,6 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   pvalue_data <- as.data.frame(pvalue_data, check.names = FALSE)
   colnames(pvalue_data) <- conditions_to_keep
 
-  # Print the first few rows of the p-value matrix for verification
-  print('pvalue_data')
-  print(head(pvalue_data[, 1:5]))
-
   return(pvalue_data)
 }
 
@@ -118,8 +114,6 @@ adjust_p_values <- function(pvalue_data) {
   adjusted_pvalues <- apply(pvalue_data, 2, function(x) p.adjust(x, method = "BH"))
   adjusted_pvalue_data <- as.data.frame(adjusted_pvalues, check.names=FALSE)
   colnames(adjusted_pvalue_data) <- colnames(pvalue_data)
-  print('adjusted_pvalue_data')
-  print(head(adjusted_pvalue_data[,1:5]))
   return(adjusted_pvalue_data)
 }
 
@@ -186,10 +180,6 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
   z_score_data <- as.data.frame(z_score_data, check.names = FALSE)
   colnames(z_score_data) <- conditions_to_keep
   
-  # Print the first few rows of the Z-score matrix for verification
-  print('z_score_data')
-  print(head(z_score_data[, 1:5]))
-
   return(z_score_data)
 }
 
@@ -215,8 +205,7 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1
   control_time <- unique(metadata$pert_itime)
   z_score_data <- compute_z_score_matrix(data, metadata, control_time, num_threads)
   
-  print(dim(z_score_data))
-  print(dim(pvalue_data))
+
   # Step 6: Compute the final score matrices
   final_pval_score <- sign(z_score_data) * -log10(pvalue_data)
   final_padj_score <- sign(z_score_data) * -log10(adjusted_pvalue_data)
