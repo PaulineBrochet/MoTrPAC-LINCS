@@ -29,7 +29,7 @@ include: "04.Rules/Datasets_integrations.Smk"
 # Rule all: Defines final outputs
 rule all:
     input:
-        expand("/home/rstudio/02.Results/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv", lincs_raw=LINCS_RAW),
+        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv", lincs_raw=LINCS_RAW),
         # # Run only for LINCS drugs
         # expand("/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{lincs}.csv", lincs=get_lincs()),
 

@@ -55,20 +55,15 @@ read_expression_data <- function(data_file, metadata) {
 
 # Function to remove low variance genes
 remove_low_variance_genes <- function(data) {
-    print(head(data[,1:5]))
   gene_expression_variance <- apply(data, 1, var, na.rm = TRUE)
-  print('gene_expr_var')
-  print(head(gene_expression_variance))
   variance_threshold <- quantile(gene_expression_variance, 0.25)  # Remove 25% of least variable genes
   high_variance_genes <- rownames(data)[gene_expression_variance >= variance_threshold]
   data <- data[high_variance_genes,]
-  print('variance')
-  print(head(data[,1:5]))
   return(data)
 }
 
 # Function to compute the Wilcoxon test (parallelized)
-compute_wilcoxon_test <- function(data, metadata, conditions) {
+compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   pvalue_list <- pbmclapply(conditions, function(i) {
     samples_cols <- metadata$sample_id[metadata$Test == i]
     samples_cols <- samples_cols[samples_cols %in% colnames(data)]
@@ -103,7 +98,7 @@ adjust_p_values <- function(pvalue_data) {
 }
 
 # Function to compute the z-score matrix
-compute_z_score_matrix <- function(data, metadata, control_time) {
+compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
   control_list <- list()
   
   for(i in unique(control_time)){
@@ -139,7 +134,7 @@ compute_z_score_matrix <- function(data, metadata, control_time) {
       }
     }
     return(NULL)
-  }, mc.cores = snakemake@threads)
+  }, mc.cores = num_threads)
   
   z_score_data <- as.data.frame(z_score_list, check.names = FALSE)
   print('z_score_data')
@@ -154,20 +149,18 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1
   
   # Step 2: Read the data and filter low variance genes
   data <- read_expression_data(data_file, metadata)
-  print('read data')
-  print(head(data[,1:5]))
   data <- remove_low_variance_genes(data)
   
   # Step 3: Compute the Wilcoxon test p-values (parallelized)
   conditions <- unique(metadata$Test)
-  pvalue_data <- compute_wilcoxon_test(data, metadata, conditions)
+  pvalue_data <- compute_wilcoxon_test(data, metadata, conditions, num_threads)
   
   # Step 4: Adjust p-values using BH correction
   adjusted_pvalue_data <- adjust_p_values(pvalue_data)
   
   # Step 5: Compute the z-score matrix
   control_time <- unique(metadata$pert_itime)
-  z_score_data <- compute_z_score_matrix(data, metadata, control_time)
+  z_score_data <- compute_z_score_matrix(data, metadata, control_time, num_threads)
   
   # Step 6: Compute the final score matrices
   final_pval_score <- sign(z_score_data) * -log10(pvalue_data)
