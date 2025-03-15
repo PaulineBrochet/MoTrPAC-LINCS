@@ -82,6 +82,8 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
     
       if (length(control_samples) > 1) {  # Avoid empty selection
         # Combine control and test samples
+        print(i)
+        print(class(i))
         test_data <- data[, c(control_samples, samples_cols)]
         conditions_to_keep <- c(conditions_to_keep, i)
         # Run Wilcoxon test for each gene (row) in the data
@@ -205,6 +207,8 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1
   control_time <- unique(metadata$pert_itime)
   z_score_data <- compute_z_score_matrix(data, metadata, control_time, num_threads)
   
+  print(dim(z_score_data))
+  print(dim(pvalue_data))
   # Step 6: Compute the final score matrices
   final_pval_score <- sign(z_score_data) * -log10(pvalue_data)
   final_padj_score <- sign(z_score_data) * -log10(adjusted_pvalue_data)
