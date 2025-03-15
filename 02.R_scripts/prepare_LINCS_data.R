@@ -44,46 +44,34 @@ remove_low_variance_genes <- function(data) {
 }
 
 # Function to compute z-scores
-compute_z_scores <- function(data, metadata) {
+compute_z_scores <- function(data, metadata, test_condition) {
   control_list <- list()
-  for (i in unique(metadata$pert_itime[metadata$pert_id == 'DMSO'])) {
-    control_samples <- metadata$sample_id[metadata$pert_id == 'DMSO' & metadata$pert_itime == i]
-    control_samples <- control_samples[control_samples %in% colnames(data)]
-    if (length(control_samples) > 0) {
-      control_data <- data[, control_samples]
-      control_mean <- rowMeans(control_data, na.rm = TRUE)
-      control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
-      control_mean[control_mean < 1e-6] <- 1e-6
-      control_sd[control_sd < 1e-6] <- 1e-6  # Avoid division by zero
-      control_list[[paste('Time', i, sep = '_')]] <- list(Mean = setNames(control_mean, rownames(data)),
-                                                          Sd = setNames(control_sd, rownames(data)))
-    }
+  
+  # Find control samples for the given Test condition
+  control_samples <- metadata$sample_id[metadata$Test == "ctl_vehicle" & metadata$pert_itime %in% unique(metadata$pert_itime[metadata$Test == test_condition])]
+  control_samples <- control_samples[control_samples %in% colnames(data)]
+  
+  if (length(control_samples) > 0) {
+    control_data <- data[, control_samples]
+    control_mean <- rowMeans(control_data, na.rm = TRUE)
+    control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
+    control_mean[control_mean < 1e-6] <- 1e-6
+    control_sd[control_sd < 1e-6] <- 1e-6  # Avoid division by zero
+    control_list[["control"]] <- list(Mean = setNames(control_mean, rownames(data)), Sd = setNames(control_sd, rownames(data)))
   }
   
-  z_score_list <- list()
-  for (i in unique(metadata$Test[metadata$pert_id != 'DMSO'])) {
-    samples_cols <- metadata$sample_id[metadata$Test == i]
-    samples_cols <- samples_cols[samples_cols %in% colnames(data)]
-    if (length(samples_cols) > 1) {
-      time <- unique(metadata$pert_itime[metadata$Test == i])
-      if (!is.null(control_list[[paste('Time', time, sep = '_')]])) {
-        control_mean <- control_list[[paste('Time', time, sep = '_')]]$Mean
-        control_sd <- control_list[[paste('Time', time, sep = '_')]]$Sd
-        case_mean <- rowMeans(data[, samples_cols], na.rm = TRUE)
-        common_genes <- intersect(names(control_mean), names(case_mean))
-        z_scores <- (case_mean[common_genes] - control_mean[common_genes]) / control_sd[common_genes]
-        z_score_list[[i]] <- z_scores
-      }
-    }
-  }
+  # Now compute z-scores for the given Test condition
+  case_samples <- metadata$sample_id[metadata$Test == test_condition]
+  case_samples <- case_samples[case_samples %in% colnames(data)]
   
-  z_score_data <- as.data.frame(z_score_list, check.names = FALSE)
-  z_score_data_numeric <- as.data.frame(lapply(z_score_data, as.numeric), check.names = FALSE)
-  z_score_data_numeric[is.infinite(as.matrix(z_score_data_numeric))] <- NA
-  z_score_data_numeric[is.na(z_score_data_numeric)] <- 0
-  z_score_data_numeric <- z_score_data_numeric[rowSums(z_score_data_numeric != 0) > 0, ]
-  rownames(z_score_data_numeric) <- rownames(data)
-  return(z_score_data_numeric)
+  if (length(case_samples) > 1) {
+    case_mean <- rowMeans(data[, case_samples], na.rm = TRUE)
+    common_genes <- intersect(names(control_list[["control"]]$Mean), names(case_mean))
+    z_scores <- (case_mean[common_genes] - control_list[["control"]]$Mean[common_genes]) / control_list[["control"]]$Sd[common_genes]
+    return(z_scores)
+  } else {
+    return(NULL)
+  }
 }
 
 # Function to adjust p-values
@@ -139,41 +127,48 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1
   data <- read_expression_data(data_file, metadata)
   data <- remove_low_variance_genes(data)
   
-  # Step 3: Compute z-scores
-  z_score_data_numeric <- compute_z_scores(data, metadata)
+  # Step 3: Parallelize computation for each unique Test condition
+  z_score_data_numeric <- pbmclapply(unique(metadata$Test), function(test_condition) {
+    compute_z_scores(data, metadata, test_condition)
+  }, mc.cores = num_threads)
   
-  # Step 4: Compute p-values and adjust them
-  pvalue_data <- apply(z_score_data_numeric, 2, function(x) wilcox.test(x ~ metadata$pert_id)$p.value)
+  # Step 4: Compute p-values for all tests (using Wilcoxon test)
+  pvalue_data <- lapply(z_score_data_numeric, function(z_scores) {
+    if (!is.null(z_scores)) {
+      wilcox.test(z_scores ~ metadata$pert_id)$p.value
+    } else {
+      return(NA)
+    }
+  })
+  
+  # Step 5: Adjust p-values
   adjusted_pvalue_data <- adjust_p_values(pvalue_data)
   
-  # Step 5: Compute the final score matrices
+  # Step 6: Compute the final score matrices
   final_score_data_unadjusted <- compute_final_score(z_score_data_numeric, pvalue_data, adjusted_pvalue_data, use_adjusted = FALSE)
   final_score_data_adjusted <- compute_final_score(z_score_data_numeric, pvalue_data, adjusted_pvalue_data, use_adjusted = TRUE)
   
-  # Step 6: Convert gene IDs to human gene symbols
+  # Step 7: Convert gene IDs to human gene symbols
   final_score_data_unadjusted <- convert_to_human_gene_name(final_score_data_unadjusted)
   final_score_data_adjusted <- convert_to_human_gene_name(final_score_data_adjusted)
   
-  # Step 7: Write output files
+  # Step 8: Write output files
   write.csv(final_score_data_unadjusted, output_file1)
   write.csv(final_score_data_adjusted, output_file2)
 }
 
 # Snakemake main function
 compute_lincs_data <- function() {
-  #cell_line <- snakemake@input[["cell_line"]]  # Extract the cell line from wildcards
-  data_file <- snakemake@input[["data_file"]]  # Assuming data file for each cell line is named like 'cell_line.csv'
-  metadata_file <- snakemake@input[["metadata_file"]]  # Path to metadata
-  output_file1 <- snakemake@output[["score_matrix"]]
-  output_file2 <- snakemake@output[["adjusted_pvalue_matrix"]]
-  num_threads <- snakemake@threads  # Use Snakemake's thread option
-  cell_line <- snakemake@params[["lincs_raw"]]
+  cell_line <- snakemake@params[["lincs_raw"]]  # Get the cell line identifier from Snakemake parameters
+  data_file <- snakemake@input[["data_file"]]  # Path to data file for this cell line
+  metadata_file <- snakemake@input[["metadata_file"]]  # Path to metadata file
+  output_file1 <- snakemake@output[["score_matrix"]]  # Output file for the unadjusted score matrix
+  output_file2 <- snakemake@output[["adjusted_pvalue_matrix"]]  # Output file for the adjusted p-value matrix
+  num_threads <- snakemake@threads  # Number of threads to use for parallelization
   
-  # Run the processing function in parallel
-  pbmclapply(cell_line, function(cell_line) {
-    process_lincs_data(cell_line, data_file, metadata_file, output_file1, output_file2, num_threads)
-  }, mc.cores = num_threads)
+  # Process the data and compute results
+  process_lincs_data(cell_line, data_file, metadata_file, output_file1, output_file2, num_threads)
 }
 
-# Run the function when script is executed
+# Run the function when the script is executed
 compute_lincs_data()
