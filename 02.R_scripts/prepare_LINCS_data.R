@@ -80,7 +80,6 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
         return(test)
       }
     }
-    return(NULL)
   }, mc.cores = snakemake@threads)
   print(length(pvalue_list))
   print(head(pvalue_list[[1]]))
