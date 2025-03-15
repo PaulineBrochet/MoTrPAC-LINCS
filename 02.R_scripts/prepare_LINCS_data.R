@@ -64,7 +64,7 @@ remove_low_variance_genes <- function(data) {
 
 # Function to compute the Wilcoxon test (parallelized)
 compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
-  print(dim(data))  # Print dimensions of the data to debug
+    # Print dimensions of the data to debug
   conditions_to_keep <- c()
   # Parallel Wilcoxon test for each condition (Test)
   pvalue_list <- pbmclapply(conditions, function(i) {
@@ -84,7 +84,6 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
         # Combine control and test samples
         test_data <- data[, c(control_samples, samples_cols)]
         conditions_to_keep <- c(conditions_to_keep, i)
-        print(i)
         # Run Wilcoxon test for each gene (row) in the data
         test_pvalues <- apply(test_data, 1, function(x) {
           wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value
@@ -100,18 +99,16 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   }, mc.cores = num_threads)
   
   # Check the structure of pvalue_list to ensure all conditions have valid results
-  print(length(pvalue_list))
   if (length(pvalue_list) == 0 || all(sapply(pvalue_list, is.null))) {
     stop("No p-values were computed. Check the input data and conditions.")
   }
   
   # Combine the results into a data frame (ensure all p-value lists have equal lengths)
   pvalue_data <- do.call(cbind, pvalue_list)
-  print(conditions_to_keep)
-  colnames(pvalue_data) <- conditions_to_keep
+  
   # Convert the result into a data frame and handle naming
   pvalue_data <- as.data.frame(pvalue_data, check.names = FALSE)
-  
+  colnames(pvalue_data) <- conditions_to_keep
   # Print the first few rows of the p-value matrix for verification
   print('pvalue_data')
   print(head(pvalue_data[, 1:5]))
@@ -122,6 +119,7 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
 adjust_p_values <- function(pvalue_data) {
   adjusted_pvalues <- apply(pvalue_data, 2, function(x) p.adjust(x, method = "BH"))
   adjusted_pvalue_data <- as.data.frame(adjusted_pvalues, check.names=FALSE)
+  colnames(adjusted_pvalue_data) <- colnames(pvalue_data)
   print('adjusted_pvalue_data')
   print(head(adjusted_pvalue_data[,1:5]))
   return(adjusted_pvalue_data)
