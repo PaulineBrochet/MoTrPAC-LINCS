@@ -13,7 +13,7 @@ rule process_lincs_data:
         adjusted_pvalue_matrix = "/home/rstudio/02.Results/02.Results/01.Rank_matrix/02.Padj_matrix/{lincs_raw}.csv"
     shell:
         """
-        Rscript /home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/process_lincs_data.R {wildcards.lincs_raw}
+        Rscript /home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepare_LINCS_data.R {wildcards.lincs_raw}
         """
 
 rule filter_drug_lincs:
