@@ -64,31 +64,58 @@ remove_low_variance_genes <- function(data) {
 
 # Function to compute the Wilcoxon test (parallelized)
 compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
-    print(dim(data))
+  print(dim(data))  # Print dimensions of the data to debug
+  
+  # Parallel Wilcoxon test for each condition (Test)
   pvalue_list <- pbmclapply(conditions, function(i) {
+    # Get the sample IDs for the current condition (Test)
     samples_cols <- metadata$sample_id[metadata$Test == i]
     samples_cols <- samples_cols[samples_cols %in% colnames(data)]
     
-    if(length(samples_cols) > 1) {
+    if (length(samples_cols) > 1) {
+      # Find the time for the current condition
       time <- unique(metadata$pert_itime[metadata$Test == i])
+      
+      # Get control sample IDs based on pert_id and pert_itime
       control_samples <- metadata$sample_id[metadata$pert_id == 'DMSO' & metadata$pert_itime == time]
       control_samples <- control_samples[control_samples %in% colnames(data)]
     
       if (length(control_samples) > 1) {  # Avoid empty selection
+        # Combine control and test samples
         test_data <- data[, c(control_samples, samples_cols)]
-        test <- apply(test_data, 1, function(x) wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value)
-        return(test)
+        
+        # Run Wilcoxon test for each gene (row) in the data
+        test_pvalues <- apply(test_data, 1, function(x) {
+          wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value
+        })
+        
+        # Return the p-values for this condition
+        return(test_pvalues)
       }
     }
-  }, mc.cores = snakemake@threads)
+    
+    # Return NULL if no valid samples are found
+    return(NULL)
+  }, mc.cores = num_threads)
+  
+  # Check the structure of pvalue_list to ensure all conditions have valid results
   print(length(pvalue_list))
-  print(head(pvalue_list[[1]]))
-  pvalue_data <- as.data.frame(pvalue_list, check.names = FALSE)
+  if (length(pvalue_list) == 0 || all(sapply(pvalue_list, is.null))) {
+    stop("No p-values were computed. Check the input data and conditions.")
+  }
+  
+  # Combine the results into a data frame (ensure all p-value lists have equal lengths)
+  pvalue_data <- do.call(cbind, pvalue_list)
+  
+  # Convert the result into a data frame and handle naming
+  pvalue_data <- as.data.frame(pvalue_data, check.names = FALSE)
+  
+  # Print the first few rows of the p-value matrix for verification
   print('pvalue_data')
-  print(head(pvalue_data[,1:5]))
+  print(head(pvalue_data[, 1:5]))
+  
   return(pvalue_data)
 }
-
 # Function to adjust p-values
 adjust_p_values <- function(pvalue_data) {
   adjusted_pvalues <- apply(pvalue_data, 2, function(x) p.adjust(x, method = "BH"))
