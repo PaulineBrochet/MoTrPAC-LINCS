@@ -130,7 +130,7 @@ convert_to_human_gene_name <- function(final_score_data) {
 }
 
 # Main function to process the data and save the result
-process_lincs_data <- function(cell_line, data_file, metadata_file, output_dir, num_threads) {
+process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1, output_file2, num_threads) {
   # Step 1: Read and filter metadata
   metadata <- read_metadata(metadata_file, cell_line)
   metadata <- filter_metadata(metadata)
@@ -155,16 +155,17 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_dir, 
   final_score_data_adjusted <- convert_to_human_gene_name(final_score_data_adjusted)
   
   # Step 7: Write output files
-  write.csv(final_score_data_unadjusted, file.path(output_dir, paste0(cell_line, "_score_matrix_unadjusted.csv")))
-  write.csv(final_score_data_adjusted, file.path(output_dir, paste0(cell_line, "_score_matrix_adjusted.csv")))
+  write.csv(final_score_data_unadjusted, output_file1)
+  write.csv(final_score_data_adjusted, output_file2)
 }
 
 # Snakemake main function
 compute_lincs_data <- function() {
-  cell_line <- snakemake@wildcards[["cell_line"]]  # Extract the cell line from wildcards
-  data_file <- snakemake@wildcards[["data_file"]]  # Assuming data file for each cell line is named like 'cell_line.csv'
-  metadata_file <- snakemake@wildcards[["metadata_file"]]  # Path to metadata
-  output_dir <- "/home/rstudio/02.Results/02.Results/01.Rank_matrix/01.Pvalue_matrix/"  # Path to save output
+  #cell_line <- snakemake@input[["cell_line"]]  # Extract the cell line from wildcards
+  data_file <- snakemake@input[["data_file"]]  # Assuming data file for each cell line is named like 'cell_line.csv'
+  metadata_file <- snakemake@input[["metadata_file"]]  # Path to metadata
+  output_file1 <- snakemake@output[["score_matrix"]]
+  output_file2 <- snakemake@output[["adjusted_pvalue_matrix"]]
   num_threads <- snakemake@threads  # Use Snakemake's thread option
 
   # Run the processing function in parallel
