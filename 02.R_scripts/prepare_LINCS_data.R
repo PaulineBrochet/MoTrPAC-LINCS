@@ -167,10 +167,11 @@ compute_lincs_data <- function() {
   output_file1 <- snakemake@output[["score_matrix"]]
   output_file2 <- snakemake@output[["adjusted_pvalue_matrix"]]
   num_threads <- snakemake@threads  # Use Snakemake's thread option
-
+  cell_line <- snakemake@params[["lincs_raw"]]
+  
   # Run the processing function in parallel
   pbmclapply(cell_line, function(cell_line) {
-    process_lincs_data(cell_line, data_file, metadata_file, output_dir, num_threads)
+    process_lincs_data(cell_line, data_file, metadata_file, output_file1, output_file2, num_threads)
   }, mc.cores = num_threads)
 }
 
