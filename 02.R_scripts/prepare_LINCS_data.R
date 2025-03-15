@@ -74,7 +74,7 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
       control_samples <- metadata$sample_id[metadata$pert_id == 'DMSO' & metadata$pert_itime == time]
       control_samples <- control_samples[control_samples %in% colnames(data)]
     
-      if (length(control_samples) > 0) {  # Avoid empty selection
+      if (length(control_samples) > 1) {  # Avoid empty selection
         test_data <- data[, c(control_samples, samples_cols)]
         test <- apply(test_data, 1, function(x) wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value)
         return(test)
