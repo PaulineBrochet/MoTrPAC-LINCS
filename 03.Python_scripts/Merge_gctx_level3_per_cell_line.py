@@ -99,8 +99,19 @@ for gctx_file in gctx_files:
         
         control_data = pd.read_csv(control_file, index_col=0)
 
-        # Filter the new data to only include the genes (rows) that exist in both control and new data
+        # Ensure data alignment by resetting the index and ensuring no hidden differences
+        control_data.index = control_data.index.str.strip()  # Strip any spaces
+        new_data.index = new_data.index.str.strip()  # Strip any spaces
+
+        # **Filter the new data to only include the genes (rows) that exist in both control and new data**
         common_genes = control_data.index.intersection(new_data.index)
+        print(f"⚠️ Found {len(common_genes)} common genes for cell line {cell_line}.")
+        
+        # Check if there are common genes to process
+        if len(common_genes) == 0:
+            print(f"⚠️ No common genes found for {cell_line}. Skipping merging.")
+            continue
+
         filtered_new_data = new_data.loc[common_genes]  # Keep only matching genes (rows)
 
         # **Merge Control and New Data (based on rows only - matching genes)**
