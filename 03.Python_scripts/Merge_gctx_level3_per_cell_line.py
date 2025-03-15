@@ -113,8 +113,9 @@ for gctx_file in gctx_files:
             continue
 
         # Filter both dataframes to keep only the common genes
-        filtered_control_data = control_data.loc[common_genes]
-        filtered_new_data = new_data.loc[common_genes]
+        filtered_control_data = control_data.loc[common_genes].sort_index()
+        filtered_new_data = new_data.loc[common_genes].sort_index()
+
 
         # **Merge Control and New Data (based on rows only - matching genes)**
         merged_data = pd.concat([filtered_control_data, filtered_new_data], axis=1, join="outer")
