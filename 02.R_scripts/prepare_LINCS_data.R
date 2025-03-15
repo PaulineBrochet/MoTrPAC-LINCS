@@ -84,6 +84,7 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
         # Combine control and test samples
         test_data <- data[, c(control_samples, samples_cols)]
         conditions_to_keep <- c(conditions_to_keep, i)
+        print(i)
         # Run Wilcoxon test for each gene (row) in the data
         test_pvalues <- apply(test_data, 1, function(x) {
           wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value
@@ -106,6 +107,7 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   
   # Combine the results into a data frame (ensure all p-value lists have equal lengths)
   pvalue_data <- do.call(cbind, pvalue_list)
+  print(conditions_to_keep)
   colnames(pvalue_data) <- conditions_to_keep
   # Convert the result into a data frame and handle naming
   pvalue_data <- as.data.frame(pvalue_data, check.names = FALSE)
