@@ -22,7 +22,7 @@ target_cell_lines = {
 }
 
 # Read metadata
-metadata = pd.read_csv(metadata_file, sep="\t", usecols=["sample_id", "cell_mfc_name", "qc_pass", "pert_type"])
+metadata = pd.read_csv(metadata_file, sep="\t", usecols=["sample_id", "cell_mfc_name", "qc_pass", "pert_type", "pert_itime"])
 
 # Define the control file as the base dataset
 base_gctx_file = "level3_beta_ctl_n188708x12328.gctx"
@@ -89,24 +89,29 @@ for gctx_file in gctx_files:
     for cell_line in target_cell_lines:
         print(f"Processing cell line: {cell_line}...")
 
-        # Filter the new data to only include the genes (rows) that exist in both control and new data
-        control_file = os.path.join(output_folder, f"{cell_line}_control.csv")
-        
-        # Skip processing if control data does not exist (skip previously processed cell lines)
-        if not os.path.exists(control_file):
-            print(f"⚠️ Control data for {cell_line} not found. Skipping GCTX file processing.")
+        # Filter metadata for the current cell line and qc_pass = 1
+        cell_metadata = metadata[(metadata["cell_mfc_name"] == cell_line) & (metadata["qc_pass"] == 1)]
+        sample_ids = cell_metadata["sample_id"].astype(str).tolist()
+
+        # Skip if no samples exist for this cell line
+        if len(sample_ids) == 0:
+            print(f"⚠️ No samples found for {cell_line}. Skipping...\n")
             continue
         
         # Ensure both dataframes are sorted by the gene names (index)
         new_data = new_data.sort_index()
 
+        # Filter the new data to only include the right samples (columns) for the current cell line
+        matching_sample_ids = [s for s in sample_ids if s in new_data.columns]
+        filtered_new_data = new_data[matching_sample_ids]  # Keep only matching samples (columns)
+
         # Save the case data for this cell line
         case_output_file = os.path.join(output_folder, f"{cell_line}_case.csv")
-        new_data.to_csv(case_output_file)
+        filtered_new_data.to_csv(case_output_file)
         print(f"✅ Case dataset saved for {cell_line}.\n")
 
         # Free memory
-        del new_data
+        del filtered_new_data
         gc.collect()
 
 # **Step 3: Merge Control and Case Data**
