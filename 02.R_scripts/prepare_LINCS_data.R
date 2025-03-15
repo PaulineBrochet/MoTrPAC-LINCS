@@ -64,6 +64,7 @@ remove_low_variance_genes <- function(data) {
 
 # Function to compute the Wilcoxon test (parallelized)
 compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
+    print(dim(data))
   pvalue_list <- pbmclapply(conditions, function(i) {
     samples_cols <- metadata$sample_id[metadata$Test == i]
     samples_cols <- samples_cols[samples_cols %in% colnames(data)]
