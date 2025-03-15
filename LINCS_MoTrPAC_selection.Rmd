@@ -136,20 +136,35 @@ metadata_cell <- read.table('../00.Data/02.LINCS/03.Metadata/LINCS_cellosaurus.c
 metadata_cell <- metadata_cell[metadata_cell$Selection == 'x',]
 metadata_gene <- data.frame(fread('../00.Data/02.LINCS/03.Metadata/geneinfo_beta.txt', sep = '\t', quote = "'"))
 
+complete_metadata <- data.frame(fread('../00.Data/02.LINCS/03.Metadata/instinfo_beta.txt', sep = '\t', header = TRUE))
+complete_metadata <- complete_metadata[complete_metadata$cell_iname %in% metadata_cell$cell_iname,]
+
+metadata_cell <- left_join(metadata_cell, complete_metadata)
+metadata_cell <- metadata_cell[which(metadata_cell$pert_type == 'ctl_vehicle' & metadata_cell$qc_pass == 1),]
+
 compute_mean_expression <- list()
 
 for(cell_id in unique(metadata_cell$cell_iname)){
-  data <- data.frame(fread(paste('../00.Data/02.LINCS/02.Cell_lines_total_normalized_expression/01.Cell_lines_level_3/', cell_id, '.csv', sep = ''), sep = ',', header = TRUE))
+  data <- data.frame(fread(paste('../00.Data/02.LINCS/02.Cell_lines_total_normalized_expression/01.Cell_lines_level_3/', cell_id, '.csv', sep = ''), sep = ',', header = TRUE), check.names=FALSE)
   rownames(data) <- data$rid
   data$rid <- NULL
+  
+  for(y in unique(metadata_cell$cell_mfc_name[metadata_cell$cell_iname == cell_id])){
+    #for(z in unique(metadata_cell$pert_itime[metadata_cell$cell_mfc_name == y])){
+      my_data <- data[, colnames(data) %in% metadata_cell$sample_id[which(metadata_cell$cell_mfc_name == y)]]
+      if(class(my_data) == 'data.frame'){
+        if(ncol(my_data) > 1){
+          expr_mean <- rowMeans(my_data)
+          names(expr_mean) <- rownames(my_data)
+          compute_mean_expression[[y]] <- expr_mean
+        }
+      }
+  }
  # colnames(data)[1] <- 'gene_id'
   #data <- left_join(data, metadata_gene[, c('gene_id', 'ensembl_id')])
 
   #rownames(data) <- make.unique(data$ensembl_id)
   #data$gene_id <- data$ensembl_id <- NULL
-  expr_mean <- rowMeans(data)
-  names(expr_mean) <- rownames(data)
-  compute_mean_expression[[cell_id]] <- expr_mean
 }
 ```
 
@@ -194,9 +209,14 @@ cell_tissue_similarity <- bind_rows(similarity_results)
 cell_tissue_similarity$Padj <- p.adjust(cell_tissue_similarity$Pvalue, method = 'BH')
 #cell_tissue_similarity_sign <- cell_tissue_similarity[cell_tissue_similarity$Padj <= 0.05,]
 
-colnames(cell_tissue_similarity)[1] <- 'cell_iname'
-cell_tissue_similarity <- left_join(cell_tissue_similarity, metadata_cell[, c('cell_iname', 'Tissue_resume')])
+colnames(cell_tissue_similarity)[1] <- 'cell_mfc_name'
+
+#metadata_cell$cell_infos <- paste(metadata_cell$cell_mfc_name, 'time', metadata_cell$pert_itime, sep = '_')
+
+cell_tissue_similarity <- left_join(cell_tissue_similarity, metadata_cell[, c('cell_mfc_name', 'Tissue_resume')])
 cell_tissue_similarity_male <- cell_tissue_similarity[order(cell_tissue_similarity$Correlation, decreasing = TRUE),]
+
+cell_tissue_similarity_male <- unique(cell_tissue_similarity_male)
 
 print(paste(nrow(cell_tissue_similarity_male), ' LINCS-MoTrPAC comparisons were computed and ', nrow(cell_tissue_similarity_male[cell_tissue_similarity_male$Padj <= 0.05,]), ' are significantly correlated.', sep = ''))
 ```
@@ -241,9 +261,10 @@ cell_tissue_similarity <- bind_rows(similarity_results)
 cell_tissue_similarity$Padj <- p.adjust(cell_tissue_similarity$Pvalue, method = 'BH')
 #cell_tissue_similarity_sign <- cell_tissue_similarity[cell_tissue_similarity$Padj <= 0.05,]
 
-colnames(cell_tissue_similarity)[1] <- 'cell_iname'
-cell_tissue_similarity <- left_join(cell_tissue_similarity, metadata_cell[, c('cell_iname', 'Tissue_resume')])
+colnames(cell_tissue_similarity)[1] <- 'cell_mfc_name'
+cell_tissue_similarity <- left_join(cell_tissue_similarity, metadata_cell[, c('cell_mfc_name', 'Tissue_resume')])
 cell_tissue_similarity_female <- cell_tissue_similarity[order(cell_tissue_similarity$Correlation, decreasing = TRUE),]
+cell_tissue_similarity_female <- unique(cell_tissue_similarity_female)
 
 print(paste(nrow(cell_tissue_similarity_female), ' LINCS-MoTrPAC comparisons were computed and ', nrow(cell_tissue_similarity_female[cell_tissue_similarity_female$Padj <= 0.05,]), ' are significantly correlated.', sep = ''))
 ```
@@ -529,7 +550,7 @@ Finally, I computed a wilcoxon test to see if the top-expressed low variable gen
 ```{r, message=FALSE, warnings=FALSE}
 cell_tissue_similarity_male$Marker_gene <- numeric(nrow(cell_tissue_similarity_male))
 for(i in 1:nrow(cell_tissue_similarity_male)){
-  cell_id <- cell_tissue_similarity_male$cell_iname[i]
+  cell_id <- cell_tissue_similarity_male$cell_mfc_name[i]
   tissue <- cell_tissue_similarity_male$Tissue[i]
   
   # Select cell line expression
@@ -563,7 +584,7 @@ print(paste('From the ', nrow(cell_tissue_similarity_male), ' LINCS-MoTrPAC comp
 ```{r, message=FALSE, warnings=FALSE}
 cell_tissue_similarity_female$Marker_gene <- numeric(nrow(cell_tissue_similarity_female))
 for(i in 1:nrow(cell_tissue_similarity_female)){
-  cell_id <- cell_tissue_similarity_female$cell_iname[i]
+  cell_id <- cell_tissue_similarity_female$cell_mfc_name[i]
   tissue <- cell_tissue_similarity_female$Tissue[i]
   
   # Select cell line expression
@@ -597,9 +618,9 @@ print(paste('From the ', nrow(cell_tissue_similarity_female), ' LINCS-MoTrPAC co
 ```{r}
 cell_tissue_similarity_male$Tissue_match <- character(nrow(cell_tissue_similarity_male))
 for(i in 1:nrow(cell_tissue_similarity_male)){
-  cell_line <- cell_tissue_similarity_male$cell_iname[i]
+  cell_line <- cell_tissue_similarity_male$cell_mfc_name[i]
   motrpac <- cell_tissue_similarity_male$Tissue[i]
-  cell_line_correspondance <- strsplit(metadata_cell$MoTrPAC_tissues[metadata_cell$cell_iname == cell_line], ',')[[1]]
+  cell_line_correspondance <- strsplit(metadata_cell$MoTrPAC_tissues[metadata_cell$cell_mfc_name == cell_line], ',')[[1]]
   if(motrpac %in% cell_line_correspondance){
     cell_tissue_similarity_male$Tissue_match[i] <- 'Yes'
   }
@@ -616,9 +637,9 @@ print(paste('On the ', nrow(cell_tissue_similarity_male), ' LINCS-MoTrPAC compar
 ```{r}
 cell_tissue_similarity_female$Tissue_match <- character(nrow(cell_tissue_similarity_female))
 for(i in 1:nrow(cell_tissue_similarity_female)){
-  cell_line <- cell_tissue_similarity_female$cell_iname[i]
+  cell_line <- cell_tissue_similarity_female$cell_mfc_name[i]
   motrpac <- cell_tissue_similarity_female$Tissue[i]
-  cell_line_correspondance <- strsplit(metadata_cell$MoTrPAC_tissues[metadata_cell$cell_iname == cell_line], ',')[[1]]
+  cell_line_correspondance <- strsplit(metadata_cell$MoTrPAC_tissues[metadata_cell$cell_mfc_name == cell_line], ',')[[1]]
   if(motrpac %in% cell_line_correspondance){
     cell_tissue_similarity_female$Tissue_match[i] <- 'Yes'
   }
@@ -671,9 +692,9 @@ quantile_thresholds <- cell_tissue_similarity_male %>%
   group_by(Tissue) %>%
   summarise(Correlation_Threshold = quantile(Correlation, 0.90, na.rm = TRUE))  # Top 10% threshold
 
+cell_tissue_similarity_male <- unique(left_join(cell_tissue_similarity_male, quantile_thresholds))
 # Merge with the main dataframe
 suppressWarnings(cell_tissue_similarity_male <- cell_tissue_similarity_male %>%
-  left_join(quantile_thresholds, by = "Tissue") %>%
   mutate(
     # Check if correlation is in the top 10% for the tissue
     Correlation_Top10 = ifelse(Correlation >= Correlation_Threshold, "Top10%", "Not_Top10%"),
@@ -696,23 +717,23 @@ colnames(stat) <- c('LINCS-MoTrPAC comparisons', 'Score')
 knitr::kable(stat)
 
 # View results
-suppressWarnings(cell_tissue_similarity_male <- left_join(cell_tissue_similarity_male, metadata_cell[, c('cell_iname', 'MoTrPAC_tissues')]))
+suppressWarnings(cell_tissue_similarity_male <- unique(left_join(cell_tissue_similarity_male, metadata_cell[, c('cell_mfc_name', 'MoTrPAC_tissues')])))
 
 dataPlot <- cell_tissue_similarity_male %>%
   arrange(Tissue_match, MoTrPAC_tissues)
 dataPlot$MoTrPAC_tissues[dataPlot$MoTrPAC_tissues == ''] <- 'IPS'
 dataPlot <- dataPlot[order(dataPlot$MoTrPAC_tissues),]
 pheatmap_data <- dataPlot %>%
-  dplyr::select(cell_iname, Tissue, Association_Score) %>%
+  dplyr::select(cell_mfc_name, Tissue, Association_Score) %>%
   pivot_wider(names_from = Tissue, values_from = Association_Score, values_fill = list(Association_Score = 0))
 pheatmap_data <- data.frame(pheatmap_data)
-rownames(pheatmap_data) <- pheatmap_data$cell_iname
+rownames(pheatmap_data) <- pheatmap_data$cell_mfc_name
 pheatmap_data$cell_iname <- NULL
 pheatmap_data <- pheatmap_data[, c('BAT', 'WATSC', 'COLON', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'KIDNEY', 'LIVER', 'LUNG', 'SKMGN', 'SKMVL', 'HEART', 'VENACV', 'SPLEEN', 'BLOOD', 'TESTES', 'ADRNL')]
 
-t <- unique(dataPlot[, c('cell_iname', 'MoTrPAC_tissues')])
+t <- unique(dataPlot[, c('cell_mfc_name', 'MoTrPAC_tissues')])
 row_color <- data.frame(t$MoTrPAC_tissues)
-rownames(row_color) <- t$cell_iname
+rownames(row_color) <- t$cell_mfc_name
 
 custom_colors <- c("1" = "black", "2" = "lightblue", "3" = "orange", "4" = "red")
 
@@ -746,9 +767,9 @@ quantile_thresholds <- cell_tissue_similarity_female %>%
   group_by(Tissue) %>%
   summarise(Correlation_Threshold = quantile(Correlation, 0.90, na.rm = TRUE))  # Top 10% threshold
 
+cell_tissue_similarity_female <- unique(left_join(cell_tissue_similarity_female, quantile_thresholds))
 # Merge with the main dataframe
 suppressWarnings(cell_tissue_similarity_female <- cell_tissue_similarity_female %>%
-  left_join(quantile_thresholds, by = "Tissue") %>%
   mutate(
     # Check if correlation is in the top 10% for the tissue
     Correlation_Top10 = ifelse(Correlation >= Correlation_Threshold, "Top10%", "Not_Top10%"),
@@ -771,23 +792,23 @@ colnames(stat) <- c('LINCS-MoTrPAC comparisons', 'Score')
 knitr::kable(stat)
 
 # View results
-suppressWarnings(cell_tissue_similarity_female <- left_join(cell_tissue_similarity_female, metadata_cell[, c('cell_iname', 'MoTrPAC_tissues')]))
+suppressWarnings(cell_tissue_similarity_female <- unique(left_join(cell_tissue_similarity_female, metadata_cell[, c('cell_mfc_name', 'MoTrPAC_tissues')])))
 
 dataPlot <- cell_tissue_similarity_female %>%
   arrange(Tissue_match, MoTrPAC_tissues)
 dataPlot$MoTrPAC_tissues[dataPlot$MoTrPAC_tissues == ''] <- 'IPS'
 dataPlot <- dataPlot[order(dataPlot$MoTrPAC_tissues),]
 pheatmap_data <- dataPlot %>%
-  dplyr::select(cell_iname, Tissue, Association_Score) %>%
+  dplyr::select(cell_mfc_name, Tissue, Association_Score) %>%
   pivot_wider(names_from = Tissue, values_from = Association_Score, values_fill = list(Association_Score = 0))
 pheatmap_data <- data.frame(pheatmap_data)
-rownames(pheatmap_data) <- pheatmap_data$cell_iname
+rownames(pheatmap_data) <- pheatmap_data$cell_mfc_name
 pheatmap_data$cell_iname <- NULL
-pheatmap_data <- pheatmap_data[, c('BAT', 'WATSC', 'COLON', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'KIDNEY', 'LIVER', 'LUNG', 'OVARY', 'SKMGN', 'SKMVL', 'HEART', 'VENACV', 'SPLEEN', 'BLOOD', 'ADRNL')]
+pheatmap_data <- pheatmap_data[, c('BAT', 'WATSC', 'COLON', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'KIDNEY', 'LIVER', 'LUNG', 'SKMGN', 'SKMVL', 'HEART', 'VENACV', 'SPLEEN', 'BLOOD', 'OVARY', 'ADRNL')]
 
-t <- unique(dataPlot[, c('cell_iname', 'MoTrPAC_tissues')])
+t <- unique(dataPlot[, c('cell_mfc_name', 'MoTrPAC_tissues')])
 row_color <- data.frame(t$MoTrPAC_tissues)
-rownames(row_color) <- t$cell_iname
+rownames(row_color) <- t$cell_mfc_name
 
 custom_colors <- c("1" = "black", "2" = "lightblue", "3" = "orange", "4" = "red")
 
@@ -798,24 +819,26 @@ pheatmap(pheatmap_data,
          color = custom_colors,
          legend_breaks = c(1, 2, 3, 4),
          legend_labels = c("1", "2", "3", "4"))
-
 ```
 
 # Conclusion
 
 We have some LINCS cell lines strongly associated to MoTrPAC tissues (score = 4):
 
-- BAT, WATSC, SMLINT, HIPPOC, HYPOTH, CORTEX, LIVER, SKMGN, SKMVL, SPLEEN, BLOOD : both sexes
+- BAT, WATSC, SMLINT, COLON, HIPPOC, HYPOTH, CORTEX, LIVER, SKMGN, SKMVL, HEART*, SPLEEN, BLOOD : both sexes
 
-- COLON, OVARY : female
-
-- LUNG, HEART* : male
+- LUNG : male
 
 *HEART was here associated with muscle cells, but not ideal. May be included on the LINCS L1000 - MoTrPAC integration with a confidence moderate, but LINCS [Drug Toxicity Signature Generation Center (DToxS)](!https://iyengarlab.org/dtoxs/) project data based on cardiomyocytes should be used in parallel. These data will be integrated latter.
 
-KIDNEY is associated with a score 3 in several cell lines in male, but not in female. In male, the test are significant but not in the top-10% of correlation pvalue, so not a great match. In female, it's not in the top-10% and the top-expressed gene test is almost significant (padj < 0.1). I will take the top-2 cell lines (RCC10RGB and NKDBA) which are both significant in male and with a padj < 0.1 in female, with a confidence moderate on male for the results, and low on female.
+KIDNEY is associated with a score 3 in several cell lines in male, and in one in female. I will take the top-2 cell lines (RCC10RGB and NKDBA) which are both significant in male and with a padj < 0.1 in female, with a confidence moderate on male for the results, and low on female.
 
-TESTES cell lines are not available on LINCS, so the maximal association score is 2. Looking at the data, the top associations refers to Neurons cell lines, Muscle, Lungs, IPS and the Peripheral blood. Some publications shown similarities between brain and testis transcriptional profiles ([1](!https://karger.com/cgr/article-abstract/103/1-2/58/61615/In-silico-analysis-indicates-a-similar-gene?redirectedFrom=fulltext), [2](!https://karger.com/cgr/article-abstract/111/2/107/61064/Transcriptomic-analyses-support-the-similarity-of?redirectedFrom=fulltext), [3](!https://www.tandfonline.com/doi/full/10.1080/15384101.2021.1889187)), so I will use the top-1 neuron cell-line for TESTES instead removing this tissue, but with a low confidence on the results. Moreover, this cell-line (NPC) was only associated to TESTES + HIPPOC/HIPPOC/HYPOTH tissues, and not to the vast amount of tissues, so it's seems quite specific.
+female = HEK293T - score 3
+male = RCC10RGB NKDBA HA1E HEK293T G401
+
+TESTES cell lines are not available on LINCS, so the maximal association score is 2. Looking at the data, the top associations refers to Neurons cell lines, Muscle, Lungs, IPS and the Peripheral blood. Some publications shown similarities between brain and testis transcriptional profiles ([1](!https://karger.com/cgr/article-abstract/103/1-2/58/61615/In-silico-analysis-indicates-a-similar-gene?redirectedFrom=fulltext), [2](!https://karger.com/cgr/article-abstract/111/2/107/61064/Transcriptomic-analyses-support-the-similarity-of?redirectedFrom=fulltext), [3](!https://www.tandfonline.com/doi/full/10.1080/15384101.2021.1889187)), so I will use the neuron cell-line for TESTES instead removing this tissue, but with a low confidence on the results. Moreover, this cell-line (NPC) was only associated to TESTES + HIPPOC/HIPPOC/HYPOTH tissues, and not to the vast amount of tissues, so it's seems quite specific.
+
+Testes = NPC-6 NPC-4 NPC-3 NPC-8 NPC-5 NPC-2 SAD2_1_NPC_2 NPC 15_2_NPC_2 22_1_NPC_1 SB1_NPC_3  NPC.CAS9 NEU NPC.TAK APP1_1_NPC_1
 
 VENACV cell lines are not available on LINCS, but in both male and female, it's significantly associated to IMR90 cell line, a lung-derivated cell lines. VENACV is also the top-tissue associated to this cell line, but this cell line is significantly associated to many tissues. I will include this tissue in the integration, with IMR90 cell line, but with a low confidence on the results.
 
@@ -829,54 +852,66 @@ Here is a resume of the associations:
 ```{r, message = FALSE, warnings = FALSE}
 ## Male
 
+#BAT, WATSC, SMLINT, COLON, HIPPOC, HYPOTH, CORTEX, LIVER, SKMGN, SKMVL, HEART*, SPLEEN, BLOOD
+
 # Top score
-score4 <- c('BAT', 'WATSC', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'LIVER', 'SKMGN', 'SKMVL', 'SPLEEN', 'BLOOD', 'LUNG', 'HEART')
-final_associations_male <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% score4 & cell_tissue_similarity_male$Association_Score == 4, c('cell_iname', 'Tissue_resume', 'Tissue')]
+score4 <- c('BAT', 'WATSC', 'SMLINT', 'COLON', 'HIPPOC', 'HYPOTH', 'CORTEX', 'LIVER', 'SKMGN', 'SKMVL', 'SPLEEN', 'BLOOD', 'LUNG', 'HEART')
+final_associations_male <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% score4 & cell_tissue_similarity_male$Association_Score == 4, c('cell_mfc_name', 'Tissue_resume', 'Tissue')]
 final_associations_male$Confidence_male <- rep('High confidence', nrow(final_associations_male))
 
 # Specify for heart
 final_associations_male$Confidence_male[final_associations_male$Tissue == 'HEART'] <- 'Moderate confidence'
 
 # Add testis
-tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'TESTES' & cell_tissue_similarity_male$cell_iname == 'NPC', c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'TESTES' & cell_tissue_similarity_male$cell_mfc_name %in% c('NPC-6', 'NPC-4', 'NPC-3', 'NPC-8', 'NPC-5', 'NPC-2', 'SAD2_1_NPC_2', 'NPC', '15_2_NPC_2', '22_1_NPC_1', 'SB1_NPC_3', '', 'NPC.CAS9', 'NEU', 'NPC.TAK', 'APP1_1_NPC_1'), c('cell_mfc_name', 'Tissue_resume', 'Tissue'),]
 tmp$Confidence_male <- 'Low confidence'
 final_associations_male <- rbind(final_associations_male, tmp)
 
 # Add venacv
-tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'VENACV' & cell_tissue_similarity_male$cell_iname == 'IMR90', c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'VENACV' & cell_tissue_similarity_male$cell_mfc_name == 'IMR90', c('cell_mfc_name', 'Tissue_resume', 'Tissue'),]
 tmp$Confidence_male <- 'Low confidence'
 final_associations_male <- rbind(final_associations_male, tmp)
 
 # Add adrnl
-tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'ADRNL' & cell_tissue_similarity_male$cell_iname == 'MICROGLIA-PSEN1', c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'ADRNL' & cell_tissue_similarity_male$cell_mfc_name == 'MICROGLIA-PSEN1', c('cell_mfc_name', 'Tissue_resume', 'Tissue'),]
 tmp$Confidence_male <- 'Low confidence'
 final_associations_male <- rbind(final_associations_male, tmp)
 
 # Add KIDNEY
-tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'KIDNEY' & cell_tissue_similarity_male$cell_iname %in% c('RCC10RGB', 'NKDBA'), c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp <- cell_tissue_similarity_male[cell_tissue_similarity_male$Tissue %in% 'KIDNEY' & cell_tissue_similarity_male$cell_mfc_name %in% c('RCC10RGB', 'NKDBA', 'HA1E', 'HEK293T', 'G401'), c('cell_mfc_name', 'Tissue_resume', 'Tissue'),]
 tmp$Confidence_male <- rep('Moderate confidence', nrow(tmp))
 final_associations_male <- rbind(final_associations_male, tmp)
 
 ## Female
 
 # Top score
-score4 <- c('BAT', 'WATSC', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'LIVER', 'SKMGN', 'SKMVL', 'SPLEEN', 'BLOOD', 'COLON', 'OVARY')
-final_associations_female <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% score4 & cell_tissue_similarity_female$Association_Score == 4, c('cell_iname', 'Tissue_resume', 'Tissue')]
+score4 <- c('BAT', 'WATSC', 'SMLINT', 'COLON', 'HIPPOC', 'HYPOTH', 'CORTEX', 'LIVER', 'SKMGN', 'SKMVL', 'SPLEEN', 'BLOOD', 'HEART', 'OVARY')
+final_associations_female <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% score4 & cell_tissue_similarity_female$Association_Score == 4, c('cell_mfc_name', 'Tissue_resume', 'Tissue')]
 final_associations_female$Confidence_female <- rep('High confidence', nrow(final_associations_female))
 
+final_associations_female$Confidence_female[final_associations_female$Tissue == 'HEART'] <- 'Moderate confidence'
+
 # Add venacv
-tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'VENACV' & cell_tissue_similarity_female$cell_iname == 'IMR90', c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'VENACV' & cell_tissue_similarity_female$cell_mfc_name == 'IMR90', c('cell_mfc_name', 'Tissue_resume', 'Tissue'),]
 tmp$Confidence_female <- 'Low confidence'
 final_associations_female <- rbind(final_associations_female, tmp)
 
 # Add adrnl
-tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'ADRNL' & cell_tissue_similarity_female$cell_iname == 'MICROGLIA-PSEN1', c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'ADRNL' & cell_tissue_similarity_female$cell_mfc_name == 'MICROGLIA-PSEN1', c('cell_mfc_name', 'Tissue_resume', 'Tissue'),]
 tmp$Confidence_female <- 'Low confidence'
 final_associations_female <- rbind(final_associations_female, tmp)
 
 # Add KIDNEY
-tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'KIDNEY' & cell_tissue_similarity_female$cell_iname %in% c('RCC10RGB', 'NKDBA'), c('cell_iname', 'Tissue_resume', 'Tissue'),]
+tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'KIDNEY' & cell_tissue_similarity_female$cell_mfc_name %in% c('HEK293T'), c('cell_mfc_name', 'Tissue_resume', 'Tissue'),]
+tmp$Confidence_female <- rep('Moderate confidence', nrow(tmp))
+final_associations_female <- rbind(final_associations_female, tmp)
+tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'KIDNEY' & cell_tissue_similarity_female$cell_mfc_name %in% c('RCC10RGB', 'NKDBA', 'HA1E', 'G401'), c('cell_mfc_name', 'Tissue_resume', 'Tissue'),]
 tmp$Confidence_female <- rep('Low confidence', nrow(tmp))
+final_associations_female <- rbind(final_associations_female, tmp)
+
+# Add ovary
+tmp <- cell_tissue_similarity_female[cell_tissue_similarity_female$Tissue %in% 'OVARY' & cell_tissue_similarity_female$Association_Score == 3, c('cell_mfc_name', 'Tissue_resume', 'Tissue')]
+tmp$Confidence_female <- 'Moderate confidence'
 final_associations_female <- rbind(final_associations_female, tmp)
 
 ### Merge
@@ -885,40 +920,37 @@ suppressWarnings(final_associations <- full_join(final_associations_male, final_
 for(i in 1:nrow(final_associations)){
   # Male
   if(is.na(final_associations$Confidence_male[i]) == TRUE & final_associations$Tissue[i] != 'OVARY' & final_associations$Confidence_female[i] == 'High confidence'){
-    cell_line <- final_associations$cell_iname[i]
+    cell_line <- final_associations$cell_mfc_name[i]
     tissue <- final_associations$Tissue[i]
-    if(cell_tissue_similarity_male$Association_Score[cell_tissue_similarity_male$Tissue == tissue & cell_tissue_similarity_male$cell_iname == cell_line] == 3){
+    if(cell_tissue_similarity_male$Association_Score[cell_tissue_similarity_male$Tissue == tissue & cell_tissue_similarity_male$cell_mfc_name == cell_line] == 3){
       final_associations$Confidence_male[i] <- 'Moderate confidence'
     }
   }
   # Female
   if(is.na(final_associations$Confidence_female[i]) == TRUE & final_associations$Tissue[i] != 'TESTES' & final_associations$Confidence_male[i] == 'High confidence'){
-    cell_line <- final_associations$cell_iname[i]
+    cell_line <- final_associations$cell_mfc_name[i]
     tissue <- final_associations$Tissue[i]
-    if(cell_tissue_similarity_female$Association_Score[cell_tissue_similarity_female$Tissue == tissue & cell_tissue_similarity_female$cell_iname == cell_line] == 3){
+    if(cell_tissue_similarity_female$Association_Score[cell_tissue_similarity_female$Tissue == tissue & cell_tissue_similarity_female$cell_mfc_name == cell_line] == 3){
       final_associations$Confidence_female[i] <- 'Moderate confidence'
     }
   }
 }
-
-# For heart
-final_associations$Confidence_female[final_associations$Tissue == 'HEART'] <- 'Low confidence'
 ```
 
 
 ```{r, fig.width = 8}
 # Resume in a plot
-dataPlot <- final_associations[, c('cell_iname', 'Tissue_resume', 'Tissue', 'Confidence_male')]
+dataPlot <- final_associations[, c('cell_mfc_name', 'Tissue_resume', 'Tissue', 'Confidence_male')]
 colnames(dataPlot)[4] <- 'Confidence'
 dataPlot$Sex <- rep('Male', nrow(dataPlot))
-tmp <- final_associations[, c('cell_iname', 'Tissue_resume', 'Tissue', 'Confidence_female')]
+tmp <- final_associations[, c('cell_mfc_name', 'Tissue_resume', 'Tissue', 'Confidence_female')]
 colnames(tmp)[4] <- 'Confidence'
 tmp$Sex <- rep('Female', nrow(dataPlot))
 dataPlot <- rbind(dataPlot, tmp)
 dataPlot$Tissue <- factor(dataPlot$Tissue, levels = c('BAT', 'WATSC', 'COLON', 'SMLINT', 'HIPPOC', 'HYPOTH', 'CORTEX', 'TESTES', 'ADRNL', 'KIDNEY', 'LIVER', 'LUNG', 'VENACV', 'OVARY', 'SKMGN', 'SKMVL', 'HEART', 'SPLEEN', 'BLOOD'))
 dataPlot$Tissue_resume <- factor(dataPlot$Tissue_resume, levels = c("Adipose", 'Large intestine', 'Stomach', 'Colon', 'Neurons', 'Kidney', 'Liver', 'Lung', 'Ovary', 'Muscle', 'Peripheral blood', 'Bone marrow', 'Lymph node'))
 dataPlot <- dataPlot[order(dataPlot$Tissue_resume), ]
-dataPlot$cell_iname <- factor(dataPlot$cell_iname, levels = unique(dataPlot$cell_iname))
+dataPlot$cell_iname <- factor(dataPlot$cell_mfc_name, levels = unique(dataPlot$cell_iname))
 dataPlot[is.na(dataPlot)] <- 'Sex specific'
 
 # Define custom colors for Confidence
@@ -928,7 +960,7 @@ confidence_colors <- c("High confidence" = "darkred",
                        "Sex specific" = "white")
 
 # Generate the plot
-p <- ggplot(dataPlot, aes(x = Sex, y = cell_iname, color = Confidence)) +
+p <- ggplot(dataPlot, aes(x = Sex, y = cell_mfc_name, color = Confidence)) +
   theme_minimal() +
   geom_point() +  # Adjust size if needed
   facet_wrap(.~Tissue, nrow = 1) +
@@ -938,7 +970,7 @@ p <- ggplot(dataPlot, aes(x = Sex, y = cell_iname, color = Confidence)) +
 
   # Improve y-axis readability by mapping cell_iname to Tissue_resume
   scale_y_discrete(labels = function(y) {
-    dataPlot$Tissue_resume[match(y, dataPlot$cell_iname)]
+    dataPlot$Tissue_resume[match(y, dataPlot$cell_mfc_name)]
   }) +
 
   xlab('') +
@@ -958,7 +990,7 @@ write.table(final_associations, '../00.Data/02.LINCS/03.Metadata/MoTrPAC_LINCS_a
 ```
 
 ```{r}
-print(paste('A total of ', length(unique(final_associations$cell_iname)), ' will be used for the integration.', sep = ''))
+print(paste('A total of ', length(unique(final_associations$cell_mfc_name)), ' will be used for the integration.', sep = ''))
 ```
 
 
@@ -1081,33 +1113,4 @@ ggsave('../03.Exploration/Control_merge_plot.svg', p, device = "svg", width = 8,
 
 
 
-
-
-
-```{r, message = FALSE, warnings = FALSE, fig.height = 10, fig.width = 6}
-list_compounds <- list()
-stats <- data.frame()
-
-for(i in unique(final_associations$Tissue)){
-  data <- metadata_compounds[metadata_compounds$cell_iname %in% final_associations$cell_iname[final_associations$Tissue == i],]
-  data <- data[data$pert_mfc_id != 'DMSO',]
-  cp <- unique(data$pert_id)
-  list_compounds[[i]] <- cp
-  tmp <- data.frame(Tissue = i, Nb_compounds = length(cp))
-  stats <- rbind(stats, tmp)
-}
-
-knitr::kable(stats)
-
-
-upset(fromList(list_compounds), nset = length(list_compounds), order.by = 'freq')
-```
-
-
-```{r, eval = FALSE}
-test_lung <- unique(metadata_compounds[metadata_compounds$cell_iname %in% metadata_cell$cell_iname[metadata_cell$Tissue_resume == 'Colon'], c('cell_iname', 'pert_id')])
-test_lung <- data.frame(table(test_lung$cell_iname))
-colnames(test_lung) <- c('Cell_ID', 'Nb_compounds_tested')
-test_lung <- test_lung[order(test_lung$Nb_compounds_tested, decreasing = TRUE),]
-```
 

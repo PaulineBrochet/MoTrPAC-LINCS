@@ -82,7 +82,6 @@ compute_zscore <- function(expression_data_file, metadata_file, gene_metadata_fi
 
     z_scores_list <- list()
     adj_pval_list <- list()
-
     for (i in 1:nrow(case_metadata)) {
         case <- case_metadata[i, ]
         case_samples <- unlist(case$case_samples)

@@ -14,16 +14,11 @@ os.makedirs(output_folder, exist_ok=True)
 
 # List of target cell lines
 target_cell_lines = {
-    "MNEU", "MICROGLIA-PSEN1", "ASC", "SNUC4", "PHH", "HUH751", "HUH7",
-    "SKB", "HL60", "HEPG2", "NCIH508", "CD34", "SW948", "SKL", "CL34",
-    "HT115", "MKN45", "JHH5", "NEU", "THP1", "SUDHL4", "PL21", "U937",
-    "NPC", "IMR90", "SHSY5Y", "NOMO1", "OCILY10", "HBL1", "TF1", "OCILY3",
-    "NALM6", "WI38", "SKNSH", "HFL1", "NCIH1563", "RCC10RGB", "NKDBA",
-    "MINO", "KMS34", "P2X2B2", "WSUDLCL2", "SKM1", "TMD8", "JHH7", "GI1", "JURKAT"
+    'PHH.MGH', 'ASC.C', 'ASC', 'NPC-3', 'MNEU.E', 'PHH', 'NPC-4', 'SKB', 'MICROGLIA-PSEN1', 'SKL', 'SKL.C', 'NPC-6', 'SNUC4', 'AGS', 'NPC-5', 'NEU', 'HUH7', 'SAD2_1_NPC_2', 'NPC-8', 'HL60', 'HUH751', 'SW948', 'HEPG2', 'CD34', 'NCIH508', 'NPC-2', 'CL34', 'HT115', 'APP1_1_NPC_1', 'SB1_NPC_3', 'MKN45', 'LOVO', 'CW2', 'JHH5', 'SUDHL4', 'THP1', '15_2_NPC_2', 'PL21', 'NOMO1', 'IMR90', 'U937', 'OCILY10', 'HBL1', 'MINO', 'NALM6', 'OCILY19', 'WSUDLCL2', 'WI38', 'HFL1', 'H1563', 'NPC', '22_1_NPC_1', 'NPC.CAS9', 'NPC.TAK', 'RCC10RGB', 'NKDBA', 'HA1E', 'HEK293T', 'G401', 'KMS34', 'TMD8', 'SKM1', 'OCILY3', 'OV7', 'OVTOKO', 'EFO27', 'RMGI', 'TYKNU'
 }
 
 # Read metadata
-metadata = pd.read_csv(metadata_file, sep="\t", usecols=["sample_id", "cell_iname"])
+metadata = pd.read_csv(metadata_file, sep="\t", usecols=["sample_id", "cell_mfc_name", "qc_pass", "pert_type"])
 
 # Define the control file as the base dataset
 base_gctx_file = "level3_beta_ctl_n188708x12328.gctx"
@@ -43,8 +38,8 @@ for cell_line in target_cell_lines:
 
     print(f"\n🚀 Processing cell line: {cell_line}")
 
-    # Filter metadata for the current cell line
-    cell_metadata = metadata[metadata["cell_iname"] == cell_line]
+    # Filter metadata for the current cell line and qc_pass = 1
+    cell_metadata = metadata[(metadata["cell_mfc_name"] == cell_line) & (metadata["qc_pass"] == 1)]
     sample_ids = cell_metadata["sample_id"].astype(str).tolist()
 
     # Skip if no samples exist for this cell line
@@ -66,6 +61,11 @@ for cell_line in target_cell_lines:
         # **Filter samples: Keep only columns that exist in sample_ids**
         matching_sample_ids = [s for s in sample_ids if s in gct_data.columns]
         gct_data = gct_data[matching_sample_ids]  # Keep only matching samples
+
+        # **Filter for 'ctl_vehicle' in pert_type column (for the control dataset)**
+        control_metadata = cell_metadata[cell_metadata["pert_type"] == "ctl_vehicle"]
+        control_sample_ids = control_metadata["sample_id"].astype(str).tolist()
+        gct_data = gct_data[control_sample_ids]  # Keep only ctl_vehicle samples
 
         # Save the control data as the base file
         gct_data.to_csv(output_file)
