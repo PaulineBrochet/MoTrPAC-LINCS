@@ -47,6 +47,7 @@ process_metadata <- function(metadata_file, cell_line) {
 # Function to read expression data
 read_expression_data <- function(data_file, metadata) {
   data <- fread(data_file, sep = ',', header = TRUE, check.names=FALSE)
+  print(head(data[, 1:5]))
   rownames(data) <- data$rid
   data$rid <- NULL
   data <- data[, colnames(data) %in% metadata$sample_id]
