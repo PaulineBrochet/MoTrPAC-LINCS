@@ -19,7 +19,7 @@ df_associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep="
 # ]
 
 LINCS_RAW = [
-    'PHH.MGH', 'ASC.C', 'ASC', 'NPC-3'
+    'HUH7'
 ]
 
 
