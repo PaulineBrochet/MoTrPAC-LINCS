@@ -72,7 +72,7 @@ else:
     print(f"❌ Error: Base control file {base_gctx_file} not found!")
     exit()
 
-# **Step 2: Process Additional GCTX Files**
+# **Step 2: Process Additional GCTX Files and Save Case Data**
 for gctx_file in gctx_files:
     print(f"\n🚀 Processing GCTX file: {gctx_file}...")
 
@@ -85,11 +85,11 @@ for gctx_file in gctx_files:
     # **Ensure Gene IDs (rid) are Always Strings**
     new_data.index = new_data.index.astype(str)
 
-    # **Step 2a: For Each Cell Line, Merge Control Data with New GCTX Data**
+    # **Step 2a: For Each Cell Line, Save Case Data (new GCTX data) Separately**
     for cell_line in target_cell_lines:
         print(f"Processing cell line: {cell_line}...")
 
-        # Load control data for this cell line
+        # Filter the new data to only include the genes (rows) that exist in both control and new data
         control_file = os.path.join(output_folder, f"{cell_line}_control.csv")
         
         # Skip processing if control data does not exist (skip previously processed cell lines)
@@ -97,9 +97,8 @@ for gctx_file in gctx_files:
             print(f"⚠️ Control data for {cell_line} not found. Skipping GCTX file processing.")
             continue
         
-        control_data = pd.read_csv(control_file, index_col=0)
-
         # Ensure both dataframes are sorted by the gene names (index)
+        control_data = pd.read_csv(control_file, index_col=0)
         control_data = control_data.sort_index()
         new_data = new_data.sort_index()
 
@@ -109,28 +108,45 @@ for gctx_file in gctx_files:
         
         # Check if there are common genes to process
         if len(common_genes) == 0:
-            print(f"⚠️ No common genes found for {cell_line}. Skipping merging.")
+            print(f"⚠️ No common genes found for {cell_line}. Skipping saving case data.")
             continue
 
         # Filter both dataframes to keep only the common genes
-        filtered_control_data = control_data.loc[common_genes].sort_index()
-        filtered_new_data = new_data.loc[common_genes].sort_index()
+        filtered_new_data = new_data.loc[common_genes]
 
-
-        # **Merge Control and New Data (based on rows only - matching genes)**
-        merged_data = pd.concat([filtered_control_data, filtered_new_data], axis=1, join="outer")
-
-        # **Check if the merged data has NaNs (if so, handle them)**
-        if merged_data.isnull().values.any():
-            print(f"⚠️ Warning: Merged data for {cell_line} contains NaNs. Reviewing missing data...")
-
-        # Save the merged data for the cell line
-        output_file = os.path.join(output_folder, f"{cell_line}.csv")
-        merged_data.to_csv(output_file)
-        print(f"✅ Merged data saved for {cell_line}.")
+        # Save the case data for this cell line
+        case_output_file = os.path.join(output_folder, f"{cell_line}_case.csv")
+        filtered_new_data.to_csv(case_output_file)
+        print(f"✅ Case dataset saved for {cell_line}.\n")
 
         # Free memory
-        del control_data, filtered_new_data, merged_data
+        del filtered_new_data
         gc.collect()
+
+# **Step 3: Merge Control and Case Data**
+for cell_line in target_cell_lines:
+    print(f"\n🚀 Merging control and case data for {cell_line}...")
+
+    control_file = os.path.join(output_folder, f"{cell_line}_control.csv")
+    case_file = os.path.join(output_folder, f"{cell_line}_case.csv")
+    
+    if not os.path.exists(control_file) or not os.path.exists(case_file):
+        print(f"⚠️ Skipping {cell_line} as control or case data is missing.")
+        continue
+    
+    control_data = pd.read_csv(control_file, index_col=0)
+    case_data = pd.read_csv(case_file, index_col=0)
+
+    # Merge the data (by matching genes)
+    merged_data = pd.concat([control_data, case_data], axis=1, join="outer")
+
+    # Save the merged data
+    merged_output_file = os.path.join(output_folder, f"{cell_line}_merged.csv")
+    merged_data.to_csv(merged_output_file)
+    print(f"✅ Merged data saved for {cell_line}.")
+
+    # Free memory
+    del control_data, case_data, merged_data
+    gc.collect()
 
 print("\n🚀 All cell lines processed successfully!")
