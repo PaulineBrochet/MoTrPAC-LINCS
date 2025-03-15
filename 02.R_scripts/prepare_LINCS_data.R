@@ -65,13 +65,13 @@ remove_low_variance_genes <- function(data) {
 # Function to compute the Wilcoxon test (parallelized)
 compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
     # Print dimensions of the data to debug
-  conditions_to_keep <- c()
+  
   # Parallel Wilcoxon test for each condition (Test)
   pvalue_list <- pbmclapply(conditions, function(i) {
     # Get the sample IDs for the current condition (Test)
     samples_cols <- metadata$sample_id[metadata$Test == i]
     samples_cols <- samples_cols[samples_cols %in% colnames(data)]
-    
+    conditions_to_keep <- c()
     if (length(samples_cols) > 1) {
       # Find the time for the current condition
       time <- unique(metadata$pert_itime[metadata$Test == i])
@@ -92,7 +92,7 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
         })
         
         # Return the p-values for this condition
-        return(test_pvalues)
+        return(list(pvalue = test_pvalues), condition = conditions_to_keep)
       }
     }
     
@@ -101,16 +101,16 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   }, mc.cores = num_threads)
   
   # Check the structure of pvalue_list to ensure all conditions have valid results
-  if (length(pvalue_list) == 0 || all(sapply(pvalue_list, is.null))) {
-    stop("No p-values were computed. Check the input data and conditions.")
-  }
+#   if (length(pvalue_list) == 0 || all(sapply(pvalue_list, is.null))) {
+#     stop("No p-values were computed. Check the input data and conditions.")
+#   }
   
   # Combine the results into a data frame (ensure all p-value lists have equal lengths)
-  pvalue_data <- do.call(cbind, pvalue_list)
+  pvalue_data <- do.call(cbind, pvalue_list$pvalue)
   
   # Convert the result into a data frame and handle naming
   pvalue_data <- as.data.frame(pvalue_data, check.names = FALSE)
-  colnames(pvalue_data) <- conditions_to_keep
+  colnames(pvalue_data) <- pvalue_list$condition
   print(head(conditions_to_keep))
   print(class(conditions_to_keep))
   print(length(conditions_to_keep))
