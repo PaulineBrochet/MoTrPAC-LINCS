@@ -55,7 +55,10 @@ read_expression_data <- function(data_file, metadata) {
 
 # Function to remove low variance genes
 remove_low_variance_genes <- function(data) {
+    print(head(data[,1:5]))
   gene_expression_variance <- apply(data, 1, var, na.rm = TRUE)
+  print('gene_expr_var')
+  print(head(gene_expression_variance))
   variance_threshold <- quantile(gene_expression_variance, 0.25)  # Remove 25% of least variable genes
   high_variance_genes <- rownames(data)[gene_expression_variance >= variance_threshold]
   data <- data[high_variance_genes,]
