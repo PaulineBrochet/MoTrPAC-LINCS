@@ -65,7 +65,7 @@ remove_low_variance_genes <- function(data) {
 # Function to compute the Wilcoxon test (parallelized)
 compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   print(dim(data))  # Print dimensions of the data to debug
-  
+  conditions_to_keep <- unique(metadata$Test)
   # Parallel Wilcoxon test for each condition (Test)
   pvalue_list <- pbmclapply(conditions, function(i) {
     # Get the sample IDs for the current condition (Test)
@@ -106,7 +106,7 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   
   # Combine the results into a data frame (ensure all p-value lists have equal lengths)
   pvalue_data <- do.call(cbind, pvalue_list)
-  
+  colnames(pvalue_data) <- conditions_to_keep
   # Convert the result into a data frame and handle naming
   pvalue_data <- as.data.frame(pvalue_data, check.names = FALSE)
   
@@ -125,15 +125,16 @@ adjust_p_values <- function(pvalue_data) {
   return(adjusted_pvalue_data)
 }
 
-# Function to compute the z-score matrix
+# Function to compute the Z-score matrix
 compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
   control_list <- list()
   
-  for(i in unique(control_time)){
+  # Step 1: Compute the control statistics per time point
+  for(i in unique(control_time)) {
     control_samples <- metadata$sample_id[metadata$pert_id == 'DMSO' & metadata$pert_itime == i]
     control_samples <- control_samples[control_samples %in% colnames(data)]
     
-    if (length(control_samples) > 0) {  # Avoid empty selection
+    if (length(control_samples) > 0) {
       control_data <- data[, control_samples]
       control_mean <- rowMeans(control_data, na.rm = TRUE)
       control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
@@ -146,6 +147,8 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
     }
   }
   
+  # Step 2: Parallel computation of Z-scores
+  conditions_to_keep <- unique(metadata$Test)  # Get unique conditions from metadata
   z_score_list <- pbmclapply(conditions_to_keep, function(i) {
     samples_cols <- metadata$sample_id[metadata$Test == i]
     samples_cols <- samples_cols[samples_cols %in% colnames(data)]
@@ -164,11 +167,16 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
     return(NULL)
   }, mc.cores = num_threads)
   
+  # Combine the results into a data frame
   z_score_data <- as.data.frame(z_score_list, check.names = FALSE)
+  
+  # Print the first few rows of the Z-score matrix for verification
   print('z_score_data')
   print(head(z_score_data[,1:5]))
+  
   return(z_score_data)
 }
+
 
 # Main function to process the data and save the result
 process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1, output_file2, num_threads) {
