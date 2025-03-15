@@ -85,54 +85,51 @@ for gctx_file in gctx_files:
     # **Ensure Gene IDs (rid) are Always Strings**
     new_data.index = new_data.index.astype(str)
 
- # **Step 2a: For Each Cell Line, Merge Control Data with New GCTX Data**
-for cell_line in target_cell_lines:
-    print(f"Processing cell line: {cell_line}...")
+    # **Step 2a: For Each Cell Line, Merge Control Data with New GCTX Data**
+    for cell_line in target_cell_lines:
+        print(f"Processing cell line: {cell_line}...")
 
-    # Load control data for this cell line
-    control_file = os.path.join(output_folder, f"{cell_line}_control.csv")
-    
-    # Skip processing if control data does not exist (skip previously processed cell lines)
-    if not os.path.exists(control_file):
-        print(f"⚠️ Control data for {cell_line} not found. Skipping GCTX file processing.")
-        continue
-    
-    control_data = pd.read_csv(control_file, index_col=0)
+        # Load control data for this cell line
+        control_file = os.path.join(output_folder, f"{cell_line}_control.csv")
+        
+        # Skip processing if control data does not exist (skip previously processed cell lines)
+        if not os.path.exists(control_file):
+            print(f"⚠️ Control data for {cell_line} not found. Skipping GCTX file processing.")
+            continue
+        
+        control_data = pd.read_csv(control_file, index_col=0)
 
-    # Ensure data alignment by resetting the index and ensuring no hidden differences
-    control_data.index = control_data.index.astype(str)  # Ensure index is of type string
-    new_data.index = new_data.index.astype(str)  # Ensure index is of type string
-    
-    # Strip spaces from index (gene IDs)
-    control_data.index = control_data.index.str.strip()  # Strip any spaces
-    new_data.index = new_data.index.str.strip()  # Strip any spaces
+        # Ensure both dataframes are sorted by the gene names (index)
+        control_data = control_data.sort_index()
+        new_data = new_data.sort_index()
 
-    # **Filter the new data to only include the genes (rows) that exist in both control and new data**
-    common_genes = control_data.index.intersection(new_data.index)
-    print(f"⚠️ Found {len(common_genes)} common genes for cell line {cell_line}.")
-    
-    # Check if there are common genes to process
-    if len(common_genes) == 0:
-        print(f"⚠️ No common genes found for {cell_line}. Skipping merging.")
-        continue
+        # **Filter the new data to only include the genes (rows) that exist in both control and new data**
+        common_genes = control_data.index.intersection(new_data.index)
+        print(f"⚠️ Found {len(common_genes)} common genes for cell line {cell_line}.")
+        
+        # Check if there are common genes to process
+        if len(common_genes) == 0:
+            print(f"⚠️ No common genes found for {cell_line}. Skipping merging.")
+            continue
 
-    filtered_new_data = new_data.loc[common_genes]  # Keep only matching genes (rows)
+        # Filter both dataframes to keep only the common genes
+        filtered_control_data = control_data.loc[common_genes]
+        filtered_new_data = new_data.loc[common_genes]
 
-    # **Merge Control and New Data (based on rows only - matching genes)**
-    merged_data = pd.concat([control_data.loc[common_genes], filtered_new_data], axis=1, join="outer")
+        # **Merge Control and New Data (based on rows only - matching genes)**
+        merged_data = pd.concat([filtered_control_data, filtered_new_data], axis=1, join="outer")
 
-    # **Check if the merged data has NaNs (if so, handle them)**
-    if merged_data.isnull().values.any():
-        print(f"⚠️ Warning: Merged data for {cell_line} contains NaNs. Reviewing missing data...")
+        # **Check if the merged data has NaNs (if so, handle them)**
+        if merged_data.isnull().values.any():
+            print(f"⚠️ Warning: Merged data for {cell_line} contains NaNs. Reviewing missing data...")
 
-    # Save the merged data for the cell line
-    output_file = os.path.join(output_folder, f"{cell_line}.csv")
-    merged_data.to_csv(output_file)
-    print(f"✅ Merged data saved for {cell_line}.")
+        # Save the merged data for the cell line
+        output_file = os.path.join(output_folder, f"{cell_line}.csv")
+        merged_data.to_csv(output_file)
+        print(f"✅ Merged data saved for {cell_line}.")
 
-    # Free memory
-    del control_data, filtered_new_data, merged_data
-    gc.collect()
-
+        # Free memory
+        del control_data, filtered_new_data, merged_data
+        gc.collect()
 
 print("\n🚀 All cell lines processed successfully!")
