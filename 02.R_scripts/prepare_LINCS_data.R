@@ -206,16 +206,20 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1
   z_score_data <- compute_z_score_matrix(data, metadata, control_time, num_threads)
   
 
-  # Step 6: Compute the final score matrices
-  final_pval_score <- sign(z_score_data) * -log10(pvalue_data)
-  final_padj_score <- sign(z_score_data) * -log10(adjusted_pvalue_data)
+    # Step 6: Compute the final score matrices
+    final_pval_score <- sign(z_score_data) * -log10(pvalue_data)
+    final_padj_score <- sign(z_score_data) * -log10(adjusted_pvalue_data)
 
     # Define the threshold for significance
     score_threshold <- 1.3  # This corresponds to abs(-log10(p-value)) >= 1.3, which is p-value <= 0.05
 
-    # Filter columns based on absolute score >= 1.3
+    # Filter columns based on absolute score >= 1.3 (significant)
     significant_pval_columns <- colnames(final_pval_score)[apply(abs(final_pval_score) >= score_threshold, 2, any)]
     significant_padj_columns <- colnames(final_padj_score)[apply(abs(final_padj_score) >= score_threshold, 2, any)]
+
+    # Ensure that we only keep columns that exist in the final score matrices
+    significant_pval_columns <- significant_pval_columns[significant_pval_columns %in% colnames(final_pval_score)]
+    significant_padj_columns <- significant_padj_columns[significant_padj_columns %in% colnames(final_padj_score)]
 
     # Keep only significant columns for p-values and adjusted p-values
     final_pval_score_significant <- final_pval_score[, significant_pval_columns, drop = FALSE]
@@ -234,14 +238,14 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1
     # Remove the same genes from the adjusted p-value score data
     final_padj_score_significant <- final_padj_score_significant[!(rownames(final_padj_score_significant) %in% genes_to_remove), ]
 
-
-    # Step 7: Convert gene IDs to human gene symbols
+    # Step 8: Convert gene IDs to human gene symbols
     final_pval_score <- convert_to_human_gene_name(final_pval_score_significant)
     final_padj_score <- convert_to_human_gene_name(final_padj_score_significant)
 
-    # Step 8: Write output files
+    # Step 9: Write output files
     write.csv(final_pval_score, output_file1)
     write.csv(final_padj_score, output_file2)
+
 }
 
 # Snakemake main function
