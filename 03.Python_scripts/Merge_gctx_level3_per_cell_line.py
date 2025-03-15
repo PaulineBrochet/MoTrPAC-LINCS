@@ -7,7 +7,6 @@ import gc
 gctx_folder = "../../../00.Data/02.LINCS/00.Gcp/"
 metadata_file = "../../../00.Data/02.LINCS/02.Metadata/instinfo_beta.txt"
 output_folder = "../../../00.Data/02.LINCS/01.Cell_lines_level_3/"
-summary_file = os.path.join(output_folder, "summary_table.csv")
 
 # Ensure output directory exists
 os.makedirs(output_folder, exist_ok=True)
@@ -27,87 +26,78 @@ base_gctx_path = os.path.join(gctx_folder, base_gctx_file)
 # List all other GCTX files
 gctx_files = sorted([f for f in os.listdir(gctx_folder) if f.endswith(".gctx") and f != base_gctx_file])
 
-# **Loop Over Each Cell Line**
-for cell_line in target_cell_lines:
-    output_file = os.path.join(output_folder, f"{cell_line}.csv")
-    
-    # Skip processing if the output file already exists
-    if os.path.exists(output_file):
-        print(f"⏭️  Skipping {cell_line}, output file already exists.")
-        continue
+# **Step 1: Process the Control Data (once for all cell lines)**
+if os.path.exists(base_gctx_path):
+    print(f"Processing the control file {base_gctx_file}...")
 
-    print(f"\n🚀 Processing cell line: {cell_line}")
+    # Load the control GCTX file
+    gct_object = parse(base_gctx_path, rid=None, cid=None, make_multiindex=False)
+    base_data = gct_object.data_df  # Gene expression data
 
-    # Filter metadata for the current cell line and qc_pass = 1
-    cell_metadata = metadata[(metadata["cell_mfc_name"] == cell_line) & (metadata["qc_pass"] == 1)]
-    sample_ids = cell_metadata["sample_id"].astype(str).tolist()
+    # **Ensure Gene IDs (rid) are Always Strings**
+    base_data.index = base_data.index.astype(str)
 
-    # Skip if no samples exist for this cell line
-    if len(sample_ids) == 0:
-        print(f"⚠️ No samples found for {cell_line}. Skipping...")
-        continue
+    # **Step 1a: Save Control Data Per Cell Line**
+    for cell_line in target_cell_lines:
+        # Filter metadata for the current cell line and qc_pass = 1
+        cell_metadata = metadata[(metadata["cell_mfc_name"] == cell_line) & (metadata["qc_pass"] == 1)]
+        sample_ids = cell_metadata["sample_id"].astype(str).tolist()
 
-    # **Step 1: Initialize with Control Data**
-    if os.path.exists(base_gctx_path):
-        print(f"Initializing with control file: {base_gctx_file} for {cell_line}...")
+        # Skip if no samples exist for this cell line
+        if len(sample_ids) == 0:
+            print(f"⚠️ No samples found for {cell_line}. Skipping...")
+            continue
 
-        # Load control GCTX file
-        gct_object = parse(base_gctx_path, rid=None, cid=None, make_multiindex=False)
-        gct_data = gct_object.data_df  # Gene expression data
+        # Filter the base data to only include the columns (samples) for the current cell line
+        matching_sample_ids = [s for s in sample_ids if s in base_data.columns]
+        filtered_base_data = base_data[matching_sample_ids]  # Keep only matching samples
 
-        # **Ensure Gene IDs (rid) are Always Strings**
-        gct_data.index = gct_data.index.astype(str)
-
-        # **Filter samples: Keep only columns that exist in sample_ids**
-        matching_sample_ids = [s for s in sample_ids if s in gct_data.columns]
-        gct_data = gct_data[matching_sample_ids]  # Keep only matching samples
-
-        # **Filter for 'ctl_vehicle' in pert_type column (for the control dataset)**
-        control_metadata = cell_metadata[cell_metadata["pert_type"] == "ctl_vehicle"]
-        control_sample_ids = control_metadata["sample_id"].astype(str).tolist()
-        gct_data = gct_data[control_sample_ids]  # Keep only ctl_vehicle samples
-
-        # Save the control data as the base file
-        gct_data.to_csv(output_file)
+        # Save the control data for this cell line
+        control_output_file = os.path.join(output_folder, f"{cell_line}_control.csv")
+        filtered_base_data.to_csv(control_output_file)
         print(f"✅ Control dataset saved for {cell_line}.\n")
-    else:
-        print(f"❌ Error: Base control file {base_gctx_file} not found! Skipping {cell_line}.")
-        continue
 
-    # **Step 2: Loop Over Remaining GCTX Files and Merge**
-    for gctx_file in gctx_files:
-        print(f"Processing {gctx_file} for {cell_line}...")
+else:
+    print(f"❌ Error: Base control file {base_gctx_file} not found!")
+    exit()
 
-        gctx_path = os.path.join(gctx_folder, gctx_file)
+# **Step 2: Process Additional GCTX Files**
+for gctx_file in gctx_files:
+    print(f"\n🚀 Processing GCTX file: {gctx_file}...")
 
-        # Load new GCTX file
-        gct_object = parse(gctx_path, rid=None, cid=None, make_multiindex=False)
-        gct_data = gct_object.data_df
+    gctx_path = os.path.join(gctx_folder, gctx_file)
 
-        # **Ensure Gene IDs (rid) are Always Strings**
-        gct_data.index = gct_data.index.astype(str)
+    # Load new GCTX file
+    gct_object = parse(gctx_path, rid=None, cid=None, make_multiindex=False)
+    new_data = gct_object.data_df  # Gene expression data
 
-        # **Filter samples: Keep only columns that exist in sample_ids**
-        matching_sample_ids = [s for s in sample_ids if s in gct_data.columns]
-        gct_data = gct_data[matching_sample_ids]  # Keep only matching samples
+    # **Ensure Gene IDs (rid) are Always Strings**
+    new_data.index = new_data.index.astype(str)
 
-        # Read the existing base data
-        existing_data = pd.read_csv(output_file, index_col=0)
+    # **Step 2a: For Each Cell Line, Merge Control Data with New GCTX Data**
+    for cell_line in target_cell_lines:
+        print(f"Processing cell line: {cell_line}...")
 
-        # **Ensure Gene IDs (rid) in Existing Data are Also Strings**
-        existing_data.index = existing_data.index.astype(str)
+        # Load control data for this cell line
+        control_file = os.path.join(output_folder, f"{cell_line}_control.csv")
+        control_data = pd.read_csv(control_file, index_col=0)
 
-        # **Step 3: Merge Data with a FULL JOIN**
-        merged_data = pd.concat([existing_data, gct_data], axis=1, join="outer")
+        # Filter the new data to only include the samples for the current cell line
+        cell_metadata = metadata[(metadata["cell_mfc_name"] == cell_line) & (metadata["qc_pass"] == 1)]
+        sample_ids = cell_metadata["sample_id"].astype(str).tolist()
+        matching_sample_ids = [s for s in sample_ids if s in new_data.columns]
+        filtered_new_data = new_data[matching_sample_ids]  # Keep only matching samples
 
-        # **Step 4: Save Merged Data**
+        # **Merge Control and New Data**
+        merged_data = pd.concat([control_data, filtered_new_data], axis=1, join="outer")
+
+        # Save the merged data for the cell line
+        output_file = os.path.join(output_folder, f"{cell_line}.csv")
         merged_data.to_csv(output_file)
-        print(f"✅ Finished merging {gctx_file} for {cell_line}.")
+        print(f"✅ Merged data saved for {cell_line}.")
 
         # Free memory
-        del gct_data, existing_data, merged_data
+        del control_data, filtered_new_data, merged_data
         gc.collect()
-
-    print(f"🎉 Processing completed for {cell_line}.")
 
 print("\n🚀 All cell lines processed successfully!")
