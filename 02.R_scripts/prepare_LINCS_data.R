@@ -5,94 +5,6 @@ library(purrr)
 library(tools)
 library(pbmcapply)  # For parallelization
 
-# Function to read metadata
-read_metadata <- function(metadata_file, cell_line) {
-  metadata <- fread(metadata_file, sep = "\t", header = TRUE)
-  metadata <- metadata[metadata$pert_type %in% c('ctl_vehicle', 'trt_cp'),]
-  metadata <- metadata[metadata$cell_iname == cell_line,]
-  metadata$Test <- paste(metadata$pert_id, metadata$pert_dose, metadata$pert_itime, sep = '_')
-  return(metadata)
-}
-
-# Function to filter metadata for QC pass
-filter_metadata <- function(metadata) {
-  print(paste('Before filter:', length(unique(metadata$sample_id)), 'cells considered'))
-  metadata <- metadata[metadata$qc_pass == 1, ]
-  filter_drug <- table(metadata$pert_id)
-  filter_drug <- names(filter_drug[filter_drug > 1])  # Keep drugs with > 1 sample
-  metadata <- metadata[metadata$pert_id %in% filter_drug, ]
-  print(paste('After filter:', length(unique(metadata$sample_id)), 'cells considered'))
-  return(metadata)
-}
-
-# Function to read expression data
-read_expression_data <- function(data_file, metadata) {
-  data <- fread(data_file, sep = ',', header = TRUE, check.names=FALSE)
-  rownames(data) <- data$rid
-  data$rid <- NULL
-  data <- data[, colnames(data) %in% metadata$sample_id]
-  return(data)
-}
-
-# Function to remove low variance genes
-remove_low_variance_genes <- function(data) {
-  gene_expression_variance <- apply(data, 1, var, na.rm = TRUE)
-  variance_threshold <- quantile(gene_expression_variance, 0.25)  # Remove 25% of least variable genes
-  high_variance_genes <- rownames(data)[gene_expression_variance >= variance_threshold]
-  data <- data[high_variance_genes,]
-  return(data)
-}
-
-# Function to compute z-scores
-compute_z_scores <- function(data, metadata, test_condition) {
-  control_list <- list()
-  
-  # Find control samples for the given Test condition
-  control_samples <- metadata$sample_id[metadata$Test == "ctl_vehicle" & metadata$pert_itime %in% unique(metadata$pert_itime[metadata$Test == test_condition])]
-  control_samples <- control_samples[control_samples %in% colnames(data)]
-  
-  if (length(control_samples) > 0) {
-    control_data <- data[, control_samples]
-    control_mean <- rowMeans(control_data, na.rm = TRUE)
-    control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
-    control_mean[control_mean < 1e-6] <- 1e-6
-    control_sd[control_sd < 1e-6] <- 1e-6  # Avoid division by zero
-    control_list[["control"]] <- list(Mean = setNames(control_mean, rownames(data)), Sd = setNames(control_sd, rownames(data)))
-  }
-  
-  # Now compute z-scores for the given Test condition
-  case_samples <- metadata$sample_id[metadata$Test == test_condition]
-  case_samples <- case_samples[case_samples %in% colnames(data)]
-  
-  if (length(case_samples) > 1) {
-    case_mean <- rowMeans(data[, case_samples], na.rm = TRUE)
-    common_genes <- intersect(names(control_list[["control"]]$Mean), names(case_mean))
-    z_scores <- (case_mean[common_genes] - control_list[["control"]]$Mean[common_genes]) / control_list[["control"]]$Sd[common_genes]
-    return(z_scores)
-  } else {
-    return(NULL)
-  }
-}
-
-# Function to adjust p-values
-adjust_p_values <- function(pvalue_data) {
-  adjusted_pvalues <- apply(pvalue_data, 2, function(x) p.adjust(x, method = "BH"))
-  adjusted_pvalue_data <- as.data.frame(adjusted_pvalues, check.names = FALSE)
-  return(adjusted_pvalue_data)
-}
-
-# Function to compute final score matrix
-compute_final_score <- function(z_score_data_numeric, pvalue_data, adjusted_pvalue_data, use_adjusted = FALSE) {
-  if (use_adjusted) {
-    result_matrix <- sign(z_score_data_numeric) * -log10(adjusted_pvalue_data)
-  } else {
-    result_matrix <- sign(z_score_data_numeric) * -log10(pvalue_data)
-  }
-  final_score_data <- as.data.frame(result_matrix, check.names = FALSE)
-  final_score_data[is.na(final_score_data)] <- 0
-  return(final_score_data)
-}
-
 # Function to convert gene IDs to human gene names
 convert_to_human_gene_name <- function(final_score_data) {
     # Read the gene metadata file containing gene IDs and corresponding gene symbols
@@ -117,44 +29,144 @@ convert_to_human_gene_name <- function(final_score_data) {
     return(lincs_score)
 }
 
+# Function to read and filter metadata
+process_metadata <- function(metadata_file, cell_line) {
+  metadata <- fread(metadata_file, sep = '\t', header = TRUE)
+  metadata <- metadata[metadata$pert_type %in% c('ctl_vehicle', 'trt_cp'),]
+  metadata <- metadata[metadata$cell_mfc_name == cell_line,]
+  metadata <- metadata[metadata$qc_pass == 1,]
+  
+  filter_drug <- table(metadata$pert_id)
+  filter_drug <- names(filter_drug[filter_drug > 1])  # Keep drugs with > 1 sample
+  metadata <- metadata[metadata$pert_id %in% filter_drug,]
+  metadata$Test <- paste(metadata$pert_id, metadata$pert_dose, metadata$pert_itime, sep = '_')
+  
+  return(metadata)
+}
+
+# Function to read expression data
+read_expression_data <- function(data_file, metadata) {
+  data <- fread(data_file, sep = ',', header = TRUE, check.names=FALSE)
+  rownames(data) <- data$rid
+  data$rid <- NULL
+  data <- data[, colnames(data) %in% metadata$sample_id]
+  return(data)
+}
+
+# Function to remove low variance genes
+remove_low_variance_genes <- function(data) {
+  gene_expression_variance <- apply(data, 1, var, na.rm = TRUE)
+  variance_threshold <- quantile(gene_expression_variance, 0.25)  # Remove 25% of least variable genes
+  high_variance_genes <- rownames(data)[gene_expression_variance >= variance_threshold]
+  data <- data[high_variance_genes,]
+  return(data)
+}
+
+# Function to compute the Wilcoxon test (parallelized)
+compute_wilcoxon_test <- function(data, metadata, conditions) {
+  pvalue_list <- pbmclapply(conditions, function(i) {
+    samples_cols <- metadata$sample_id[metadata$Test == i]
+    samples_cols <- samples_cols[samples_cols %in% colnames(data)]
+    
+    if(length(samples_cols) > 1) {
+      time <- unique(metadata$pert_itime[metadata$Test == i])
+      control_samples <- metadata$sample_id[metadata$pert_id == 'DMSO' & metadata$pert_itime == time]
+      control_samples <- control_samples[control_samples %in% colnames(data)]
+    
+      if (length(control_samples) > 0) {  # Avoid empty selection
+        test_data <- data[, c(control_samples, samples_cols)]
+        test <- apply(test_data, 1, function(x) wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value)
+        return(test)
+      }
+    }
+    return(NULL)
+  }, mc.cores = snakemake@threads)
+  
+  pvalue_data <- as.data.frame(pvalue_list, check.names = FALSE)
+  return(pvalue_data)
+}
+
+# Function to adjust p-values
+adjust_p_values <- function(pvalue_data) {
+  adjusted_pvalues <- apply(pvalue_data, 2, function(x) p.adjust(x, method = "BH"))
+  adjusted_pvalue_data <- as.data.frame(adjusted_pvalues, check.names=FALSE)
+  return(adjusted_pvalue_data)
+}
+
+# Function to compute the z-score matrix
+compute_z_score_matrix <- function(data, metadata, control_time) {
+  control_list <- list()
+  
+  for(i in unique(control_time)){
+    control_samples <- metadata$sample_id[metadata$pert_id == 'DMSO' & metadata$pert_itime == i]
+    control_samples <- control_samples[control_samples %in% colnames(data)]
+    
+    if (length(control_samples) > 0) {  # Avoid empty selection
+      control_data <- data[, control_samples]
+      control_mean <- rowMeans(control_data, na.rm = TRUE)
+      control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
+      
+      control_mean[control_mean < 1e-6] <- 1e-6
+      control_sd[control_sd < 1e-6] <- 1e-6  # Avoid division by zero
+
+      control_list[[paste('Time', i, sep = '_')]] <- list(Mean = setNames(control_mean, rownames(data)), 
+                                                          Sd = setNames(control_sd, rownames(data)))
+    }
+  }
+  
+  z_score_list <- pbmclapply(conditions_to_keep, function(i) {
+    samples_cols <- metadata$sample_id[metadata$Test == i]
+    samples_cols <- samples_cols[samples_cols %in% colnames(data)]
+    
+    if(length(samples_cols) > 1){
+      time <- unique(metadata$pert_itime[metadata$Test == i])
+      if (!is.null(control_list[[paste('Time', time, sep = '_')]])) {
+        control_mean <- control_list[[paste('Time', time, sep = '_')]]$Mean
+        control_sd <- control_list[[paste('Time', time, sep = '_')]]$Sd
+        case_mean <- rowMeans(data[, samples_cols], na.rm = TRUE)
+        common_genes <- intersect(names(control_mean), names(case_mean))
+        z_scores <- (case_mean[common_genes] - control_mean[common_genes]) / control_sd[common_genes]
+        return(z_scores)
+      }
+    }
+    return(NULL)
+  }, mc.cores = snakemake@threads)
+  
+  z_score_data <- as.data.frame(z_score_list, check.names = FALSE)
+  return(z_score_data)
+}
+
 # Main function to process the data and save the result
 process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1, output_file2, num_threads) {
   # Step 1: Read and filter metadata
-  metadata <- read_metadata(metadata_file, cell_line)
-  metadata <- filter_metadata(metadata)
+  metadata <- process_metadata(metadata_file, cell_line)
   
   # Step 2: Read the data and filter low variance genes
   data <- read_expression_data(data_file, metadata)
   data <- remove_low_variance_genes(data)
   
-  # Step 3: Parallelize computation for each unique Test condition
-  z_score_data_numeric <- pbmclapply(unique(metadata$Test), function(test_condition) {
-    compute_z_scores(data, metadata, test_condition)
-  }, mc.cores = num_threads)
+  # Step 3: Compute the Wilcoxon test p-values (parallelized)
+  conditions <- unique(metadata$Test)
+  pvalue_data <- compute_wilcoxon_test(data, metadata, conditions)
   
-  # Step 4: Compute p-values for all tests (using Wilcoxon test)
-  pvalue_data <- lapply(z_score_data_numeric, function(z_scores) {
-    if (!is.null(z_scores)) {
-      wilcox.test(z_scores ~ metadata$pert_id)$p.value
-    } else {
-      return(NA)
-    }
-  })
-  
-  # Step 5: Adjust p-values
+  # Step 4: Adjust p-values using BH correction
   adjusted_pvalue_data <- adjust_p_values(pvalue_data)
   
+  # Step 5: Compute the z-score matrix
+  control_time <- unique(metadata$pert_itime)
+  z_score_data <- compute_z_score_matrix(data, metadata, control_time)
+  
   # Step 6: Compute the final score matrices
-  final_score_data_unadjusted <- compute_final_score(z_score_data_numeric, pvalue_data, adjusted_pvalue_data, use_adjusted = FALSE)
-  final_score_data_adjusted <- compute_final_score(z_score_data_numeric, pvalue_data, adjusted_pvalue_data, use_adjusted = TRUE)
+  final_pval_score <- sign(z_score_data) * -log10(pvalue_data)
+  final_padj_score <- sign(z_score_data) * -log10(adjusted_pvalue_data)
   
   # Step 7: Convert gene IDs to human gene symbols
-  final_score_data_unadjusted <- convert_to_human_gene_name(final_score_data_unadjusted)
-  final_score_data_adjusted <- convert_to_human_gene_name(final_score_data_adjusted)
+  final_pval_score <- convert_to_human_gene_name(final_pval_score)
+  final_padj_score <- convert_to_human_gene_name(final_padj_score)
   
   # Step 8: Write output files
-  write.csv(final_score_data_unadjusted, output_file1)
-  write.csv(final_score_data_adjusted, output_file2)
+  write.csv(final_pval_score, output_file1)
+  write.csv(final_padj_score, output_file2)
 }
 
 # Snakemake main function
