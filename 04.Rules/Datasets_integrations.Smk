@@ -20,7 +20,7 @@ rule process_lincs_data:
 # Rule for Bulk control data
 rule process_control_data:
     input:
-        data_file="/home/rstudio/00.Data/03.Controls_data/GSE144219/{ctrl_raw}_merged.csv",
+        data_file="/home/rstudio/00.Data/03.Controls_data/GSE144219/{ctrl_raw}.txt",
         # Only set metadata file for bulk data (not LINCS)
         metadata_file=config['path']['data']['Controls']['metadata']
     output:
