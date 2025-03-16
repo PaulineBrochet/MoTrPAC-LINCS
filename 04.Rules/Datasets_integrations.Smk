@@ -17,14 +17,14 @@ rule process_lincs_data:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepare_LINCS_data.R"
 
-rule filter_drug_lincs:
-    input: 
-        lincs_data=lambda wildcards: f"/home/rstudio/00.Data/02.LINCS/01.Cell_lines_level_3/{wildcards.lincs}.csv",
-        metadata_file=config['path']['data']['LINCS']['metadata']
-    output:
-        filtered_lincs_data="/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{lincs}.csv"
-    script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/select_drug_samples_LINCS.R"
+# rule filter_drug_lincs:
+#     input: 
+#         lincs_data=lambda wildcards: f"/home/rstudio/00.Data/02.LINCS/01.Cell_lines_level_3/{wildcards.lincs}.csv",
+#         metadata_file=config['path']['data']['LINCS']['metadata']
+#     output:
+#         filtered_lincs_data="/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{lincs}.csv"
+#     script:
+#         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/select_drug_samples_LINCS.R"
 
 
 
@@ -121,8 +121,6 @@ rule remove_duplicates:
 #     script:
 #         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
-
-        "/home/rstudio/02.Results/01.Rank_matrix/03.Score_matrix_no_duplicates/{gse}_{bulk}.txt"
 rule compute_rrho_test_correlation_all_genes_pvalue:
     input:
         lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/03.Score_matrix_no_duplicates/LINCS_{wildcards.lincs}.txt",
