@@ -75,7 +75,7 @@ compute_wilcoxon_test <- function(data, metadata, num_threads) {
 
   # Merge results into a single dataframe
   pvalue_data <- do.call(cbind, unlist(results, recursive = FALSE))
-  rownames(pvalue_data) <- rownames(data)  # Preserve gene names
+  rownames(pvalue_data) <- data$Gene_ID  # Preserve gene names
 
   return(as.data.frame(pvalue_data, check.names = FALSE))
 }
@@ -143,7 +143,7 @@ compute_z_score_matrix <- function(data, metadata, num_threads) {
 
   # Merge results into a single dataframe
   z_score_data <- do.call(cbind, unlist(z_score_results, recursive = FALSE))
-  rownames(z_score_data) <- rownames(data)
+  rownames(z_score_data) <- data$Gene_ID
 
   return(as.data.frame(z_score_data, check.names = FALSE))
 }
@@ -187,6 +187,7 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
   significant_pval_columns <- colnames(final_pval_score)[apply(abs(final_pval_score) >= score_threshold, 2, any)]
   significant_padj_columns <- colnames(final_padj_score)[apply(abs(final_padj_score) >= score_threshold, 2, any)]
 
+print(significant_pval_columns)
   # Ensure that we only keep columns that exist in the final score matrices
   significant_pval_columns <- significant_pval_columns[significant_pval_columns %in% colnames(final_pval_score)]
   significant_padj_columns <- significant_padj_columns[significant_padj_columns %in% colnames(final_padj_score)]
