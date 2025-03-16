@@ -94,27 +94,7 @@ adjust_p_values <- function(pvalue_data) {
 }
 
 
-# Function to compute the Z-score matrix (sex-specific)
-compute_z_score_matrix <- function(data, metadata, drug, num_threads) {
-  control_list <- list()
-  
-  # Step 1: Compute the control statistics (sex-specific)
-  control_samples <- metadata$Sample[metadata$Group == 'control']
-  control_samples <- control_samples[control_samples %in% colnames(data)]
-  
-  if (length(control_samples) > 1) {
-    control_data <- data[, control_samples]
-    control_mean <- rowMeans(control_data, na.rm = TRUE)
-    control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
-    
-    control_mean[control_mean < 1e-6] <- 1e-6
-    control_sd[control_sd < 1e-6] <- 1e-6  # Avoid division by zero
-
-    control_list[['control']] <- list(Mean = setNames(control_mean, rownames(data)), 
-                                      Sd = setNames(control_sd, rownames(data)))
-  }
-
-  # Step 2: Parallel computation of Z-scores (sex-specific)
+# Step 2: Parallel computation of Z-scores (sex-specific)
 compute_z_score_matrix <- function(data, metadata, conditions, sexes, num_threads) {
   control_list <- list()
   
