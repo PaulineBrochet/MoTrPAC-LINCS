@@ -7,13 +7,11 @@ remove_duplicate_genes <- function(input_file, output_file, file_type) {
 
     # Ensure Gene_ID is properly set
     if(file_type == 'LINCS'){
-        data$Gene_ID <- as.character(data$Gene_ID)  # Ensure it's a character column
+        data$V1 <- as.character(data$V1)  # Ensure it's a character column
+        colnames(data)[colnames(data) == 'V1'] <- 'Gene_ID'
     }
 
     setcolorder(data, c("Gene_ID", setdiff(names(data), "Gene_ID")))
-
-    print(head(data[, 1:5]))
-    print(colnames(data))
 
     # Ensure Gene_ID is character
     data[, Gene_ID := as.character(Gene_ID)]
