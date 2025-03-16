@@ -164,7 +164,7 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
 
   conditions <- unique(metadata$Group)
   sexes <- unique(metadata$Sex)
-
+    print(head(data[,1:5]))
   # Compute Wilcoxon test p-values per sex per condition
   pvalue_data <- compute_wilcoxon_test(data, metadata, num_threads)
     print(head(pvalue_data))
@@ -179,7 +179,7 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
   # Step 6: Compute the final score matrices
   final_pval_score <- sign(z_score_data) * -log10(pvalue_data)
   final_padj_score <- sign(z_score_data) * -log10(adjusted_pvalue_data)
-
+    print(head(final_pval_score[,1:5]))
   # Define the threshold for significance
   score_threshold <- 1.3  # This corresponds to abs(-log10(p-value)) >= 1.3, which is p-value <= 0.05
 
