@@ -43,32 +43,43 @@ rule process_motrpac_data:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData_MoTrPAC.R"
 
-# # Separate rule for MoTrPAC datasets (no input file needed)
-# rule compute_motrpac_z_scores:
-#     input:
-#        gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
-#     output:
-#         output_file = "/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/MoTrPAC_{bulk}.csv",
-#         output_file_2 = "/home/rstudio/02.Results/01.Rank_matrix/02.Padj_matrix/MoTrPAC_{bulk}.csv"
-   
-#     threads: 8
-#     params:
-#         function_name="compute_zscore",
-#         dataset_type="MoTrPAC"
-#     script:
-#         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
 
-# # Rule for removing duplicates in  datasets
-# rule remove_duplicates:
-#     input:
-#         get_zscore_path  # Use function here
-#     output:
-#         "/home/rstudio/02.Results/01.Rank_matrix/03.Score_matrix_no_duplicates/{gse}_{bulk}.txt"
-#     threads: 1
-#     params:
-#         function_name="remove_duplicate_genes"
-#     script:
-#         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
+# Rule for removing duplicates in datasets
+rule remove_duplicates_lincs:
+    input:
+        "/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv"
+    output:
+        "/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/{lincs_raw}.txt"
+    threads: 1
+    params:
+        function_name="remove_duplicate_genes",
+        data_type = 'LINCS'
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
+
+rule remove_duplicates_control:
+    input:
+        "/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/GSE144219_{ctrl_raw}.csv"
+    output:
+        "/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/GSE144219_{ctrl_raw}.txt"
+    threads: 1
+    params:
+        function_name="remove_duplicate_genes",
+        data_type = 'GSE144219'
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
+
+rule remove_duplicates_motrpac:
+    input:
+        "/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/MoTrPAC_{motrpac_raw}.csv"
+    output:
+        "/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt"
+    threads: 1
+    params:
+        function_name="remove_duplicate_genes",
+        data_type = 'MoTrPAC'
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
 
 # # rule remove_duplicates_pvalue:
 # #     input:

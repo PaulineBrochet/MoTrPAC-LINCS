@@ -1,20 +1,16 @@
 library(data.table)
 
 # Function to remove duplicate genes by taking the mean
-remove_duplicate_genes <- function(input_file, output_file) {
+remove_duplicate_genes <- function(input_file, output_file, file_type) {
     # Read input file
-    data <- fread(input_file, sep = "\t", header = TRUE)
+    data <- fread(input_file, sep = ",", header = TRUE)
 
-    data[, (2:ncol(data)) := lapply(.SD, function(score) {
-        pvalues <- 1 - abs(score)  # Recover p-values
-        #padj <- p.adjust(pvalues, method = 'BH')  # Adjust p-values using BH correction
-        sign(score) * -log10(pvalues)  # Compute transformed values
-    }), .SDcols = 2:ncol(data)]  # Apply only to columns 2 and onward
-    # Check if Gene_ID exists
-    if (!"Gene_ID" %in% colnames(data)) {
-        stop(paste("Error: 'Gene_ID' column not found in", input_file))
+    if(file_type == 'LINCS'){
+        data$Gene_ID <- rownames(data)
     }
 
+    setcolorder(data, c("Gene_ID", setdiff(names(data), "Gene_ID")))
+    
     # Identify duplicated genes
     duplicated_genes <- data$Gene_ID[duplicated(data$Gene_ID) | duplicated(data$Gene_ID, fromLast=TRUE)]
 
@@ -35,6 +31,7 @@ remove_duplicate_genes <- function(input_file, output_file) {
 # Read Snakemake input/output
 input_file <- snakemake@input[[1]]
 output_file <- snakemake@output[[1]]
+file_type <- snakemake@params[['data_type']]
 
 # Run function for one file at a time
 remove_duplicate_genes(input_file, output_file)
