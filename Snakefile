@@ -35,21 +35,6 @@ pairwise_wildcard_motrpac = list(zip(
 ))
 
 
-# Debugging: Print extracted wildcards
-print("✅ Unique LINCS Wildcards:")
-print(lincs_wildcard)
-
-print("\n✅ Unique Bulk Wildcards for GSE144219:")
-print(bulk_wildcard_gse)
-
-print("\n✅ Unique Bulk Wildcards for MoTrPAC:")
-print(bulk_wildcard_motrpac)
-
-print("\n✅ Pairwise Wildcards for GSE144219:")
-print(pairwise_wildcard_gse)
-
-print("\n✅ Pairwise Wildcards for MoTrPAC:")
-print(pairwise_wildcard_motrpac)
 # LINCS_RAW = [
 #     'PHH.MGH', 'ASC.C', 'ASC', 'NPC-3', 'MNEU.E', 'PHH', 'NPC-4', 'SKB', 'MICROGLIA-PSEN1', 'SKL', 'SKL.C', 'NPC-6', 'SNUC4', 'AGS', 'NPC-5', 'HUH7', 'SAD2_1_NPC_2', 'NPC-8', 'HL60', 'HUH751', 'SW948', 'CD34', 'NCIH508', 'NPC-2', 'CL34', 'HT115', 'APP1_1_NPC_1', 'SB1_NPC_3', 'MKN45', 'LOVO', 'CW2', 'JHH5', 'SUDHL4', 'THP1', '15_2_NPC_2', 'PL21', 'NOMO1', 'IMR90', 'U937', 'OCILY10', 'HBL1', 'MINO', 'NALM6', 'OCILY19', 'WSUDLCL2', 'WI38', 'HFL1', 'H1563', 'NPC', '22_1_NPC_1', 'NPC.CAS9', 'NPC.TAK', 'RCC10RGB', 'NKDBA', 'HEK293T', 'KMS34', 'TMD8', 'SKM1', 'OCILY3', 'OV7', 'EFO27', 'RMGI', 'TYKNU', 'NPC', 'NEU'
 # ]
@@ -67,92 +52,92 @@ print(pairwise_wildcard_motrpac)
 # # ]
 
 
-# # Include other rules
-# include: "04.Rules/Datasets_integrations.Smk"
+# Include other rules
+include: "04.Rules/Datasets_integrations.Smk"
 
-# # Rule all: Defines final outputs
-# rule all:
-#     input:
-#         # Step 1. Generate Z-score matrix
-#         ## LINCS
-#         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv", lincs_raw=LINCS_RAW),
-#         expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/LINCS_{lincs_raw}.txt", lincs_raw=LINCS_RAW),
-#         ## Control bulks
-#         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/GSE144219_{ctrl_raw}.csv", ctrl_raw = CTRL_RAW),
-#         expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/GSE144219_{ctrl_raw}.txt", ctrl_raw=CTRL_RAW),
-#         ## MoTrPAC
-#         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/MoTrPAC_{motrpac_raw}.csv", motrpac_raw = MOTRPAC_RAW),
-#         expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt", motrpac_raw=MOTRPAC_RAW),
+# Rule all: Defines final outputs
+rule all:
+    input:
+        # Step 1. Generate Z-score matrix
+        ## LINCS
+        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv", lincs_raw=lincs_wildcard),
+        expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/LINCS_{lincs_raw}.txt", lincs_raw=lincs_wildcard),
+        ## Control bulks
+        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/GSE144219_{ctrl_raw}.csv", ctrl_raw = bulk_wildcard_gse),
+        expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/GSE144219_{ctrl_raw}.txt", ctrl_raw=bulk_wildcard_gse),
+        ## MoTrPAC
+        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/MoTrPAC_{motrpac_raw}.csv", motrpac_raw = bulk_wildcard_motrpac),
+        expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt", motrpac_raw=bulk_wildcard_motrpac)
 
-#         # Step 2. Compute rank-based tests
-#         expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/{lincs}_{bulk}.txt",
-#                lincs=[pair[0] for pair in LINCS_BULK_PAIRS],
-#                bulk=[pair[1] for pair in LINCS_BULK_PAIRS])
-
-
-#         # # Process MoTrPAC tissues independently
-#         # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 
-#         #        motrpac=get_motrpac_tissues()),
-
-#         # # Pairwise correlation results for all genes
-#         # # expand("/home/rstudio/02.Results/02.Rank_tests/01.All_genes/{lincs}_{bulk}_rrho.txt",
-#         # #        zip,
-#         # #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
-#         # #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
-
-#         # # Pairwise correlation results for landmark genes
-#         # # expand("/home/rstudio/02.Results/02.Rank_tests/02.Landmark_genes/{lincs}_{bulk}_rrho.txt",
-#         # #        zip,
-#         # #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
-#         # #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
-
-#         # Pairwise correlation results for all genes pvalue ranking
-#         # expand("/home/rstudio/02.Results/02.Rank_tests/01.All_genes_pvalue/{lincs}_{bulk}.txt",
-#         #        zip,
-#         #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
-#         #        bulk=[pair[1] for pair in get_pairwise_comparisons()])
-
-#         # # Pairwise correlation results for landmark genes pvalue ranking
-
-#         # # Continue here
-#         # expand("/home/rstudio/02.Results/02.Rank_tests/04.Landmark_genes_pvalue/{lincs}_{bulk}_rrho.txt",
-#         #        zip,
-#         #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
-#         #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
-
-#         # # GSEA enrichment
-#         # #Expand for MoTrPAC & Bulk datasets
-#         # expand(
-#         #     "/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/{gse}_{bulk}_gsea_results.txt",
-#         #     zip,
-#         #     bulk=[pair[0] for pair in get_bulk_gse_mapping()],
-#         #     gse=[pair[1] for pair in get_bulk_gse_mapping()]
-#         # ),
-
-#         # # Expand for LINCS separately
-#         # expand(
-#         #     "/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs}_gsea_results.txt",
-#         #     lincs=get_lincs()
-#         # ),
-
-#         # # Compare GSEA results
-#         # expand("/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt",
-#         #        zip,
-#         #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
-#         #        bulk=[pair[1] for pair in get_pairwise_comparisons()])
+        # Step 2. Compute rank-based tests
+        # expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/{lincs}_{bulk}.txt",
+        #        lincs=[pair[0] for pair in LINCS_BULK_PAIRS],
+        #        bulk=[pair[1] for pair in LINCS_BULK_PAIRS])
 
 
-#         # # # WGCNA enrichment
-#         # # # Expand for MoTrPAC & Bulk datasets
-#         # # expand(
-#         # #     "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_wilcoxon_results.tsv",
-#         # #     zip,
-#         # #     bulk=[pair[0] for pair in get_bulk_gse_mapping()],
-#         # #     gse=[pair[1] for pair in get_bulk_gse_mapping()]
-#         # # ),
+        # # Process MoTrPAC tissues independently
+        # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 
+        #        motrpac=get_motrpac_tissues()),
 
-#         # # # Expand for LINCS separately
-#         # # expand(
-#         # #    "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs}_module_wilcoxon_results.tsv",
-#         # #     lincs=get_lincs()
-#         # # )
+        # # Pairwise correlation results for all genes
+        # # expand("/home/rstudio/02.Results/02.Rank_tests/01.All_genes/{lincs}_{bulk}_rrho.txt",
+        # #        zip,
+        # #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
+        # #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
+
+        # # Pairwise correlation results for landmark genes
+        # # expand("/home/rstudio/02.Results/02.Rank_tests/02.Landmark_genes/{lincs}_{bulk}_rrho.txt",
+        # #        zip,
+        # #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
+        # #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
+
+        # Pairwise correlation results for all genes pvalue ranking
+        # expand("/home/rstudio/02.Results/02.Rank_tests/01.All_genes_pvalue/{lincs}_{bulk}.txt",
+        #        zip,
+        #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
+        #        bulk=[pair[1] for pair in get_pairwise_comparisons()])
+
+        # # Pairwise correlation results for landmark genes pvalue ranking
+
+        # # Continue here
+        # expand("/home/rstudio/02.Results/02.Rank_tests/04.Landmark_genes_pvalue/{lincs}_{bulk}_rrho.txt",
+        #        zip,
+        #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
+        #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
+
+        # # GSEA enrichment
+        # #Expand for MoTrPAC & Bulk datasets
+        # expand(
+        #     "/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/{gse}_{bulk}_gsea_results.txt",
+        #     zip,
+        #     bulk=[pair[0] for pair in get_bulk_gse_mapping()],
+        #     gse=[pair[1] for pair in get_bulk_gse_mapping()]
+        # ),
+
+        # # Expand for LINCS separately
+        # expand(
+        #     "/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs}_gsea_results.txt",
+        #     lincs=get_lincs()
+        # ),
+
+        # # Compare GSEA results
+        # expand("/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt",
+        #        zip,
+        #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
+        #        bulk=[pair[1] for pair in get_pairwise_comparisons()])
+
+
+        # # # WGCNA enrichment
+        # # # Expand for MoTrPAC & Bulk datasets
+        # # expand(
+        # #     "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_wilcoxon_results.tsv",
+        # #     zip,
+        # #     bulk=[pair[0] for pair in get_bulk_gse_mapping()],
+        # #     gse=[pair[1] for pair in get_bulk_gse_mapping()]
+        # # ),
+
+        # # # Expand for LINCS separately
+        # # expand(
+        # #    "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs}_module_wilcoxon_results.tsv",
+        # #     lincs=get_lincs()
+        # # )
