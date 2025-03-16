@@ -182,13 +182,13 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
   sexes <- unique(metadata$Sex)
 
   # Compute Wilcoxon test p-values per sex per condition
-  pvalue_data <- compute_wilcoxon_test(data, metadata, conditions, sexes, num_threads)
+  pvalue_data <- compute_wilcoxon_test(data, metadata, num_threads)
     print(head(pvalue_data))
   # Adjust p-values
   adjusted_pvalue_data <- adjust_p_values(pvalue_data)
 
   # Compute Z-score matrix per sex per condition
-  z_score_data <- compute_z_score_matrix(data, metadata, conditions, sexes, num_threads)
+  z_score_data <- compute_z_score_matrix(data, metadata, num_threads)
     print(head(z_score_data))
 
 
