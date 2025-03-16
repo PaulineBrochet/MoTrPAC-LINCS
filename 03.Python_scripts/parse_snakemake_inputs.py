@@ -62,7 +62,7 @@ def get_pairwise_comparisons():
     return df_associations[["LINCS_cells", "Bulk_data"]].drop_duplicates().values.tolist()
 
 def get_zscore_path(wildcards):
-    return f"/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt"
+    return f"/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{wildcards.gse}_{wildcards.bulk}.csv"
 
 def get_zscore_path_pvalue(wildcards):
     return f"/home/rstudio/02.Results/01.Rank_matrix/03.Padj_matrix/{wildcards.gse}_{wildcards.bulk}_zscore.txt"

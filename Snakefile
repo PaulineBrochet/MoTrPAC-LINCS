@@ -37,11 +37,11 @@ rule all:
         # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/LINCS_{lincs}_zscore.txt", 
         #        lincs=get_lincs()),
 
-        # # Process bulk datasets only within their assigned GSE dataset
-        # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt", 
-        #        zip,  # Ensures 1-to-1 mapping
-        #        bulk=[pair[0] for pair in get_bulk_gse_mapping()], 
-        #        gse=[pair[1] for pair in get_bulk_gse_mapping()]),
+        # Process bulk datasets only within their assigned GSE dataset
+        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt", 
+               zip,  # Ensures 1-to-1 mapping
+               bulk=[pair[0] for pair in get_bulk_gse_mapping()], 
+               gse=[pair[1] for pair in get_bulk_gse_mapping()]),
 
         # # Process MoTrPAC tissues independently
         # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 
@@ -59,11 +59,11 @@ rule all:
         # #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
         # #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
-        # # Pairwise correlation results for all genes pvalue ranking
-        # # expand("/home/rstudio/02.Results/02.Rank_tests/03.All_genes_pvalue/{lincs}_{bulk}_rrho.txt",
-        # #        zip,
-        # #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
-        # #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
+        # Pairwise correlation results for all genes pvalue ranking
+        expand("/home/rstudio/02.Results/02.Rank_tests/01.All_genes_pvalue/{lincs}_{bulk}.txt",
+               zip,
+               lincs=[pair[0] for pair in get_pairwise_comparisons()],
+               bulk=[pair[1] for pair in get_pairwise_comparisons()])
 
         # # Pairwise correlation results for landmark genes pvalue ranking
 
