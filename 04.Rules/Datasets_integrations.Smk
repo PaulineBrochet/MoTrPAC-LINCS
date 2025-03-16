@@ -82,12 +82,12 @@ rule remove_duplicates_motrpac:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
 
 # Step 2: Compute enrichment test
-rule compute_overlap_DE_genes:
+rule compute_overlap_DE_genes_control:
     input:
-        lincs="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/{lincs}.txt",
-        bulk="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/{bulk}.txt"
+        lincs="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/LINCS_{lincs}.txt",
+        bulk="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/GSE144219_{bulk}.txt"
     output:
-        "/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/{lincs}_{bulk}.txt"
+        "/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{lincs}_GSE144219_{bulk}.txt"
     threads: 2
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"

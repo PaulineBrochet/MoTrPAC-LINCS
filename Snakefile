@@ -67,12 +67,13 @@ rule all:
         expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/GSE144219_{ctrl_raw}.txt", ctrl_raw=bulk_wildcard_gse),
         ## MoTrPAC
         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/MoTrPAC_{motrpac_raw}.csv", motrpac_raw = bulk_wildcard_motrpac),
-        expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt", motrpac_raw=bulk_wildcard_motrpac)
+        expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt", motrpac_raw=bulk_wildcard_motrpac),
 
         # Step 2. Compute rank-based tests
-        # expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/{lincs}_{bulk}.txt",
-        #        lincs=[pair[0] for pair in LINCS_BULK_PAIRS],
-        #        bulk=[pair[1] for pair in LINCS_BULK_PAIRS])
+        # Controls
+        expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{lincs}_GSE144219_{bulk}.txt",
+               lincs=[pair[0] for pair in LINCS_BULK_PAIRS],
+               bulk=[pair[1] for pair in LINCS_BULK_PAIRS])
 
 
         # # Process MoTrPAC tissues independently
