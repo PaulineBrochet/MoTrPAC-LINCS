@@ -136,7 +136,6 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
                                                           Sd = setNames(control_sd, rownames(data)))
     }
   }
-  print(control_list)
   # Step 2: Parallel computation of Z-scores
   conditions_to_keep <- unique(metadata$Test)  # Get unique conditions from metadata
   
@@ -148,7 +147,6 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
     if(length(samples_cols) > 1) {
       # Find the time for the current condition
       time <- unique(metadata$pert_itime[metadata$Test == i])
-      print(time)
       
       # Get the control statistics for the current time
       if (!is.null(control_list[[paste('Time', time, sep = '_')]])) {
