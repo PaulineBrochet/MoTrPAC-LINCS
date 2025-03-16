@@ -53,7 +53,7 @@ rule all:
         expand("/home/rstudio/02.Results/01.Rank_m,atrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt", motrpac_raw=MOTRPAC_RAW),
         # Step 2. Compute rank-based tests
 
-        expand("/home/rstudio/02.Results/01.Rank_matrix/04.Pairwise_analysis/{lincs}_{bulk}.csv",
+        expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/{lincs}_{bulk}.txt",
                lincs=[pair[0] for pair in LINCS_BULK_PAIRS],
                bulk=[pair[1] for pair in LINCS_BULK_PAIRS])
 

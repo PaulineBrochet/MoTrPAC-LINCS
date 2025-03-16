@@ -89,9 +89,6 @@ rule compute_overlap_DE_genes:
     output:
         "/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/{lincs}_{bulk}.txt"
     threads: 2
-    params:
-        function_name="compute_rrho_enrichment",
-        test_to_do="All_genes"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
