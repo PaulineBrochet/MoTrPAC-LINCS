@@ -166,7 +166,6 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
   # Step 6: Compute the final score matrices
   final_pval_score <- sign(z_score_data) * -log10(pvalue_data)
   final_padj_score <- sign(z_score_data) * -log10(adjusted_pvalue_data)
-    print(head(final_pval_score[,1:5]))
   # Define the threshold for significance
   score_threshold <- 1.3  # This corresponds to abs(-log10(p-value)) >= 1.3, which is p-value <= 0.05
 
@@ -174,7 +173,6 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
   significant_pval_columns <- colnames(final_pval_score)[apply(abs(final_pval_score) >= score_threshold, 2, any)]
   significant_padj_columns <- colnames(final_padj_score)[apply(abs(final_padj_score) >= score_threshold, 2, any)]
 
-print(significant_pval_columns)
   # Ensure that we only keep columns that exist in the final score matrices
   significant_pval_columns <- significant_pval_columns[significant_pval_columns %in% colnames(final_pval_score)]
   significant_padj_columns <- significant_padj_columns[significant_padj_columns %in% colnames(final_padj_score)]
