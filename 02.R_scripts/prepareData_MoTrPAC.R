@@ -162,8 +162,11 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
   colnames(metadata) <- c('Sample', 'Sex', 'Group')
 
   data <- read_expression_data(data_file, metadata)
+  print(head(data[,1:5]))
   metadata <- metadata[metadata$Sample %in% colnames(data),]
+  print(metadata)
   data <- remove_low_variance_genes(data)
+  print(head(data[,1:5]))
 
   conditions <- unique(metadata$Group)
   sexes <- unique(metadata$Sex)
