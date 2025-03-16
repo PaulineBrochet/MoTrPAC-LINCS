@@ -125,7 +125,6 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
   for(i in unique(control_time)) {
     control_samples <- metadata$sample_id[metadata$pert_id == 'DMSO' & metadata$pert_itime == i]
     control_samples <- control_samples[control_samples %in% colnames(data)]
-    
     if (length(control_samples) > 0) {
       control_data <- data[, control_samples]
       control_mean <- rowMeans(control_data, na.rm = TRUE)
@@ -138,7 +137,8 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
                                                           Sd = setNames(control_sd, rownames(data)))
     }
   }
-  
+  print(length(control_list))
+  print(head(control_list[[1]]))
   # Step 2: Parallel computation of Z-scores
   conditions_to_keep <- unique(metadata$Test)  # Get unique conditions from metadata
   
@@ -196,8 +196,10 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1
   
   # Step 3: Compute the Wilcoxon test p-values (parallelized)
   conditions <- unique(metadata$Test)
+  print(length(conditions))
   pvalue_data <- compute_wilcoxon_test(data, metadata, conditions, num_threads)
-  
+  print(dim(pvalue_data))
+  print(head(pvalue_data[, 1:5]))
   # Step 4: Adjust p-values using BH correction
   adjusted_pvalue_data <- adjust_p_values(pvalue_data)
   
