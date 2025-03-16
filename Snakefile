@@ -13,6 +13,12 @@ import sys
 
 # Load LINCS to GSE associations
 df_associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",", dtype=str)
+# Load the associations from CSV
+associations = pd.read_csv("LINCS_GSE_associations.csv")
+# Generate the bulk identifier by merging Origine_bulk and Bulk_data
+associations["bulk"] = associations["Origine_bulk"] + "_" + associations["Bulk_data"]
+# Extract unique lincs and bulk pairs
+LINCS_BULK_PAIRS = list(zip(associations["LINCS_cells"], associations["bulk"]))
 
 LINCS_RAW = [
     'PHH.MGH', 'ASC.C', 'ASC', 'NPC-3', 'MNEU.E', 'PHH', 'NPC-4', 'SKB', 'MICROGLIA-PSEN1', 'SKL', 'SKL.C', 'NPC-6', 'SNUC4', 'AGS', 'NPC-5', 'HUH7', 'SAD2_1_NPC_2', 'NPC-8', 'HL60', 'HUH751', 'SW948', 'CD34', 'NCIH508', 'NPC-2', 'CL34', 'HT115', 'APP1_1_NPC_1', 'SB1_NPC_3', 'MKN45', 'LOVO', 'CW2', 'JHH5', 'SUDHL4', 'THP1', '15_2_NPC_2', 'PL21', 'NOMO1', 'IMR90', 'U937', 'OCILY10', 'HBL1', 'MINO', 'NALM6', 'OCILY19', 'WSUDLCL2', 'WI38', 'HFL1', 'H1563', 'NPC', '22_1_NPC_1', 'NPC.CAS9', 'NPC.TAK', 'RCC10RGB', 'NKDBA', 'HEK293T', 'KMS34', 'TMD8', 'SKM1', 'OCILY3', 'OV7', 'EFO27', 'RMGI', 'TYKNU', 'NPC', 'NEU'
@@ -46,8 +52,12 @@ rule all:
         expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/GSE144219_{ctrl_raw}.txt", ctrl_raw=CTRL_RAW),
         ## MoTrPAC
         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/MoTrPAC_{motrpac_raw}.csv", motrpac_raw = MOTRPAC_RAW),
-        expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt", motrpac_raw=MOTRPAC_RAW)
+        expand("/home/rstudio/02.Results/01.Rank_m,atrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt", motrpac_raw=MOTRPAC_RAW)
         # Step 2. Compute rank-based tests
+
+        expand("/home/rstudio/02.Results/01.Rank_matrix/04.Pairwise_analysis/{lincs}_{bulk}.csv",
+               lincs=[pair[0] for pair in LINCS_BULK_PAIRS],
+               bulk=[pair[1] for pair in LINCS_BULK_PAIRS])
 
         # # Process MoTrPAC tissues independently
         # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 

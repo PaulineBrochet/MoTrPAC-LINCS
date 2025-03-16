@@ -81,58 +81,19 @@ rule remove_duplicates_motrpac:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
 
-# # rule remove_duplicates_pvalue:
-# #     input:
-# #         get_zscore_path_pvalue  # Use function here
-# #     output:
-# #         "/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/{gse}_{bulk}_zscore.txt"
-# #     threads: 1
-# #     params:
-# #         function_name="remove_duplicate_genes"
-# #     script:
-# #         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/remove_duplicates.R"
-
-# # rule compute_rrho_test_correlation_all_genes:
-# #     input:
-# #         lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
-# #         bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
-# #         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
-# #     output:
-# #         "/home/rstudio/02.Results/02.Rank_tests/01.All_genes/{lincs}_{bulk}_rrho.txt"
-# #     threads: 1
-# #     params:
-# #         function_name="compute_rrho_enrichment",
-# #         test_to_do="All_genes"
-# #     script:
-# #         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
-
-# # rule compute_rrho_test_landmark_genes:
-# #     input:
-# #         lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
-# #         bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/02.Z_scores_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_zscore.txt",
-# #         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
-# #     output:
-# #         "/home/rstudio/02.Results/02.Rank_tests/02.Landmark_genes/{lincs}_{bulk}_rrho.txt"
-# #     threads: 1
-# #     params:
-# #         function_name="compute_rrho_enrichment",
-# #         test_to_do="landmark"
-# #     script:
-# #         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
-
-# rule compute_rrho_test_correlation_all_genes_pvalue:
-#     input:
-#         lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/03.Score_matrix_no_duplicates/LINCS_{wildcards.lincs}.txt",
-#         bulk_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/03.Score_matrix_no_duplicates/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}.txt",
-#         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
-#     output:
-#         "/home/rstudio/02.Results/02.Rank_tests/01.All_genes_pvalue/{lincs}_{bulk}.txt"
-#     threads: 5
-#     params:
-#         function_name="compute_rrho_enrichment",
-#         test_to_do="All_genes"
-#     script:
-#         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
+# Step 2: Compute enrichment test
+rule compute_overlap_DE_genes:
+    input:
+        lincs="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/{lincs}.csv",
+        bulk="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/{bulk}.csv"
+    output:
+        "/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/{lincs}_{bulk}.txt"
+    threads: 2
+    params:
+        function_name="compute_rrho_enrichment",
+        test_to_do="All_genes"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
 # # rule compute_rrho_test_landmark_genes_pvalue:
 # #     input:

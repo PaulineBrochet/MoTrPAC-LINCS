@@ -146,8 +146,8 @@ compute_pairwise_tests <- function(lincs_data, bulk_data, output_file) {
 }
 
 # Load data
-lincs_data <- fread(snakemake@input[["lincs_data"]], header = TRUE)
-bulk_data <- fread(snakemake@input[["bulk_data"]], header = TRUE)
+lincs_data <- fread(snakemake@input[["lincs"]], header = TRUE)
+bulk_data <- fread(snakemake@input[["bulk"]], header = TRUE)
 
 threads <- snakemake@threads[[1]]
 
