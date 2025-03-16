@@ -194,12 +194,6 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
     final_pval_score_significant <- final_pval_score[, significant_pval_columns, drop = FALSE]
     final_padj_score_significant <- final_padj_score[, significant_padj_columns, drop = FALSE]
 
-    # Remove those genes from the p-value score data
-    final_pval_score_significant <- final_pval_score_significant[!(rownames(final_pval_score_significant) %in% genes_to_remove), ]
-
-    # Remove the same genes from the adjusted p-value score data
-    final_padj_score_significant <- final_padj_score_significant[!(rownames(final_padj_score_significant) %in% genes_to_remove), ]
-
     # Step 8: Convert gene IDs to human gene symbols
     final_pval_score <- convert_to_human_gene_name(final_pval_score_significant)
     final_padj_score <- convert_to_human_gene_name(final_padj_score_significant)
