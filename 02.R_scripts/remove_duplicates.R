@@ -10,7 +10,7 @@ remove_duplicate_genes <- function(input_file, output_file, file_type) {
     }
 
     setcolorder(data, c("Gene_ID", setdiff(names(data), "Gene_ID")))
-    
+
     # Identify duplicated genes
     duplicated_genes <- data$Gene_ID[duplicated(data$Gene_ID) | duplicated(data$Gene_ID, fromLast=TRUE)]
 
@@ -34,4 +34,4 @@ output_file <- snakemake@output[[1]]
 file_type <- snakemake@params[['data_type']]
 
 # Run function for one file at a time
-remove_duplicate_genes(input_file, output_file)
+remove_duplicate_genes(input_file, output_file, file_type)
