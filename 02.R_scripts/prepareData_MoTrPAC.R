@@ -85,6 +85,15 @@ compute_wilcoxon_test <- function(data, metadata, conditions, num_threads) {
   return(pvalue_data)
 }
 
+# Function to adjust p-values
+adjust_p_values <- function(pvalue_data) {
+  adjusted_pvalues <- apply(pvalue_data, 2, function(x) p.adjust(x, method = "BH"))
+  adjusted_pvalue_data <- as.data.frame(adjusted_pvalues, check.names=FALSE)
+  colnames(adjusted_pvalue_data) <- colnames(pvalue_data)
+  return(adjusted_pvalue_data)
+}
+
+
 # Function to compute the Z-score matrix (sex-specific)
 compute_z_score_matrix <- function(data, metadata, drug, num_threads) {
   control_list <- list()
