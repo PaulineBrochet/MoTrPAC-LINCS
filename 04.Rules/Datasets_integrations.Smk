@@ -17,40 +17,18 @@ rule process_lincs_data:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepare_LINCS_data.R"
 
-# rule filter_drug_lincs:
-#     input: 
-#         lincs_data=lambda wildcards: f"/home/rstudio/00.Data/02.LINCS/01.Cell_lines_level_3/{wildcards.lincs}.csv",
-#         metadata_file=config['path']['data']['LINCS']['metadata']
-#     output:
-#         filtered_lincs_data="/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{lincs}.csv"
-#     script:
-#         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/select_drug_samples_LINCS.R"
-
-
-
-rule create_placeholder:
-    output:
-        "dummy_placeholder.txt"
-    shell:
-        "touch {output}"
-
-# Rule for Bulk data (excluding LINCS)
-rule compute_z_scores:
+# Rule for Bulk control data
+rule process_control_data:
     input:
-        expression_data_file=lambda wildcards: get_expression_path(wildcards, config),
+        data_file="/home/rstudio/00.Data/03.Controls_data/GSE144219/{ctrl_raw}_merged.csv",
         # Only set metadata file for bulk data (not LINCS)
-        metadata_file=lambda wildcards: (
-            f"{config['path']['data']['Controls']['metadata']}" if wildcards.gse != "LINCS" and wildcards.gse != "MoTrPAC"
-            else "MoTrPAC"  # Adjust this if you need specific conditions for MoTrPAC
-        ),
-        gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
+        metadata_file=config['path']['data']['Controls']['metadata']
     output:
-        output_file = "/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{gse}_{bulk}.csv",
-        output_file_2 = "/home/rstudio/02.Results/01.Rank_matrix/02.Padj_matrix/{gse}_{bulk}_csv.txt"
-    threads: 60
+        output_file = "/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/GSE144219_{ctrl_raw}.csv",
+        output_file_2 = "/home/rstudio/02.Results/01.Rank_matrix/02.Padj_matrix/GSE144219_{ctrl_raw}.csv"
+    threads: 8
     params:
-        function_name="compute_zscore",
-        dataset_type=lambda wildcards: wildcards.gse
+        dataset_type='GSE144219'
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
 

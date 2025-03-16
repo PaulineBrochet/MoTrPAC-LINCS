@@ -18,6 +18,10 @@ LINCS_RAW = [
     'PHH.MGH', 'ASC.C', 'ASC', 'NPC-3', 'MNEU.E', 'PHH', 'NPC-4', 'SKB', 'MICROGLIA-PSEN1', 'SKL', 'SKL.C', 'NPC-6', 'SNUC4', 'AGS', 'NPC-5', 'HUH7', 'SAD2_1_NPC_2', 'NPC-8', 'HL60', 'HUH751', 'SW948', 'CD34', 'NCIH508', 'NPC-2', 'CL34', 'HT115', 'APP1_1_NPC_1', 'SB1_NPC_3', 'MKN45', 'LOVO', 'CW2', 'JHH5', 'SUDHL4', 'THP1', '15_2_NPC_2', 'PL21', 'NOMO1', 'IMR90', 'U937', 'OCILY10', 'HBL1', 'MINO', 'NALM6', 'OCILY19', 'WSUDLCL2', 'WI38', 'HFL1', 'H1563', 'NPC', '22_1_NPC_1', 'NPC.CAS9', 'NPC.TAK', 'RCC10RGB', 'NKDBA', 'HEK293T', 'KMS34', 'TMD8', 'SKM1', 'OCILY3', 'OV7', 'EFO27', 'RMGI', 'TYKNU', 'NPC', 'NEU'
 ]
 
+CTRL_RAW = [
+    'propranolol', 'ritonavir', 'atorvastatin'
+]
+
 # LINCS_RAW = [
 #     ''HEPG2','HA1E',  'OVTOKO', 'G401',
 # ]
@@ -29,19 +33,11 @@ include: "04.Rules/Datasets_integrations.Smk"
 # Rule all: Defines final outputs
 rule all:
     input:
+        # Step 1. Generate Z-score matrix
         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv", lincs_raw=LINCS_RAW),
-        # # Run only for LINCS drugs
-        # expand("/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/{lincs}.csv", lincs=get_lincs()),
-
-        # # Process LINCS cell lines independently
-        # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/LINCS_{lincs}_zscore.txt", 
-        #        lincs=get_lincs()),
 
         # Process bulk datasets only within their assigned GSE dataset
-        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/{gse}_{bulk}_zscore.txt", 
-               zip,  # Ensures 1-to-1 mapping
-               bulk=[pair[0] for pair in get_bulk_gse_mapping()], 
-               gse=[pair[1] for pair in get_bulk_gse_mapping()]),
+        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/GSE144219_{ctrl_raw}.csv", ctrl_raw = CTRL_RAW) 
 
         # # Process MoTrPAC tissues independently
         # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 
@@ -60,10 +56,10 @@ rule all:
         # #        bulk=[pair[1] for pair in get_pairwise_comparisons()]),
 
         # Pairwise correlation results for all genes pvalue ranking
-        expand("/home/rstudio/02.Results/02.Rank_tests/01.All_genes_pvalue/{lincs}_{bulk}.txt",
-               zip,
-               lincs=[pair[0] for pair in get_pairwise_comparisons()],
-               bulk=[pair[1] for pair in get_pairwise_comparisons()])
+        # expand("/home/rstudio/02.Results/02.Rank_tests/01.All_genes_pvalue/{lincs}_{bulk}.txt",
+        #        zip,
+        #        lincs=[pair[0] for pair in get_pairwise_comparisons()],
+        #        bulk=[pair[1] for pair in get_pairwise_comparisons()])
 
         # # Pairwise correlation results for landmark genes pvalue ranking
 
