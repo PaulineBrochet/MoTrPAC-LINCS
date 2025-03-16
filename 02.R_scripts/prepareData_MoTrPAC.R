@@ -44,53 +44,41 @@ compute_wilcoxon_test <- function(data, metadata, num_threads) {
   timepoints <- c("1w", "2w", "4w", "8w")
   sexes <- c("male", "female")
 
-  pvalue_list <- pbmclapply(expand.grid(timepoints, sexes), function(row) {
-    condition <- row[["Group"]]
-    sex <- row[['Sex']]
+  results <- pbmclapply(sexes, function(sex) {
+    sex_results <- list()
     
-    print(paste("Processing Wilcoxon test for:", condition, "Sex:", sex))
-    
-    # Select test samples (condition + sex)
-    samples_cols <- metadata$Sample[metadata$Group == condition & metadata$Sex == sex]
-    samples_cols <- samples_cols[samples_cols %in% colnames(data)]
+    for (timepoint in timepoints) {
+      print(paste("Processing Wilcoxon test for:", timepoint, "Sex:", sex))
+      
+      # Select test (timepoint) and control (same sex) samples
+      control_samples <- metadata$Sample[metadata$Sex == sex & metadata$Group == "control"]
+      case_samples <- metadata$Sample[metadata$Sex == sex & metadata$Group == timepoint]
+      
+      # Ensure samples exist
+      control_samples <- control_samples[control_samples %in% colnames(data)]
+      case_samples <- case_samples[case_samples %in% colnames(data)]
+      
+      print(paste("Found", length(case_samples), "samples in", timepoint, "for sex", sex))
+      print(paste("Found", length(control_samples), "control samples for sex", sex))
 
-    # Select control samples for the same sex
-    control_samples <- metadata$Sample[metadata$Group == "control" & metadata$Sex == sex]
-    control_samples <- control_samples[control_samples %in% colnames(data)]
-
-    print(paste("Found", length(samples_cols), "samples in", condition, "for sex", sex))
-    print(paste("Found", length(control_samples), "control samples for sex", sex))
-
-    if (length(samples_cols) > 1 & length(control_samples) > 1) {  
-        test_data <- data[, c(control_samples, samples_cols)]
-        
-        test_pvalues <- apply(test_data, 1, function(x) {
-          tryCatch(
-            wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value,
-            error = function(e) NA
-          )
+      if (length(case_samples) > 1 & length(control_samples) > 1) {  
+        test_pvalues <- apply(data, 1, function(x) {
+          wilcox.test(as.numeric(x[control_samples]), as.numeric(x[case_samples]), exact = FALSE)$p.value
         })
         
-        return(setNames(data.frame(test_pvalues), paste(condition, sex, sep = "_")))
+        sex_results[[paste(timepoint, sex, sep = "_")]] <- test_pvalues
+      }
     }
-
-    return(NULL)
+    
+    return(sex_results)
   }, mc.cores = num_threads)
 
   # Merge results into a single dataframe
-  pvalue_list <- pvalue_list[!sapply(pvalue_list, is.null)]
-  
-  if (length(pvalue_list) == 0) {
-    print("Warning: Wilcoxon test returned no valid results!")
-    return(data.frame())
-  }
-
-  pvalue_data <- do.call(cbind, pvalue_list)
+  pvalue_data <- do.call(cbind, unlist(results, recursive = FALSE))
   rownames(pvalue_data) <- rownames(data)  # Preserve gene names
 
-  return(pvalue_data)
+  return(as.data.frame(pvalue_data, check.names = FALSE))
 }
-
 
 
 # Function to adjust p-values
@@ -111,59 +99,55 @@ compute_z_score_matrix <- function(data, metadata, num_threads) {
 
   # Compute control statistics per sex
   for (sex in sexes) {
-    control_samples <- metadata$Sample[metadata$Group == "control" & metadata$Sex == sex]
+    control_samples <- metadata$Sample[metadata$Sex == sex & metadata$Group == "control"]
     control_samples <- control_samples[control_samples %in% colnames(data)]
     
     print(paste("Processing control statistics for sex:", sex, "Found", length(control_samples), "control samples."))
-    
+
     if (length(control_samples) > 1) {
       control_data <- data[, control_samples]
       control_mean <- rowMeans(control_data, na.rm = TRUE)
       control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
-      
-      control_mean[control_mean < 1e-6] <- 1e-6
-      control_sd[control_sd < 1e-6] <- 1e-6  # Avoid division by zero
+
+      # Avoid division by zero
+      control_sd[control_sd < 1e-6] <- 1e-6 
 
       control_list[[sex]] <- list(Mean = control_mean, Sd = control_sd)
     }
   }
 
-  z_score_list <- pbmclapply(expand.grid(timepoints, sexes), function(row) {
-    condition <- row[["Group"]]
-    sex <- row[['Sex']]
-
-    print(paste("Processing Z-score for:", condition, "Sex:", sex))
-
-    samples_cols <- metadata$Sample[metadata$Group == condition & metadata$Sex == sex]
-    samples_cols <- samples_cols[samples_cols %in% colnames(data)]
+  z_score_results <- pbmclapply(sexes, function(sex) {
+    sex_z_scores <- list()
     
-    print(paste("Found", length(samples_cols), "samples in", condition, "for sex", sex))
+    for (timepoint in timepoints) {
+      print(paste("Processing Z-score for:", timepoint, "Sex:", sex))
 
-    if (length(samples_cols) > 1 && !is.null(control_list[[sex]])) {
-      control_mean <- control_list[[sex]]$Mean
-      control_sd <- control_list[[sex]]$Sd
+      case_samples <- metadata$Sample[metadata$Sex == sex & metadata$Group == timepoint]
+      case_samples <- case_samples[case_samples %in% colnames(data)]
 
-      case_mean <- rowMeans(data[, samples_cols], na.rm = TRUE)
-      z_scores <- (case_mean - control_mean) / control_sd
+      print(paste("Found", length(case_samples), "samples in", timepoint, "for sex", sex))
 
-      return(setNames(data.frame(z_scores), paste(condition, sex, sep = "_")))
+      if (length(case_samples) > 1 && !is.null(control_list[[sex]])) {
+        control_mean <- control_list[[sex]]$Mean
+        control_sd <- control_list[[sex]]$Sd
+
+        case_mean <- rowMeans(data[, case_samples], na.rm = TRUE)
+        z_scores <- (case_mean - control_mean) / control_sd
+
+        sex_z_scores[[paste(timepoint, sex, sep = "_")]] <- z_scores
+      }
     }
-
-    return(NULL)
+    
+    return(sex_z_scores)
   }, mc.cores = num_threads)
 
-  z_score_list <- z_score_list[!sapply(z_score_list, is.null)]
-  
-  if (length(z_score_list) == 0) {
-    print("Warning: Z-score computation returned no valid results!")
-    return(data.frame())
-  }
+  # Merge results into a single dataframe
+  z_score_data <- do.call(cbind, unlist(z_score_results, recursive = FALSE))
+  rownames(z_score_data) <- rownames(data)
 
-  z_score_data <- do.call(cbind, z_score_list)
-  rownames(z_score_data) <- rownames(data)  # Preserve gene names
-
-  return(z_score_data)
+  return(as.data.frame(z_score_data, check.names = FALSE))
 }
+
 
 
 
