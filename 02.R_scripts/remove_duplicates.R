@@ -12,6 +12,9 @@ remove_duplicate_genes <- function(input_file, output_file, file_type) {
 
     setcolorder(data, c("Gene_ID", setdiff(names(data), "Gene_ID")))
 
+    print(head(data[, 1:5]))
+    print(colnames(data))
+
     # Ensure Gene_ID is character
     data[, Gene_ID := as.character(Gene_ID)]
 
