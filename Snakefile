@@ -72,8 +72,8 @@ rule all:
         # Step 2. Compute rank-based tests
         # Controls
         expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{lincs}_GSE144219_{bulk}.txt",
-               lincs=[pair[0] for pair in LINCS_BULK_PAIRS],
-               bulk=[pair[1] for pair in LINCS_BULK_PAIRS])
+               lincs=[pair[0] for pair in pairwise_wildcard_gse],
+               bulk=[pair[1] for pair in pairwise_wildcard_gse])
 
 
         # # Process MoTrPAC tissues independently
