@@ -16,34 +16,40 @@ import pandas as pd
 # Load the associations from CSV
 associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",", dtype=str)
 
-# Keep `lincs` values exactly as they appear in the input files (no "LINCS_" prefix)
-associations["lincs"] = associations["LINCS_cells"]
+# Extract **unique** LINCS cells
+lincs_wildcard = sorted(set(associations["LINCS_cells"]))
 
-# Create two separate lists based on `Origine_bulk`
-gse_pairs = associations[associations["Origine_bulk"] != "MoTrPAC"].copy()
-motrpac_pairs = associations[associations["Origine_bulk"] == "MoTrPAC"].copy()
+# Extract **unique** Bulk_data per Origine_bulk
+bulk_wildcard_gse = sorted(set(associations.loc[associations["Origine_bulk"] == "GSE144219", "Bulk_data"]))
+bulk_wildcard_motrpac = sorted(set(associations.loc[associations["Origine_bulk"] == "MoTrPAC", "Bulk_data"]))
 
-# Keep the exact row-wise matches
-LINCS_BULK_PAIRS_GSE = list(zip(gse_pairs["lincs"], gse_pairs["bulk"]))
-LINCS_BULK_PAIRS_MOTRPAC = list(zip(motrpac_pairs["lincs"], motrpac_pairs["bulk"]))
+# Extract **pairwise** lincs-bulk matches separately for GSE and MoTrPAC
+pairwise_wildcard_gse = list(zip(
+    associations.loc[associations["Origine_bulk"] == "GSE144219", "LINCS_cells"],
+    associations.loc[associations["Origine_bulk"] == "GSE144219", "Bulk_data"]
+))
 
-# Extract **unique** LINCS and bulk values while preserving only matched pairs
-ALL_LINCS = sorted(set(associations["lincs"]))  # Unique LINCS from both GSE & MoTrPAC
-ALL_BULKS = sorted(set(associations["bulk"]))  # Unique bulk names from both sets
+pairwise_wildcard_motrpac = list(zip(
+    associations.loc[associations["Origine_bulk"] == "MoTrPAC", "LINCS_cells"],
+    associations.loc[associations["Origine_bulk"] == "MoTrPAC", "Bulk_data"]
+))
 
-# Debugging: Print outputs to verify correct row-wise pairs
-print("✅ GSE LINCS_BULK_PAIRS (Row-wise matching only):")
-print(LINCS_BULK_PAIRS_GSE[:5])  # Print first 5 entries
 
-print("✅ MoTrPAC LINCS_BULK_PAIRS (Row-wise matching only):")
-print(LINCS_BULK_PAIRS_MOTRPAC[:5])  # Print first 5 entries
+# Debugging: Print extracted wildcards
+print("✅ Unique LINCS Wildcards:")
+print(lincs_wildcard)
 
-print("✅ Unique LINCS List (from both sets, no duplicates):")
-print(ALL_LINCS)
+print("\n✅ Unique Bulk Wildcards for GSE144219:")
+print(bulk_wildcard_gse)
 
-print("✅ Unique Bulk List (from both sets, no duplicates):")
-print(ALL_BULKS)
+print("\n✅ Unique Bulk Wildcards for MoTrPAC:")
+print(bulk_wildcard_motrpac)
 
+print("\n✅ Pairwise Wildcards for GSE144219:")
+print(pairwise_wildcard_gse)
+
+print("\n✅ Pairwise Wildcards for MoTrPAC:")
+print(pairwise_wildcard_motrpac)
 # LINCS_RAW = [
 #     'PHH.MGH', 'ASC.C', 'ASC', 'NPC-3', 'MNEU.E', 'PHH', 'NPC-4', 'SKB', 'MICROGLIA-PSEN1', 'SKL', 'SKL.C', 'NPC-6', 'SNUC4', 'AGS', 'NPC-5', 'HUH7', 'SAD2_1_NPC_2', 'NPC-8', 'HL60', 'HUH751', 'SW948', 'CD34', 'NCIH508', 'NPC-2', 'CL34', 'HT115', 'APP1_1_NPC_1', 'SB1_NPC_3', 'MKN45', 'LOVO', 'CW2', 'JHH5', 'SUDHL4', 'THP1', '15_2_NPC_2', 'PL21', 'NOMO1', 'IMR90', 'U937', 'OCILY10', 'HBL1', 'MINO', 'NALM6', 'OCILY19', 'WSUDLCL2', 'WI38', 'HFL1', 'H1563', 'NPC', '22_1_NPC_1', 'NPC.CAS9', 'NPC.TAK', 'RCC10RGB', 'NKDBA', 'HEK293T', 'KMS34', 'TMD8', 'SKM1', 'OCILY3', 'OV7', 'EFO27', 'RMGI', 'TYKNU', 'NPC', 'NEU'
 # ]
