@@ -39,7 +39,7 @@ rule process_motrpac_data:
         output_file_2 = "/home/rstudio/02.Results/01.Rank_matrix/02.Padj_matrix/MoTrPAC_{motrpac_raw}.csv"
     threads: 8
     params:
-        dataset_type='{motrpac_raw}'
+        tissue='{motrpac_raw}'
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData_MoTrPAC.R"
 
