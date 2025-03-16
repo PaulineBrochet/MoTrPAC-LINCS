@@ -37,7 +37,7 @@ rule process_motrpac_data:
     output:
         output_file = "/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/GSE144219_{motrpac_raw}.csv",
         output_file_2 = "/home/rstudio/02.Results/01.Rank_matrix/02.Padj_matrix/GSE144219_{motrpac_raw}.csv"
-    threads: 2
+    threads: 4
     params:
         dataset_type='{motrpac_raw}'
     script:
