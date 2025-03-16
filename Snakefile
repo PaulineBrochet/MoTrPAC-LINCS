@@ -13,8 +13,10 @@ import sys
 
 # Load LINCS to GSE associations
 associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",", dtype=str)
-associations["bulk"] = associations["Origine_bulk"] + "_" + associations["Bulk_data"]
+# Add "LINCS_" prefix to LINCS cells
 associations["lincs"] = "LINCS_" + associations["LINCS_cells"]
+# **FIX: Merge `Origine_bulk` with `Bulk_data` properly**
+associations["bulk"] = associations["Origine_bulk"] + "_" + associations["Bulk_data"]
 # Extract unique lincs and bulk pairs
 LINCS_BULK_PAIRS = list(zip(associations["lincs"], associations["bulk"]))
 
@@ -51,11 +53,12 @@ rule all:
         ## MoTrPAC
         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/MoTrPAC_{motrpac_raw}.csv", motrpac_raw = MOTRPAC_RAW),
         expand("/home/rstudio/02.Results/01.Rank_m,atrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt", motrpac_raw=MOTRPAC_RAW),
+        
         # Step 2. Compute rank-based tests
-
-        expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/{lincs}_{bulk}.txt",
+        expand("/home/rstudio/02.Results/01.Rank_matrix/04.Pairwise_analysis/{lincs}_{bulk}.csv",
                lincs=[pair[0] for pair in LINCS_BULK_PAIRS],
                bulk=[pair[1] for pair in LINCS_BULK_PAIRS])
+
 
         # # Process MoTrPAC tissues independently
         # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 
