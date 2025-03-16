@@ -13,7 +13,7 @@ convert_to_human_gene_name <- function(final_score_data) {
     final_score_data$Gene_ID <- rownames(final_score_data)
     gene_metadata <- unique(RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_SYMBOL')])
     setnames(gene_metadata, 'RAT_ENSEMBL_ID', 'Gene_ID')
-    final_score_data <- merge(final_score_data, gene_metadata, by = "Gene_ID", all.x = TRUE)
+    final_score_data <- left_join(final_score_data, gene_metadata)
     final_score_data[, Gene_ID := HUMAN_ORTHOLOG_SYMBOL]
     final_score_data$HUMAN_ORTHOLOG_SYMBOL <- NULL
     human_score <- final_score_data[!is.na(Gene_ID)]
