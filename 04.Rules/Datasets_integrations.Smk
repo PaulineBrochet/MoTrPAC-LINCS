@@ -49,7 +49,7 @@ rule remove_duplicates_lincs:
     input:
         "/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv"
     output:
-        "/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/{lincs_raw}.txt"
+        "/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/LINCS_{lincs_raw}.txt"
     threads: 1
     params:
         function_name="remove_duplicate_genes",
