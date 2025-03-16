@@ -177,22 +177,29 @@ compute_z_score_matrix <- function(data, metadata, conditions, sexes, num_thread
 
 # Main function to process the data and save the result
 process_lincs_data <- function(data_file, metadata_file, output_file1, output_file2, num_threads) {
+  print("Reading metadata...")
+
   metadata <- unique(PHENO[, c('viallabel', 'sex', 'group')])
   colnames(metadata) <- c('Sample', 'Sex', 'Group')
-  
+    print("Reading expression data...")
+
   data <- read_expression_data(data_file, metadata)
   metadata <- metadata[metadata$Sample %in% colnames(data),]
   data <- remove_low_variance_genes(data)
-  
+    print("Defining conditions and sexes...")
+
   conditions <- unique(metadata$Group)
   sexes <- unique(metadata$Sex)
-  
+    print("Computing Wilcoxon test...")
+
   # Compute Wilcoxon test p-values per sex per condition
   pvalue_data <- compute_wilcoxon_test(data, metadata, conditions, sexes, num_threads)
+  print("Adjusting p-values...")
 
   # Adjust p-values
   adjusted_pvalue_data <- adjust_p_values(pvalue_data)
-  
+    print("Computing Z-score matrix...")
+
   # Compute Z-score matrix per sex per condition
   z_score_data <- compute_z_score_matrix(data, metadata, conditions, sexes, num_threads)
 
