@@ -149,10 +149,15 @@ compute_pairwise_tests <- function(lincs_data, bulk_data, output_file) {
 lincs_data <- fread(snakemake@input[["lincs"]], header = TRUE)
 bulk_data <- fread(snakemake@input[["bulk"]], header = TRUE)
 
+lincs_data <- na.omit(lincs_data)
+bulk_data <- na.omit(bulk_data)
+
 threads <- snakemake@threads[[1]]
 
 # Run pairwise tests
-compute_pairwise_tests(lincs_data, bulk_data, snakemake@output[[1]])
+if(nrow(bulk_data) > 2 & nrow(lincs_data) > 2){
+    compute_pairwise_tests(lincs_data, bulk_data, snakemake@output[[1]])
+}
 
 
 
