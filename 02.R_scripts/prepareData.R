@@ -10,6 +10,7 @@ library(pbmcapply)
 
 # Function to convert gene IDs to human gene names
 convert_to_human_gene_name <- function(final_score_data) {
+    print(head(final_score_data))
     gene_metadata <- unique(RAT_TO_HUMAN_GENE[, c('RAT_ENSEMBL_ID', 'HUMAN_ORTHOLOG_SYMBOL')])
     setnames(gene_metadata, 'RAT_ENSEMBL_ID', 'Gene_ID')
     final_score_data <- merge(final_score_data, gene_metadata, by = "Gene_ID", all.x = TRUE)
