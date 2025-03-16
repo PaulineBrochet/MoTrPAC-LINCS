@@ -13,11 +13,11 @@ import sys
 
 # Load LINCS to GSE associations
 associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",", dtype=str)
-# Add "LINCS_" prefix to LINCS cells
+# Add "LINCS_" prefix to the LINCS cells
 associations["lincs"] = "LINCS_" + associations["LINCS_cells"]
-# **FIX: Merge `Origine_bulk` with `Bulk_data` properly**
+# **Ensure `Origine_bulk` is correctly associated with `Bulk_data`**
 associations["bulk"] = associations["Origine_bulk"] + "_" + associations["Bulk_data"]
-# Extract unique lincs and bulk pairs
+# Extract unique (lincs, bulk) pairs
 LINCS_BULK_PAIRS = list(zip(associations["lincs"], associations["bulk"]))
 
 LINCS_RAW = [
