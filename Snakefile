@@ -34,24 +34,6 @@ pairwise_wildcard_motrpac = list(zip(
     associations.loc[associations["Origine_bulk"] == "MoTrPAC", "Bulk_data"]
 ))
 
-
-# LINCS_RAW = [
-#     'PHH.MGH', 'ASC.C', 'ASC', 'NPC-3', 'MNEU.E', 'PHH', 'NPC-4', 'SKB', 'MICROGLIA-PSEN1', 'SKL', 'SKL.C', 'NPC-6', 'SNUC4', 'AGS', 'NPC-5', 'HUH7', 'SAD2_1_NPC_2', 'NPC-8', 'HL60', 'HUH751', 'SW948', 'CD34', 'NCIH508', 'NPC-2', 'CL34', 'HT115', 'APP1_1_NPC_1', 'SB1_NPC_3', 'MKN45', 'LOVO', 'CW2', 'JHH5', 'SUDHL4', 'THP1', '15_2_NPC_2', 'PL21', 'NOMO1', 'IMR90', 'U937', 'OCILY10', 'HBL1', 'MINO', 'NALM6', 'OCILY19', 'WSUDLCL2', 'WI38', 'HFL1', 'H1563', 'NPC', '22_1_NPC_1', 'NPC.CAS9', 'NPC.TAK', 'RCC10RGB', 'NKDBA', 'HEK293T', 'KMS34', 'TMD8', 'SKM1', 'OCILY3', 'OV7', 'EFO27', 'RMGI', 'TYKNU', 'NPC', 'NEU'
-# ]
-
-# CTRL_RAW = [
-#     'propranolol', 'ritonavir', 'atorvastatin'
-# ]
-
-# MOTRPAC_RAW = [
-#     'SKMGN'
-# ]
-
-# # LINCS_RAW = [
-# #     ''HEPG2','HA1E',  'OVTOKO', 'G401',
-# # ]
-
-
 # Include other rules
 include: "04.Rules/Datasets_integrations.Smk"
 
@@ -73,7 +55,11 @@ rule all:
         # Controls
         expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{lincs}_GSE144219_{bulk}.txt",
                lincs=[pair[0] for pair in pairwise_wildcard_gse],
-               bulk=[pair[1] for pair in pairwise_wildcard_gse])
+               bulk=[pair[1] for pair in pairwise_wildcard_gse]),
+        # MoTrPAC
+        expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{lincs}_MoTrPAC_{motrpac}.txt",
+               lincs=[pair[0] for pair in pairwise_wildcard_motrpac],
+               motrpac=[pair[1] for pair in pairwise_wildcard_motrpac])  
 
 
         # # Process MoTrPAC tissues independently

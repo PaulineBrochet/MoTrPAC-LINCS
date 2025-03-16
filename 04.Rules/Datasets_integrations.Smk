@@ -92,6 +92,18 @@ rule compute_overlap_DE_genes_control:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
 
+rule compute_overlap_DE_genes_MoTrPAC:
+    input:
+        lincs="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/LINCS_{lincs}.txt",
+        bulk="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac}.txt"
+    output:
+        "/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{lincs}_MoTrPAC_{motrpac}.txt"
+    threads: 2
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/Rank_tests.R"
+
+
+
 # # rule compute_rrho_test_landmark_genes_pvalue:
 # #     input:
 # #         lincs_data=lambda wildcards: f"/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/LINCS_{wildcards.lincs}_zscore.txt",
