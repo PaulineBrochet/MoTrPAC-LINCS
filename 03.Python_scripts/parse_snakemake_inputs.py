@@ -23,37 +23,59 @@ def get_motrpac_tissues():
     valid_motrpac_tissues = ["HYPOTH", "BAT", "CORTEX", "HIPPOC", "SMLINT", "LIVER", "HEART", "BLOOD", "SKMVL", "SKMGN", "SPLEEN", "WATSC", "LUNG", "TESTES", "VENACV", "ADRNL", "KIDNEY", "COLON", "OVARY"]  # Add real MoTrPAC tissues
     return [tissue for tissue in df_associations["Bulk_data"].unique().tolist() if tissue in valid_motrpac_tissues]
 
+
 def get_expression_path(wildcards, config):
     """
-    Determines the correct file path or dataset reference for LINCS, Bulk, or MoTrPAC dataset expressions.
+    Determines the correct file path or dataset reference for Bulk or MoTrPAC dataset expressions.
     """
     if wildcards.gse == "MoTrPAC":
         return "dummy_placeholder.txt"  # Prevent Snakemake from expecting a real file
-    
-    if wildcards.gse == "LINCS":
-        base_path = config['path']['data']['LINCS']['expression_data'].rstrip("/")
-        txt_path = f"{base_path}/{wildcards.bulk}.txt"
-        csv_path = f"{base_path}/{wildcards.bulk}.csv"
 
-        # Check if either file exists
-        if os.path.exists(csv_path):
-            return csv_path  # Prefer CSV for LINCS
-        elif os.path.exists(txt_path):
-            return txt_path
-        else:
-            raise FileNotFoundError(f"Neither {csv_path} nor {txt_path} found for LINCS dataset {wildcards.bulk}")
+    # For Bulk/MoTrPAC data, use the appropriate path logic
+    gse_path = config['path']['data']['Controls']['expression_data'][wildcards.gse]
+    txt_path = f"{gse_path}/{wildcards.bulk}.txt"
+    csv_path = f"{gse_path}/{wildcards.bulk}.csv"
 
+    # Check if either file exists
+    if os.path.exists(txt_path):
+        return txt_path
+    elif os.path.exists(csv_path):
+        return csv_path
     else:
-        gse_path = config['path']['data']['Controls']['expression_data'][wildcards.gse]
-        txt_path = f"{gse_path}/{wildcards.bulk}.txt"
-        csv_path = f"{gse_path}/{wildcards.bulk}.csv"
+        raise FileNotFoundError(f"Neither {csv_path} nor {txt_path} found in {gse_path} for bulk dataset {wildcards.bulk}")
 
-        if os.path.exists(txt_path):
-            return txt_path
-        elif os.path.exists(csv_path):
-            return csv_path
-        else:
-            raise FileNotFoundError(f"Neither {csv_path} nor {txt_path} found in {gse_path} for bulk dataset {wildcards.bulk}")
+
+# def get_expression_path(wildcards, config):
+#     """
+#     Determines the correct file path or dataset reference for LINCS, Bulk, or MoTrPAC dataset expressions.
+#     """
+#     if wildcards.gse == "MoTrPAC":
+#         return "dummy_placeholder.txt"  # Prevent Snakemake from expecting a real file
+    
+#     if wildcards.gse == "LINCS":
+#         base_path = config['path']['data']['LINCS']['expression_data'].rstrip("/")
+#         txt_path = f"{base_path}/{wildcards.bulk}.txt"
+#         csv_path = f"{base_path}/{wildcards.bulk}.csv"
+
+#         # Check if either file exists
+#         if os.path.exists(csv_path):
+#             return csv_path  # Prefer CSV for LINCS
+#         elif os.path.exists(txt_path):
+#             return txt_path
+#         else:
+#             raise FileNotFoundError(f"Neither {csv_path} nor {txt_path} found for LINCS dataset {wildcards.bulk}")
+
+#     else:
+#         gse_path = config['path']['data']['Controls']['expression_data'][wildcards.gse]
+#         txt_path = f"{gse_path}/{wildcards.bulk}.txt"
+#         csv_path = f"{gse_path}/{wildcards.bulk}.csv"
+
+#         if os.path.exists(txt_path):
+#             return txt_path
+#         elif os.path.exists(csv_path):
+#             return csv_path
+#         else:
+#             raise FileNotFoundError(f"Neither {csv_path} nor {txt_path} found in {gse_path} for bulk dataset {wildcards.bulk}")
 
 def get_pairwise_comparisons():
     """
