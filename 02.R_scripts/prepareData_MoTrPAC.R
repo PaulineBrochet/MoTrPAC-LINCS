@@ -41,43 +41,49 @@ remove_low_variance_genes <- function(data) {
 
 # Function to compute the Wilcoxon test (parallelized)
 compute_wilcoxon_test <- function(data, metadata, conditions, sexes, num_threads) {
-  # Parallel Wilcoxon test for each condition (Test) and Sex
   pvalue_list <- pbmclapply(expand.grid(conditions, sexes), function(row) {
     i <- row[[1]]  # Condition
     sex <- row[[2]]  # Sex
     
-    # Get sample IDs for the current condition and sex
+    print(paste("Processing Wilcoxon test for condition:", i, "Sex:", sex))
+    
+    # Select samples per condition and sex
     samples_cols <- metadata$Sample[metadata$Group == i & metadata$Sex == sex]
     samples_cols <- samples_cols[samples_cols %in% colnames(data)]
     
-    # Get control sample IDs for the same sex
     control_samples <- metadata$Sample[metadata$Group == 'control' & metadata$Sex == sex]
     control_samples <- control_samples[control_samples %in% colnames(data)]
     
+    print(paste("Found", length(samples_cols), "samples in", i, "for sex", sex))
+    print(paste("Found", length(control_samples), "control samples for sex", sex))
+    
     if (length(samples_cols) > 1 & length(control_samples) > 1) {  
-        # Combine control and test samples
         test_data <- data[, c(control_samples, samples_cols)]
         
-        # Run Wilcoxon test for each gene (row) in the data
         test_pvalues <- apply(test_data, 1, function(x) {
-          wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value
+          tryCatch(
+            wilcox.test(x[control_samples], x[samples_cols], exact = FALSE)$p.value,
+            error = function(e) NA
+          )
         })
         
-        # Return a list containing p-values with proper naming
         return(list(pvalue = test_pvalues, condition = paste(i, sex, sep = "_")))
     }
     
     return(NULL)
   }, mc.cores = num_threads)
 
-  # Remove NULL values from pvalue_list
+  # Remove NULL results
   pvalue_list <- pvalue_list[!sapply(pvalue_list, is.null)]
-
-  # Extract the p-values and conditions
+  
+  if (length(pvalue_list) == 0) {
+    print("Warning: Wilcoxon test returned no valid results!")
+    return(data.frame())
+  }
+  
   pvalue_data <- do.call(cbind, lapply(pvalue_list, function(x) x$pvalue))
   conditions_to_keep <- sapply(pvalue_list, function(x) x$condition)
 
-  # Convert the result into a data frame and handle naming
   pvalue_data <- as.data.frame(pvalue_data, check.names = FALSE)
   colnames(pvalue_data) <- conditions_to_keep
 
@@ -98,10 +104,11 @@ adjust_p_values <- function(pvalue_data) {
 compute_z_score_matrix <- function(data, metadata, conditions, sexes, num_threads) {
   control_list <- list()
   
-  # Compute control statistics per sex
   for (sex in sexes) {
     control_samples <- metadata$Sample[metadata$Group == 'control' & metadata$Sex == sex]
     control_samples <- control_samples[control_samples %in% colnames(data)]
+    
+    print(paste("Processing control statistics for sex:", sex, "Found", length(control_samples), "control samples."))
     
     if (length(control_samples) > 1) {
       control_data <- data[, control_samples]
@@ -111,27 +118,26 @@ compute_z_score_matrix <- function(data, metadata, conditions, sexes, num_thread
       control_mean[control_mean < 1e-6] <- 1e-6
       control_sd[control_sd < 1e-6] <- 1e-6  # Avoid division by zero
 
-      control_list[[sex]] <- list(Mean = setNames(control_mean, rownames(data)), 
-                                  Sd = setNames(control_sd, rownames(data)))
+      control_list[[sex]] <- list(Mean = control_mean, Sd = control_sd)
     }
   }
 
-  # Compute Z-scores per condition and sex
   z_score_list <- pbmclapply(expand.grid(conditions, sexes), function(row) {
     i <- row[[1]]  # Condition
     sex <- row[[2]]  # Sex
     
+    print(paste("Processing Z-score for condition:", i, "Sex:", sex))
+    
     samples_cols <- metadata$Sample[metadata$Group == i & metadata$Sex == sex]
     samples_cols <- samples_cols[samples_cols %in% colnames(data)]
+    
+    print(paste("Found", length(samples_cols), "samples in", i, "for sex", sex))
     
     if (length(samples_cols) > 1 && !is.null(control_list[[sex]])) {
       control_mean <- control_list[[sex]]$Mean
       control_sd <- control_list[[sex]]$Sd
 
-      # Compute the mean expression for the test samples
       case_mean <- rowMeans(data[, samples_cols], na.rm = TRUE)
-
-      # Compute Z-scores
       z_scores <- (case_mean - control_mean) / control_sd
 
       return(list(z_scores = z_scores, condition = paste(i, sex, sep = "_")))
@@ -140,19 +146,22 @@ compute_z_score_matrix <- function(data, metadata, conditions, sexes, num_thread
     return(NULL)
   }, mc.cores = num_threads)
 
-  # Remove NULL results
   z_score_list <- z_score_list[!sapply(z_score_list, is.null)]
   
-  # Extract Z-scores and conditions
+  if (length(z_score_list) == 0) {
+    print("Warning: Z-score computation returned no valid results!")
+    return(data.frame())
+  }
+  
   z_score_data <- do.call(cbind, lapply(z_score_list, function(x) x$z_scores))
   conditions_to_keep <- sapply(z_score_list, function(x) x$condition)
 
-  # Convert the result into a data frame and handle naming
   z_score_data <- as.data.frame(z_score_data, check.names = FALSE)
   colnames(z_score_data) <- conditions_to_keep
   
   return(z_score_data)
 }
+
 
 
 # Main function to process the data and save the result
@@ -162,14 +171,21 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
   colnames(metadata) <- c('Sample', 'Sex', 'Group')
 
   data <- read_expression_data(data_file, metadata)
-  print(head(data[,1:5]))
   metadata <- metadata[metadata$Sample %in% colnames(data),]
-  print(metadata)
   data <- remove_low_variance_genes(data)
-  print(head(data[,1:5]))
 
   conditions <- unique(metadata$Group)
   sexes <- unique(metadata$Sex)
+print("Checking Sample Selections...")
+for (condition in unique(metadata$Group)) {
+    for (sex in unique(metadata$Sex)) {
+        samples <- metadata$Sample[metadata$Group == condition & metadata$Sex == sex]
+        print(paste("Condition:", condition, "Sex:", sex, "Samples Found:", length(samples)))
+    }
+}
+
+print("Do metadata samples match data column names?")
+print(all(metadata$Sample %in% colnames(data)))
 
   # Compute Wilcoxon test p-values per sex per condition
   pvalue_data <- compute_wilcoxon_test(data, metadata, conditions, sexes, num_threads)
