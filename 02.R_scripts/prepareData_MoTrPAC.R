@@ -47,9 +47,7 @@ compute_wilcoxon_test <- function(data, metadata, num_threads) {
   results <- pbmclapply(sexes, function(sex) {
     sex_results <- list()
     
-    for (timepoint in timepoints) {
-      print(paste("Processing Wilcoxon test for:", timepoint, "Sex:", sex))
-      
+    for (timepoint in timepoints) {      
       # Select test (timepoint) and control (same sex) samples
       control_samples <- metadata$Sample[metadata$Sex == sex & metadata$Group == "control"]
       case_samples <- metadata$Sample[metadata$Sex == sex & metadata$Group == timepoint]
@@ -58,9 +56,6 @@ compute_wilcoxon_test <- function(data, metadata, num_threads) {
       control_samples <- control_samples[control_samples %in% colnames(data)]
       case_samples <- case_samples[case_samples %in% colnames(data)]
       
-      print(paste("Found", length(case_samples), "samples in", timepoint, "for sex", sex))
-      print(paste("Found", length(control_samples), "control samples for sex", sex))
-
       if (length(case_samples) > 1 & length(control_samples) > 1) {  
         test_pvalues <- apply(data, 1, function(x) {
           wilcox.test(as.numeric(x[control_samples]), as.numeric(x[case_samples]), exact = FALSE)$p.value
@@ -101,8 +96,6 @@ compute_z_score_matrix <- function(data, metadata, num_threads) {
   for (sex in sexes) {
     control_samples <- metadata$Sample[metadata$Sex == sex & metadata$Group == "control"]
     control_samples <- control_samples[control_samples %in% colnames(data)]
-    
-    print(paste("Processing control statistics for sex:", sex, "Found", length(control_samples), "control samples."))
 
     if (length(control_samples) > 1) {
       control_data <- data[, control_samples]
@@ -120,12 +113,8 @@ compute_z_score_matrix <- function(data, metadata, num_threads) {
     sex_z_scores <- list()
     
     for (timepoint in timepoints) {
-      print(paste("Processing Z-score for:", timepoint, "Sex:", sex))
-
       case_samples <- metadata$Sample[metadata$Sex == sex & metadata$Group == timepoint]
       case_samples <- case_samples[case_samples %in% colnames(data)]
-
-      print(paste("Found", length(case_samples), "samples in", timepoint, "for sex", sex))
 
       if (length(case_samples) > 1 && !is.null(control_list[[sex]])) {
         control_mean <- control_list[[sex]]$Mean
@@ -164,17 +153,15 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
 
   conditions <- unique(metadata$Group)
   sexes <- unique(metadata$Sex)
-    print(head(data[,1:5]))
+
   # Compute Wilcoxon test p-values per sex per condition
   pvalue_data <- compute_wilcoxon_test(data, metadata, num_threads)
-    print(head(pvalue_data))
+
   # Adjust p-values
   adjusted_pvalue_data <- adjust_p_values(pvalue_data)
 
   # Compute Z-score matrix per sex per condition
   z_score_data <- compute_z_score_matrix(data, metadata, num_threads)
-    print(head(z_score_data))
-
 
   # Step 6: Compute the final score matrices
   final_pval_score <- sign(z_score_data) * -log10(pvalue_data)
