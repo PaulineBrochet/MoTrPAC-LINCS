@@ -120,7 +120,7 @@ adjust_p_values <- function(pvalue_data) {
 # Function to compute the Z-score matrix
 compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
   control_list <- list()
-  
+  print(control_time)
   # Step 1: Compute the control statistics per time point
   for(i in unique(control_time)) {
     control_samples <- metadata$sample_id[metadata$pert_id == 'DMSO' & metadata$pert_itime == i]
@@ -129,6 +129,7 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
     if (length(control_samples) > 0) {
       control_data <- data[, control_samples]
       print(head(control_data[,1:5]))
+      print(sum(is.na(control_data)))
       control_mean <- rowMeans(control_data, na.rm = TRUE)
       control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
       
