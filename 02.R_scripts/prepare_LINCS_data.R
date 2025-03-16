@@ -124,7 +124,7 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
   for(i in unique(control_time)) {
     control_samples <- metadata$sample_id[metadata$pert_id == 'DMSO' & metadata$pert_itime == i]
     control_samples <- control_samples[control_samples %in% colnames(data)]
-    if (length(control_samples) > 0) {
+    if (length(control_samples) > 1) {
       control_data <- data[, control_samples]
       control_mean <- rowMeans(control_data, na.rm = TRUE)
       control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
