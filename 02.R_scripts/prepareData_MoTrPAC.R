@@ -45,8 +45,8 @@ compute_wilcoxon_test <- function(data, metadata, num_threads) {
   sexes <- c("male", "female")
 
   pvalue_list <- pbmclapply(expand.grid(timepoints, sexes), function(row) {
-    condition <- row[[1]]
-    sex <- row[[2]]
+    condition <- row[["Group"]]
+    sex <- row[['Sex']]
     
     print(paste("Processing Wilcoxon test for:", condition, "Sex:", sex))
     
@@ -129,8 +129,8 @@ compute_z_score_matrix <- function(data, metadata, num_threads) {
   }
 
   z_score_list <- pbmclapply(expand.grid(timepoints, sexes), function(row) {
-    condition <- row[[1]]
-    sex <- row[[2]]
+    condition <- row[["Group"]]
+    sex <- row[['Sex']]
 
     print(paste("Processing Z-score for:", condition, "Sex:", sex))
 
