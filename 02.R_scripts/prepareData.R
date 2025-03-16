@@ -200,8 +200,8 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
     final_padj_score <- convert_to_human_gene_name(final_padj_score_significant)
 
     # Step 9: Write output files
-    write.csv(final_pval_score, output_file1)
-    write.csv(final_padj_score, output_file2)
+    write.csv(final_pval_score, output_file1, row.names=FALSE)
+    write.csv(final_padj_score, output_file2, row.names=FALSE)
 
 }
 
