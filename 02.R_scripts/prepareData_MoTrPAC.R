@@ -180,16 +180,6 @@ process_lincs_data <- function(data_file, metadata_file, output_file1, output_fi
 
   conditions <- unique(metadata$Group)
   sexes <- unique(metadata$Sex)
-print("Checking Sample Selections...")
-for (condition in unique(metadata$Group)) {
-    for (sex in unique(metadata$Sex)) {
-        samples <- metadata$Sample[metadata$Group == condition & metadata$Sex == sex]
-        print(paste("Condition:", condition, "Sex:", sex, "Samples Found:", length(samples)))
-    }
-}
-
-print("Do metadata samples match data column names?")
-print(all(metadata$Sample %in% colnames(data)))
 
   # Compute Wilcoxon test p-values per sex per condition
   pvalue_data <- compute_wilcoxon_test(data, metadata, conditions, sexes, num_threads)
