@@ -128,6 +128,7 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
     print(head(control_samples))
     if (length(control_samples) > 0) {
       control_data <- data[, control_samples]
+      print(head(control_data[,1:5]))
       control_mean <- rowMeans(control_data, na.rm = TRUE)
       control_sd <- apply(control_data, 1, sd, na.rm = TRUE)
       
