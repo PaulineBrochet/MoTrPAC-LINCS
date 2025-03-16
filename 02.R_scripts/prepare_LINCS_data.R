@@ -125,6 +125,7 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
   for(i in unique(control_time)) {
     control_samples <- metadata$sample_id[metadata$pert_id == 'DMSO' & metadata$pert_itime == i]
     control_samples <- control_samples[control_samples %in% colnames(data)]
+    print(head(control_sanples))
     if (length(control_samples) > 0) {
       control_data <- data[, control_samples]
       control_mean <- rowMeans(control_data, na.rm = TRUE)
@@ -150,6 +151,7 @@ compute_z_score_matrix <- function(data, metadata, control_time, num_threads) {
     if(length(samples_cols) > 1) {
       # Find the time for the current condition
       time <- unique(metadata$pert_itime[metadata$Test == i])
+      print(time)
       
       # Get the control statistics for the current time
       if (!is.null(control_list[[paste('Time', time, sep = '_')]])) {
@@ -196,10 +198,8 @@ process_lincs_data <- function(cell_line, data_file, metadata_file, output_file1
   
   # Step 3: Compute the Wilcoxon test p-values (parallelized)
   conditions <- unique(metadata$Test)
-  print(length(conditions))
   pvalue_data <- compute_wilcoxon_test(data, metadata, conditions, num_threads)
-  print(dim(pvalue_data))
-  print(head(pvalue_data[, 1:5]))
+
   # Step 4: Adjust p-values using BH correction
   adjusted_pvalue_data <- adjust_p_values(pvalue_data)
   
