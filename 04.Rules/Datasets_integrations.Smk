@@ -32,6 +32,17 @@ rule process_control_data:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
 
+# Rule for Bulk control data
+rule process_motrpac_data:
+    output:
+        output_file = "/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/GSE144219_{motrpac_raw}.csv",
+        output_file_2 = "/home/rstudio/02.Results/01.Rank_matrix/02.Padj_matrix/GSE144219_{motrpac_raw}.csv"
+    threads: 8
+    params:
+        dataset_type='{motrpac_raw}'
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
+
 # # Separate rule for MoTrPAC datasets (no input file needed)
 # rule compute_motrpac_z_scores:
 #     input:

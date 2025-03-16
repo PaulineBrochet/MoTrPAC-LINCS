@@ -22,6 +22,10 @@ CTRL_RAW = [
     'propranolol', 'ritonavir', 'atorvastatin'
 ]
 
+MOTRPAC_RAW = [
+    'SKMGN'
+]
+
 # LINCS_RAW = [
 #     ''HEPG2','HA1E',  'OVTOKO', 'G401',
 # ]
@@ -34,11 +38,15 @@ include: "04.Rules/Datasets_integrations.Smk"
 rule all:
     input:
         # Step 1. Generate Z-score matrix
+        ## LINCS
         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv", lincs_raw=LINCS_RAW),
+        ## Control bulks
+        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/GSE144219_{ctrl_raw}.csv", ctrl_raw = CTRL_RAW),
+        ## MoTrPAC
+        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/MoTrPAC_{motrpac_raw}.csv", motrpac_raw = MOTRPAC_RAW)
 
-        # Process bulk datasets only within their assigned GSE dataset
-        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/GSE144219_{ctrl_raw}.csv", ctrl_raw = CTRL_RAW) 
-
+        # Step 2. Compute rank-based tests
+        
         # # Process MoTrPAC tissues independently
         # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 
         #        motrpac=get_motrpac_tissues()),
