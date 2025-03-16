@@ -12,9 +12,7 @@ import sys
 # from parse_snakemake_inputs import get_lincs, get_bulk_gse_mapping, get_gse_for_bulk, get_expression_path, get_motrpac_tissues, get_pairwise_comparisons
 
 # Load LINCS to GSE associations
-df_associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",", dtype=str)
-# Load the associations from CSV
-associations = pd.read_csv("LINCS_GSE_associations.csv")
+associations = pd.read_csv("01.Environment/LINCS_GSE_associations.csv", sep=",", dtype=str)
 # Generate the bulk identifier by merging Origine_bulk and Bulk_data
 associations["bulk"] = associations["Origine_bulk"] + "_" + associations["Bulk_data"]
 # Extract unique lincs and bulk pairs
