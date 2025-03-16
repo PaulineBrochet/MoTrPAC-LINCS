@@ -84,8 +84,8 @@ rule remove_duplicates_motrpac:
 # Step 2: Compute enrichment test
 rule compute_overlap_DE_genes:
     input:
-        lincs="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/{lincs}.csv",
-        bulk="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/{bulk}.csv"
+        lincs="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/{lincs}.txt",
+        bulk="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/{bulk}.txt"
     output:
         "/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/{lincs}_{bulk}.txt"
     threads: 2
