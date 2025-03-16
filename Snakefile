@@ -37,7 +37,7 @@ rule all:
         expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv", lincs_raw=LINCS_RAW),
 
         # Process bulk datasets only within their assigned GSE dataset
-        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/GSE144219_{ctrl_raw}.csv", ctrl_raw = CTRL_RAW) 
+        expand("/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/GSE144219_{ctrl_raw}.csv", ctrl_raw = CTRL_RAW) 
 
         # # Process MoTrPAC tissues independently
         # expand("/home/rstudio/02.Results/01.Rank_matrix/01.Z_scores_matrix/MoTrPAC_{motrpac}_zscore.txt", 

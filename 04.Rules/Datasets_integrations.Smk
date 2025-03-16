@@ -32,7 +32,6 @@ rule process_control_data:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/prepareData.R"
 
-
 # # Separate rule for MoTrPAC datasets (no input file needed)
 # rule compute_motrpac_z_scores:
 #     input:
