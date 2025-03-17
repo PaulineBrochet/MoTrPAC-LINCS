@@ -190,6 +190,22 @@ rule compare_gsea_motrpac:
 
 
 # Step 4 : Perform WGCNA analysis
+rule run_WGCNA_lincs:
+    input:
+        expression_data_file = "/home/rstudio/00.Data/02.LINCS/01.Cell_lines_level_3/{lincs_raw}_merged.csv",
+        score_data='/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv',
+        metadata = config['path']['data']['LINCS']['metadata'],
+        gene_metadata_file = '../../00.Data/02.LINCS/02.Metadata/geneinfo_beta.txt'
+    output:
+        module_wilcoxon_results="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs_raw}_module_wilcoxon_results.tsv",
+        module_connectivity="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs_raw}_module_connectivity.tsv",
+        eigengene_values="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs_raw}_eigengene_values.tsv"
+    threads: 4
+    params:
+        function_name="perform_wgcna_analysis",
+        dataset_type="LINCS"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runWGCNA.R"
 
 rule run_WGCNA_control:
     input:
