@@ -170,7 +170,7 @@ rule compare_gsea_controls:
         bulk_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/GSE144219_{ctrl_raw}_gsea_results.txt"
     output:
         "/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{lincs_raw}_GSE144219_{ctrl_raw}.txt"
-    threads: 1
+    threads: 8
     params:
         function_name="compare_gsea_results"
     script:
@@ -182,7 +182,7 @@ rule compare_gsea_motrpac:
         bulk_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/MoTrPAC_{motrpac_raw}_gsea_results.txt"
     output:
         "/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt"
-    threads: 1
+    threads: 8
     params:
         function_name="compare_gsea_results"
     script:
