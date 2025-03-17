@@ -289,7 +289,6 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     samples <- c('Gene_ID', control, case)
 
     norm_data <- data[, colnames(data) %in% c('Gene_ID', samples)]
-    print(head(norm_data))
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
     # Select top genes based on quantile threshold
     my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
@@ -308,6 +307,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
       }
       norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
       norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
+      print(head(norm_data))
 
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
@@ -320,7 +320,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
       }
       rownames(norm_data) <- norm_data$Gene_ID
       norm_data$Gene_ID <- NULL
-
+        print(head(norm_data))
       power <- select_power(norm_data)
       num_threads <- snakemake@threads[[1]]
 
