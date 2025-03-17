@@ -257,10 +257,8 @@ if(data_type == 'LINCS'){
 # **Filter and process each drug separately**
 list_results <- list()
 
-print(head(metadata))
-
 for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male', 'control_female')])) {
-    print("GSEA running for ", i, sep = '')
+    print(paste("GSEA running for ", i, sep = ''))
     if(data_type == 'LINCS'){
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample[metadata$Group %in% c('control', i)]))
 
