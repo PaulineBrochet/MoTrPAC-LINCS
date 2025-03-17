@@ -90,7 +90,7 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n
 # **Run Snakemake Input Parameters**
 zscore_data <- fread(snakemake@input[["zscore_data"]], header = TRUE)
 gene_list <- fread(snakemake@input[["gene_list"]], header = FALSE)
-
+output_file <- snakemake@output[['results']]
 # Filter for genes present in the list
 zscore_data <- zscore_data[zscore_data$Gene_ID %in% gene_list$V1,]
 
