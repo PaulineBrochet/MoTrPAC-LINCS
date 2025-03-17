@@ -291,23 +291,27 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     norm_data <- data[, colnames(data) %in% c('Gene_ID', samples)]
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
     # Select top genes based on quantile threshold
-    my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
-    if(length(my_samples) > 0){
-      significant_genes <- score_data[, colnames(score_data) %in% c('Gene_ID', my_samples)]
-      gene_list <- c()
-      for (y in 2:ncol(significant_genes)) {
-          if(nrow(significant_genes[abs(significant_genes[,y]) >= 1.3,] > 1000)){
-            genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= 1.3]
-          }
-          else{
-            significant_genes <- significant_genes[order(abs(significant_genes[,y]), decreasing = TRUE),]
-            genes <- significant_genes$Gene_ID[1:1000,]
-          }
-          gene_list <- unique(c(gene_list, genes))
-      }
-      norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
-      norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
-      print(head(norm_data))
+    if(data_type == 'LINCS'){
+        my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
+    }
+    else{
+        my_samples <- colnames(score_data)[colnames(score_data) != 'Gene_ID']
+    }
+        if(length(my_samples) > 0){
+        significant_genes <- score_data[, colnames(score_data) %in% c('Gene_ID', my_samples)]
+        gene_list <- c()
+        for (y in 2:ncol(significant_genes)) {
+            if(nrow(significant_genes[abs(significant_genes[,y]) >= 1.3,] > 1000)){
+                genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= 1.3]
+            }
+            else{
+                significant_genes <- significant_genes[order(abs(significant_genes[,y]), decreasing = TRUE),]
+                genes <- significant_genes$Gene_ID[1:1000,]
+            }
+            gene_list <- unique(c(gene_list, genes))
+        }
+        norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
+        norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
 
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
