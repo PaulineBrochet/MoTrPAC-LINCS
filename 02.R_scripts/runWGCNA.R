@@ -165,7 +165,6 @@ gene_metadata_file <- snakemake@input[["gene_metadata_file"]]
 
 # Read expression data
 if(data_type != 'MoTrPAC'){
-    print(expression_data_file)
   ext <- tools::file_ext(expression_data_file)
   sep_char <- ifelse(ext == 'csv', ',', '\t')
   data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE, check.names=FALSE), check.names=FALSE)
@@ -288,8 +287,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     samples <- c('Gene_ID', control, case)
 
     norm_data <- data[, colnames(data) %in% c('Gene_ID', samples)]
-    print(head(norm_data))
-    break()
+
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
     # Select top genes based on quantile threshold
     if(data_type == 'LINCS'){
@@ -312,8 +310,6 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
             }
             gene_list <- unique(c(gene_list, genes))
         }
-        print(head(gene_list))
-        print(head(norm_data$Gene_ID))
         norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
         norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
 
@@ -341,13 +337,13 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
 
       list_results[['module_results']][[i]] <- test_modules(norm_data, metadata, module_colors)
 
-      data <- compute_connectivity(norm_data, module_colors, power)
-      data$Group <- rep(i, nrow(data))     
-      list_results[['connectivity_results']][[i]] <- data
+      data_result <- compute_connectivity(norm_data, module_colors, power)
+      data_result$Group <- rep(i, nrow(data_result))     
+      list_results[['connectivity_results']][[i]] <- data_result
 
-      data <- extract_eigengene_values(norm_data, metadata, module_colors)
-      data$Group <- rep(i, nrow(data))          
-      list_results[['eigengene_results']][[i]] <- data
+      data_result <- extract_eigengene_values(norm_data, metadata, module_colors)
+      data_result$Group <- rep(i, nrow(data_result))          
+      list_results[['eigengene_results']][[i]] <- data_result
   }
 }
 
