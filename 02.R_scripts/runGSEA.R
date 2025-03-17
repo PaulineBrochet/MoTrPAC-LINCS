@@ -25,8 +25,7 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n
 
     # Function to run fgsea for a condition
     run_fgsea <- function(condition) {
-        message(paste("Running fgsea for:", condition))
-
+        # message(paste("Running fgsea for:", condition))
         # Rank genes (signed z-score as ranking metric)
         ranked_genes <- sort(setNames(zscore_matrix[, condition], rownames(zscore_matrix)), decreasing = TRUE)
         ranked_genes <- ranked_genes[is.finite(ranked_genes)]  # Remove non-finite values
