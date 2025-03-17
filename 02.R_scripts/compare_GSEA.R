@@ -75,9 +75,15 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                 pathway_data_1 <- pathway_data_1[order(pathway_data_1$pathway, )]
                 pathway_data_2 <- pathway_data_2[order(pathway_data_2$pathway, )]
 
-                test <- cor.test(pathway_data_1$NES, pathway_data_2$NES, method = 'spearman')
-                spearman_rho = test$estimate
-                spearman_pval = test$p.value
+                if(length(common_pathways) > 1){
+                    test <- cor.test(pathway_data_1$NES, pathway_data_2$NES, method = 'spearman')
+                    spearman_rho <- test$estimate
+                    spearman_pval <- test$p.value
+                }
+                else{
+                    spearman_rho <- 0
+                    spearman_pval <- 1
+                }
 
                 # Iterate per pathway **to keep separate results**
                 pathway_results <- lapply(common_pathways, function(pathway) {
