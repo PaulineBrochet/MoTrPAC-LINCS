@@ -267,7 +267,6 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
 
         metadata$Time <- sapply(strsplit(metadata$Covariables, "_"), tail, 1)
-        print(head(metadata))
 
         case_time <- unique(metadata$Time[metadata$Sample %in% case])
         control <- samples[samples %in% metadata$Sample[metadata$Group == 'control' & metadata$Time %in% case_time]]
@@ -307,9 +306,11 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
           }
           gene_list <- unique(c(gene_list, genes))
       }
+      print(head(gene_list))
       norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
       norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
     print('Gene_filter : ok')
+    print(head(norm_data[,1:5]))
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
         norm_data <- setDT(norm_data)
@@ -319,7 +320,6 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         norm_data <- rbindlist(list(unique_data, aggregated_data), use.names=TRUE)
         norm_data <- data.frame(norm_data, check.names=FALSE)
       }
-    print(head(norm_data[,1:5]))
       rownames(norm_data) <- norm_data$Gene_ID
       norm_data$Gene_ID <- NULL
       power <- select_power(norm_data)
