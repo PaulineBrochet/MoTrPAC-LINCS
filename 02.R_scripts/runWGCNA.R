@@ -184,7 +184,7 @@ if(data_type != 'MoTrPAC'){
   }
 } else{
   # **For MoTrPAC data, load dataset based on `bulk` wildcard**
-  tissue_name <- paste0("TRNSCRPT_", snakemake@wildcards[["bulk"]], "_NORM_DATA")  
+  tissue_name <- paste0("TRNSCRPT_", snakemake@params[["tissue"]], "_NORM_DATA")  
 
   data <- get(tissue_name)
   data$feature <- data$tissue <- data$assay <- NULL
