@@ -202,7 +202,7 @@ rule run_WGCNA_motrpac:
     params:
         function_name="perform_wgcna_analysis",
         dataset_type="MoTrPAC",
-        tissue='motrpac_raw'
+        tissue='{motrpac_raw}'
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runWGCNA.R"
 
