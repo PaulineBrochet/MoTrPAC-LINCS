@@ -270,10 +270,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         print(head(metadata))
 
         case_time <- unique(metadata$Time[metadata$Sample %in% case])
-        print(case_time)
         control <- samples[samples %in% metadata$Sample[metadata$Group == 'control' & metadata$Time %in% case_time]]
-        print(head(control))
-        print(control)
 
         metadata$Time <- NULL
         if(length(control) > length(case) + 5){
@@ -281,6 +278,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         }
     }
 
+    print('preprocess ok')
     if(data_type == 'MoTrPAC'){
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
 
@@ -292,11 +290,11 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     }
     
     samples <- c('Gene_ID', control, case)
-    metadata$Sample[metadata$Group %in% c('control', i)]
 
     norm_data <- data[, colnames(data) %in% samples]
+    print(dim(norm_data))
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
-    
+    print(dim(metadata_filter))
     # Select top genes based on quantile threshold
     my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
     if(length(my_samples) > 0){
