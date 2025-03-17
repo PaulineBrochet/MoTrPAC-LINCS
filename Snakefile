@@ -34,8 +34,6 @@ pairwise_wildcard_motrpac = list(zip(
     associations.loc[associations["Origine_bulk"] == "MoTrPAC", "Bulk_data"]
 ))
 
-print(pairwise_wildcard_gse)
-
 # Include other rules
 include: "04.Rules/Datasets_integrations.Smk"
 
@@ -54,14 +52,25 @@ rule all:
         expand("/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt", motrpac_raw=bulk_wildcard_motrpac),
 
         # Step 2. Compute rank-based tests
+        # GSE144219 pairwise associations (Ensure exact row-wise matching)
+        [
+            f"/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{l}_GSE144219_{b}.txt"
+            for l, b in pairwise_wildcard_gse
+        ],
+
+        # MoTrPAC pairwise associations (Ensure exact row-wise matching)
+        [
+            f"/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{l}_MoTrPAC_{b}.txt"
+            for l, b in pairwise_wildcard_motrpac
+        ]
         # Controls
-        expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{lincs}_GSE144219_{bulk}.txt",
-               lincs=[pair[0] for pair in pairwise_wildcard_gse],
-               bulk=[pair[1] for pair in pairwise_wildcard_gse]),
-        # MoTrPAC
-        expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{lincs}_MoTrPAC_{motrpac}.txt",
-               lincs=[pair[0] for pair in pairwise_wildcard_motrpac],
-               motrpac=[pair[1] for pair in pairwise_wildcard_motrpac])  
+        # expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{lincs}_GSE144219_{bulk}.txt",
+        #        lincs=[pair[0] for pair in pairwise_wildcard_gse],
+        #        bulk=[pair[1] for pair in pairwise_wildcard_gse]),
+        # # MoTrPAC
+        # expand("/home/rstudio/02.Results/02.Rank_tests/01.Hypergeometric_test_DE/LINCS_{lincs}_MoTrPAC_{motrpac}.txt",
+        #        lincs=[pair[0] for pair in pairwise_wildcard_motrpac],
+        #        motrpac=[pair[1] for pair in pairwise_wildcard_motrpac])  
 
 
         # # Process MoTrPAC tissues independently
