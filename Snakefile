@@ -34,6 +34,8 @@ pairwise_wildcard_motrpac = list(zip(
     associations.loc[associations["Origine_bulk"] == "MoTrPAC", "Bulk_data"]
 ))
 
+print(pairwise_wildcard_gse)
+
 # Include other rules
 include: "04.Rules/Datasets_integrations.Smk"
 
