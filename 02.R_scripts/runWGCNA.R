@@ -163,6 +163,7 @@ gene_metadata_file <- snakemake@input[["gene_metadata_file"]]
 
 # Read expression data
 if(data_type != 'MoTrPAC'){
+    print(expression_data_file)
   ext <- tools::file_ext(expression_data_file)
   sep_char <- ifelse(ext == 'csv', ',', '\t')
   data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE, check.names=FALSE), check.names=FALSE)
