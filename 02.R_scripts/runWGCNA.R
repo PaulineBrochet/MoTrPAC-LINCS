@@ -280,20 +280,16 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     }
 
     if(data_type == 'MoTrPAC'){
-        print(head(metadata))
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
-        print(samples)
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
-        print(case)
         sex <- unique(metadata$Sex[metadata$Group == i])
-        print(sex)
         control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
-        print(control)
     }
     
     samples <- c('Gene_ID', control, case)
 
-    norm_data <- data[, colnames(data) %in% samples]
+    norm_data <- data[, colnames(data) %in% c('Gene_ID', samples)]
+    print(head(norm_data))
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
     # Select top genes based on quantile threshold
     my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
