@@ -50,16 +50,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                 common_pathways <- intersect(pathway_data_1$pathway, pathway_data_2$pathway)
 
                 if (length(common_pathways) == 0) {
-                    return(data.table(
-                        Condition1 = condition1,
-                        Condition2 = condition2,
-                        Pathway = 'No_common_pathways',
-                        NES_Correlation_Rho = 0,
-                        NES_Correlation_Pval = 1,
-                        Pathway_Fisher_Pval = 1,
-                        Gene_Overlap_Pval = 0,
-                        Nb_Common_Genes = 0,
-                        Common_Genes = ''))
+                    return(NULL)  # Skip if no common pathways
                 }
 
                 pathway_fisher_pval <- test_overlap_significance(
@@ -75,26 +66,28 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                 pathway_data_1 <- pathway_data_1[order(pathway_data_1$pathway),]
                 pathway_data_2 <- pathway_data_2[order(pathway_data_2$pathway),]
 
-                if(length(common_pathways) > 1){
+                if (length(common_pathways) > 1) {
                     test <- cor.test(pathway_data_1$NES, pathway_data_2$NES, method = 'spearman')
                     spearman_rho <- test$estimate
                     spearman_pval <- test$p.value
-                }
-                else{
+                } else {
                     spearman_rho <- 0
                     spearman_pval <- 1
                 }
 
-                # Iterate per pathway **to keep separate results**
+                # **Iterate per pathway to keep separate results**
                 pathway_results <- lapply(common_pathways, function(pathway) {
                     genes_1 <- unlist(strsplit(pathway_data_1$Leading_Edge_Genes[pathway_data_1$pathway == pathway], ","))
-                    genes_2 <- unlist(strsplit(pathway_data_2$Leading_Edge_Genes[pathway_data_1$pathway == pathway], ","))
+                    genes_2 <- unlist(strsplit(pathway_data_2$Leading_Edge_Genes[pathway_data_2$pathway == pathway], ","))
 
                     common_genes <- intersect(genes_1, genes_2)
                     overlap_size <- length(common_genes)
 
                     # **Ensure valid pathway gene universe size**
                     pathway_gene_universe <- pathway_gene_counts[[pathway]]
+                    if (is.null(pathway_gene_universe) || pathway_gene_universe < max(length(genes_1), length(genes_2))) {
+                        pathway_gene_universe <- max(length(genes_1), length(genes_2))
+                    }
 
                     fisher_pval <- test_overlap_significance(
                         total_items = pathway_gene_universe,
@@ -116,12 +109,27 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     ))
                 })
 
+                pathway_results <- Filter(Negate(is.null), pathway_results)  # Remove NULL values
+                if (length(pathway_results) == 0) {
+                    return(NULL)
+                }
                 return(rbindlist(pathway_results, fill = TRUE))
             })
+
+            condition_results <- Filter(Negate(is.null), condition_results)  # Remove NULL values
+            if (length(condition_results) == 0) {
+                return(NULL)
+            }
+            return(rbindlist(condition_results, fill = TRUE))
+
+        }, error = function(e) {
+            message(sprintf("⚠️ Error encountered in Condition: %s -> Skipping!", condition1))
+            return(NULL)  # Return NULL to avoid breaking `pbmclapply`
         })
-    }, mc.cores = num_threads)  # Set the number of threads
+    }, mc.cores = num_threads)
 
     # **Ensure `results_list` is clean before `rbindlist()`**
+    results_list <- Filter(Negate(is.null), results_list)  # Remove NULL values
 
     if (length(results_list) > 0) {
         results_df <- rbindlist(results_list, fill = TRUE)
@@ -139,9 +147,9 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
         )
     }
 
-    results_df <- results_df[results_df$Pathway != 'No_common_pathways',]
     # **Write the results**
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
+
 
 }
 
