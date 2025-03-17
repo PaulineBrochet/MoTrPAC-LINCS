@@ -50,7 +50,16 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                 common_pathways <- intersect(pathway_data_1$pathway, pathway_data_2$pathway)
 
                 if (length(common_pathways) == 0) {
-                    return(NULL)  # Skip empty comparisons
+                    return(data.table(
+                        Condition1 = condition1,
+                        Condition2 = condition2,
+                        Pathway = 'No_common_pathways',
+                        NES_Correlation_Rho = 0,
+                        NES_Correlation_Pval = 1,
+                        Pathway_Fisher_Pval = 1,
+                        Gene_Overlap_Pval = 0,
+                        Nb_Common_Genes = 0,
+                        Common_Genes = ''))
                 }
 
                 pathway_fisher_pval <- test_overlap_significance(
@@ -66,7 +75,6 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     genes_2 <- unlist(strsplit(pathway_data_2$Leading_Edge_Genes[pathway_data_1$pathway == pathway], ","))
 
                     common_genes <- intersect(genes_1, genes_2)
-                    print(head(common_genes))
                     overlap_size <- length(common_genes)
 
                     # **Ensure valid pathway gene universe size**
@@ -92,29 +100,12 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     ))
                 })
 
-                # Remove NULL entries before returning
-                pathway_results <- Filter(Negate(is.null), pathway_results)
-                if (length(pathway_results) == 0) {
-                    return(NULL)
-                }
                 return(rbindlist(pathway_results, fill = TRUE))
             })
-
-            # Remove NULL entries before returning
-            condition_results <- Filter(Negate(is.null), condition_results)
-            if (length(condition_results) == 0) {
-                return(NULL)
-            }
-            return(rbindlist(condition_results, fill = TRUE))
-
-        }, error = function(e) {
-            message(sprintf("⚠️ Error encountered in Condition: %s -> Skipping!", condition1))
-            return(NULL)  # Return NULL to avoid breaking `pbmclapply`
         })
     }, mc.cores = num_threads)  # Set the number of threads
 
     # **Ensure `results_list` is clean before `rbindlist()`**
-    results_list <- Filter(Negate(is.null), results_list)
 
     if (length(results_list) > 0) {
         results_df <- rbindlist(results_list, fill = TRUE)
@@ -132,6 +123,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
         )
     }
 
+    results_df <- results_df[results_df$Pathway != 'No_common_pathways',]
     # **Write the results**
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 
