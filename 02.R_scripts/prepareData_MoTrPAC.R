@@ -42,7 +42,7 @@ remove_low_variance_genes <- function(data) {
 # Function to compute the Wilcoxon test (parallelized)
 compute_wilcoxon_test <- function(data, metadata, num_threads) {
   timepoints <- c("1w", "2w", "4w", "8w")
-  sexes <- c("male", "female")
+  sexes <- unique(metadata$Sex)
 
   results <- pbmclapply(sexes, function(sex) {
     sex_results <- list()
@@ -88,7 +88,7 @@ adjust_p_values <- function(pvalue_data) {
 # Step 2: Parallel computation of Z-scores (sex-specific)
 compute_z_score_matrix <- function(data, metadata, num_threads) {
   timepoints <- c("1w", "2w", "4w", "8w")
-  sexes <- c("male", "female")
+  sexes <- unique(metadata$Sex)
 
   control_list <- list()
 
