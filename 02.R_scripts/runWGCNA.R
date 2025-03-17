@@ -271,7 +271,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         times <- sapply(strsplit(metadata$Covariables[metadata$Sample %in% case], "_"), tail, 1)
 
         metadata$Time <- sapply(strsplit(metadata$Covariables, "_"), tail, 1)
-        case_time <- unique(metadata$Time[metadata$Sample %in% case,])
+        case_time <- unique(metadata$Time[metadata$Sample %in% case])
 
         control <- samples[samples %in% metadata$Sample[metadata$Group == 'control' & metadata$Time %in% case_time]]
         print(control)
