@@ -267,15 +267,16 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
 
         # Sample controls if over represented
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
-        control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
 
-        times <- sapply(strsplit(case, "_"), tail, 1)
-        print(times)
-        control_times <- sapply(strsplit(control, "_"), tail, 1)
-        print(control_times)
-        control <- control[control_times %in% times]
+        times <- sapply(strsplit(metadata$Covariables[metadata$Sample %in% case], "_"), tail, 1)
+
+        metadata$Time <- sapply(strsplit(metadata$Covariables, "_"), tail, 1)
+        case_time <- unique(metadata$Time[metadata$Sample %in% case,])
+
+        control <- samples[samples %in% metadata$Sample[metadata$Group == 'control' & metadata$Time %in% case_time]]
         print(control)
 
+        metadata$Time <- NULL
         if(length(control) > length(case) + 5){
             control <- sample(control, length(case))
         }
