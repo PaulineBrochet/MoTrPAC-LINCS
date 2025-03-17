@@ -322,6 +322,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
       }
       rownames(norm_data) <- norm_data$Gene_ID
       norm_data$Gene_ID <- NULL
+      print(dim(norm_data))
       power <- select_power(norm_data)
       num_threads <- snakemake@threads[[1]]
 
