@@ -193,8 +193,7 @@ rule compare_gsea_motrpac:
 
 rule run_WGCNA_motrpac:
     input:
-        score_data='/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt',  # Precomputed score data
-        metadata="MoTrPAC"  # No actual metadata file needed
+        score_data='/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{motrpac_raw}.txt'
     output:
         module_wilcoxon_results="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{motrpac_raw}_module_wilcoxon_results.tsv",
         module_connectivity="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{motrpac_raw}_module_connectivity.tsv",
