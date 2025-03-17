@@ -165,7 +165,7 @@ gene_metadata_file <- snakemake@input[["gene_metadata_file"]]
 if(data_type != 'MoTrPAC'){
   ext <- tools::file_ext(expression_data_file)
   sep_char <- ifelse(ext == 'csv', ',', '\t')
-  data <- data.frame(fread(expression_data_file, sep = sep_char, header = TRUE, fill = TRUE, quote = "\"", check.names = FALSE), check.names = FALSE)
+  data <- data.frame(fread(data_file, sep = sep_char, header = TRUE, check.names=FALSE), check.names=FALSE)
   if (data_type != 'LINCS') {
       colnames(data) <- gsub("-", ".", colnames(data))
   }
