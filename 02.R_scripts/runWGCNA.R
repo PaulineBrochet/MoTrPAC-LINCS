@@ -7,6 +7,8 @@ library(ggplot2)
 library(MotrpacRatTraining6moData)
 library(MotrpacRatTraining6mo)
 
+num_threads <- snakemake@threads[[1]]
+
 # Enable multi-threading in WGCNA
 allowWGCNAThreads(nThreads = num_threads)
 
@@ -26,7 +28,7 @@ select_power <- function(data, threshold = 0.85, powers = 1:20) {
 }
 
 # Function to compute WGCNA network
-compute_wgcna <- function(data, power, n_cores, mergeCutHeight = 0.25) {
+compute_wgcna <- function(data, power, n_cores = num_threads, mergeCutHeight = 0.25) {
     net <- blockwiseModules(
         data,
         power = power,
