@@ -77,7 +77,7 @@ test_modules <- function(norm_data, metadata, module_colors) {
 
             wilcoxon_p_value = tryCatch({
                 # Ensure enough samples exist in both groups
-                control_values <- mME$eigengene_value[mME$Group == "control"]
+                control_values <- mME$eigengene_value[mME$Group %in% c('control', 'control_male', 'control_female')]
                 test_values <- mME$eigengene_value[mME$Group == Group[1] & mME$Sex == Sex[1] & mME$Covariables == Covariables[1]]
 
                 if (length(control_values) > 1 && length(test_values) > 1) {
@@ -269,7 +269,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         metadata$Time <- sapply(strsplit(metadata$Covariables, "_"), tail, 1)
 
         case_time <- unique(metadata$Time[metadata$Sample %in% case])
-        control <- samples[samples %in% metadata$Sample[metadata$Group == 'control' & metadata$Time %in% case_time]]
+        control <- samples[samples %in% metadata$Sample[metadata$Group %in% c('control', 'control_male', 'control_female') & metadata$Time %in% case_time]]
 
         metadata$Time <- NULL
         if(length(control) > length(case) + 5){
