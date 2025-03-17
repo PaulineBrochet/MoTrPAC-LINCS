@@ -12,13 +12,13 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n
         dplyr::select(gs_name, gene_symbol)
     gene_sets_reactome <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:REACTOME") %>%
         dplyr::select(gs_name, gene_symbol)
-
+    print(output_file)
     # Combine gene sets
     gene_sets <- bind_rows(gene_sets_kegg, gene_sets_reactome)
 
     # Convert gene sets into a list format for fgsea
     pathway_list <- split(gene_sets$gene_symbol, gene_sets$gs_name)
-    print(head(zscore_matrix))
+    print(head(zscore_data))
     # Convert data to matrix (excluding Gene_ID)
     zscore_matrix <- as.matrix(zscore_data[, -1, with = FALSE])
     rownames(zscore_matrix) <- zscore_data$Gene_ID
