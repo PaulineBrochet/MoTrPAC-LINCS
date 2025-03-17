@@ -333,8 +333,14 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
       names(module_colors) <- colnames(norm_data)
 
       list_results[['module_results']][[i]] <- test_modules(norm_data, metadata, module_colors)
-      list_results[['connectivity_results']][[i]] <- compute_connectivity(norm_data, module_colors, power)
-      list_results[['eigengene_results']][[i]] <- extract_eigengene_values(norm_data, metadata, module_colors)
+
+      data <- compute_connectivity(norm_data, module_colors, power)
+      data$Group <- rep(i, nrow(data))     
+      list_results[['connectivity_results']][[i]] <- data
+
+      data <- extract_eigengene_values(norm_data, metadata, module_colors)
+      data$Group <- rep(i, nrow(data))          
+      list_results[['eigengene_results']][[i]] <- data
   }
 }
 
