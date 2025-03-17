@@ -294,7 +294,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
     }
     else{
-        filt <- paste(strsplit(i, '_')[[1]][2], metadata$Covariables, sep = '_')
+        filt <- paste(metadata$Covariables, strsplit(i, '_')[[1]][2], sep = '_')
         print(filt)
         my_samples <- colnames(score_data)[colnames(score_data) %in% filt]
         print(colnames(score_data))
