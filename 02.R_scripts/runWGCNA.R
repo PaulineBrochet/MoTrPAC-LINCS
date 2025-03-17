@@ -282,10 +282,12 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
         sex <- unique(metadata$Sex[metadata$Group == i])
+        print(sex)
         control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
     }
     
     samples <- c('Gene_ID', control, case)
+    print(samples)
 
     norm_data <- data[, colnames(data) %in% c('Gene_ID', samples)]
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
@@ -294,7 +296,8 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
     }
     else{
-        my_samples <- colnames(score_data)[colnames(score_data) != 'Gene_ID']
+        my_samples <- colnames(score_data)[colnames(score_data) %in% metadata$Covariables]
+        print(my_samples)
     }
         if(length(my_samples) > 0){
         significant_genes <- score_data[, colnames(score_data) %in% c('Gene_ID', my_samples)]
