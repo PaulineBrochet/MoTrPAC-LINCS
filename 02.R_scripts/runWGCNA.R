@@ -8,7 +8,7 @@ library(MotrpacRatTraining6moData)
 library(MotrpacRatTraining6mo)
 
 # Enable multi-threading in WGCNA
-allowWGCNAThreads()
+allowWGCNAThreads(nThreads = num_threads)
 
 # Function to select soft-thresholding power
 select_power <- function(data, threshold = 0.85, powers = 1:20) {
