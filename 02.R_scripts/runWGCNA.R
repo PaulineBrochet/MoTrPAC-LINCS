@@ -295,9 +295,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     }
     else{
         filt <- paste(metadata$Covariables, strsplit(i, '_')[[1]][2], sep = '_')
-        print(filt)
         my_samples <- colnames(score_data)[colnames(score_data) %in% filt]
-        print(colnames(score_data))
     }
         if(length(my_samples) > 0){
         significant_genes <- score_data[, colnames(score_data) %in% c('Gene_ID', my_samples)]
@@ -312,7 +310,8 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
             }
             gene_list <- unique(c(gene_list, genes))
         }
-        print(head(norm_data))
+        print(head(gene_list))
+        print(head(norm_data$Gene_ID))
         norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
         norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
 
