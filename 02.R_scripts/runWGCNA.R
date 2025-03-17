@@ -246,7 +246,7 @@ score_data_drug <- data.frame(
 
 if(data_type == 'LINCS'){
     metadata <- metadata[metadata$Group %in% c('control', score_data_drug$drug),]
-    data <- data[, colnames(data) %in% metadata$Sample]
+    data <- data[, colnames(data) %in% c('Gene_ID', metadata$Sample)]
 }
 
 # expression_data_file <- "/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/HFL1.csv"
@@ -307,10 +307,10 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
           gene_list <- unique(c(gene_list, genes))
       }
       print(head(gene_list))
+      print(head(norm_data$Gene_ID))
       norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
       norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
-    print('Gene_filter : ok')
-    print(head(norm_data[,1:5]))
+
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
         norm_data <- setDT(norm_data)
