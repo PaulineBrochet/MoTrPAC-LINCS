@@ -5,7 +5,7 @@ library(msigdbr)
 library(dplyr)
 library(pbmcapply)  # For parallel processing with progress bar
 
-perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n_threads = 1) {
+perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n_threads = num_threads) {
     # Load KEGG and Reactome gene sets separately and combine
     message("Loading KEGG and Reactome gene sets...")
     gene_sets_kegg <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:KEGG") %>%
