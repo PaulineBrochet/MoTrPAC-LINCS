@@ -163,17 +163,30 @@ rule gsea_analysis_motrpac:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runGSEA.R"
 
 
-# rule compare_gsea:
-#     input:
-#         lincs_data=lambda wildcards: f"/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{wildcards.lincs}_gsea_results.txt",
-#         bulk_data=lambda wildcards: f"/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/{get_gse_for_bulk(wildcards)}_{wildcards.bulk}_gsea_results.txt"
-#     output:
-#         "/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt"
-#     threads: 1
-#     params:
-#         function_name="compare_gsea_results"
-#     script:
-#         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/compare_GSEA.R"
+# Compare results
+rule compare_gsea_controls:
+    input:
+        lincs_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs_raw}_gsea_results.txt",
+        bulk_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/GSE144219_{ctrl_raw}_gsea_results.txt"
+    output:
+        "/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{lincs_raw}_GSE144219_{ctrl_raw}.txt"
+    threads: 1
+    params:
+        function_name="compare_gsea_results"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/compare_GSEA.R"
+
+rule compare_gsea_motrpac:
+    input:
+        lincs_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs_raw}_gsea_results.txt",
+        bulk_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/MoTrPAC_{motrpac_raw}_gsea_results.txt"
+    output:
+        "/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt"
+    threads: 1
+    params:
+        function_name="compare_gsea_results"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/compare_GSEA.R"
 
 # rule run_WGCNA_motrpac:
 #     input:
