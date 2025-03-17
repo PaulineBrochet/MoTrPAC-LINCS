@@ -280,6 +280,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     }
 
     if(data_type == 'MoTrPAC'){
+        print(head(metadata))
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
         print(samples)
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
