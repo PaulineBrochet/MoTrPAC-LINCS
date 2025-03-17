@@ -194,7 +194,10 @@ if(data_type != 'MoTrPAC'){
   metadata <- MotrpacRatTraining6moData::PHENO
   metadata <- unique(metadata[metadata$viallabel %in% colnames(data), c('viallabel', 'group', 'sex')])
   colnames(metadata) <- c('Sample', 'Group', 'Sex')
-  metadata$Covariables <- rep('None', nrow(metadata))
+  metadata$Covariables <- metadata$Group
+  metadata$Group <- ifelse(metadata$Group == 'control', 'control', 'case')
+  metadata$Group <- paste(metadata$Group, metadata$Sex, sep = '_')
+  #metadata$Covariables <- rep('None', nrow(metadata))
   metadata <- metadata[, c('Sample', 'Sex', 'Group', 'Covariables')]
 }
 
@@ -241,6 +244,10 @@ score_data_drug <- data.frame(
     check.names=FALSE
 )
 
+if(data_type == 'LINCS'){
+    data <- data[, colnames(data) %in% metadata$Sample[metadata$Group %in% c('control', score_data_drug$drug)]]
+}
+
 # expression_data_file <- "/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/HFL1.csv"
 # metadata_file <- "/home/rstudio/00.Data/02.LINCS/02.Metadata/LINCS_metadata.txt"
 # score_data_file <- "/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/LINCS_HFL1_zscore.txt"
@@ -250,14 +257,32 @@ score_data_drug <- data.frame(
 # **Filter and process each drug separately**
 list_results <- list()
 
-for (i in unique(metadata$Group[metadata$Group != 'control'])) {
-    samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample[metadata$Group %in% c('control', i)]))
+for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male', 'control_female')])) {
+    print("GSEA running for ", i, sep = '')
+    if(data_type == 'LINCS'){
+        samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample[metadata$Group %in% c('control', i)]))
 
-    # Sample controls if over represented
-    case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
-    control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
-    if(length(control) > length(case) + 5){
-      control <- sample(control, length(case))
+        # Sample controls if over represented
+        case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
+        control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
+
+        times <- sapply(strsplit(case, "_"), tail, 1)
+        control_times <- sapply(strsplit(control, "_"), tail, 1)
+        control <- control[control_times %in% times]
+
+        if(length(control) > length(case) + 5){
+            control <- sample(control, length(case))
+        }
+    }
+
+    if(data_type == 'MoTrPAC'){
+        samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
+
+        case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
+        
+        sex <- unique(sapply(strsplit(case, "_"), tail, 1))
+
+        control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
     }
     
     samples <- c('Gene_ID', control, case)
