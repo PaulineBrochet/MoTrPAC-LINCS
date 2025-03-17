@@ -77,20 +77,34 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
             }
 
             lapply(common_pathways, function(pathway) {
-                row_1 <- pathway_data_1 %>% filter(pathway == pathway)
-                row_2 <- pathway_data_2 %>% filter(pathway == pathway)
+                # Extract the row corresponding to the current pathway
+                row_1 <- pathway_data_1 %>% filter(pathway == !!pathway) %>% slice(1)  # Ensure a single row
+                row_2 <- pathway_data_2 %>% filter(pathway == !!pathway) %>% slice(1)  # Ensure a single row
 
-                genes_1 <- if (!is.na(row_1$Leading_Edge_Genes)) unlist(strsplit(row_1$Leading_Edge_Genes, ",")) else character(0)
-                genes_2 <- if (!is.na(row_2$Leading_Edge_Genes)) unlist(strsplit(row_2$Leading_Edge_Genes, ",")) else character(0)
+                # Extract leading-edge genes **for the specific pathway**
+                genes_1 <- if (nrow(row_1) > 0 && !is.na(row_1$Leading_Edge_Genes[1])) {
+                    unlist(strsplit(row_1$Leading_Edge_Genes[1], ","))
+                } else {
+                    character(0)
+                }
 
+                genes_2 <- if (nrow(row_2) > 0 && !is.na(row_2$Leading_Edge_Genes[1])) {
+                    unlist(strsplit(row_2$Leading_Edge_Genes[1], ","))
+                } else {
+                    character(0)
+                }
+
+                # Compute **gene overlap for this specific pathway**
                 common_genes <- intersect(genes_1, genes_2)
                 overlap_size <- length(common_genes)
 
+                # **Ensure valid pathway gene universe size**
                 pathway_gene_universe <- pathway_gene_counts[[pathway]]
                 if (is.null(pathway_gene_universe) || pathway_gene_universe < max(length(genes_1), length(genes_2))) {
                     pathway_gene_universe <- max(length(genes_1), length(genes_2))
                 }
 
+                # **Compute Fisher's Exact Test for this pathway**
                 fisher_pval <- test_overlap_significance(
                     total_items = pathway_gene_universe,
                     list1_size = length(genes_1),
@@ -98,10 +112,11 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     overlap_size = overlap_size
                 )
 
+                # **Return results for this pathway only**
                 data.table(
                     Condition1 = condition1,
                     Condition2 = condition2,
-                    Pathway = pathway,
+                    Pathway = pathway,  # Ensure pathway-specific results
                     NES_Correlation_Rho = spearman_rho,
                     NES_Correlation_Pval = spearman_pval,
                     Pathway_Fisher_Pval = pathway_fisher_pval,
@@ -110,6 +125,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     Common_Genes = paste(common_genes, collapse = ",")
                 )
             })
+
         })
     }, mc.cores = num_threads)  # Set the number of threads
 
