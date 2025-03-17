@@ -263,17 +263,16 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     if(data_type == 'LINCS'){
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample[metadata$Group %in% c('control', i)]))
 
-        print(samples)
-
         # Sample controls if over represented
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
 
-        times <- sapply(strsplit(metadata$Covariables[metadata$Sample %in% case], "_"), tail, 1)
-
         metadata$Time <- sapply(strsplit(metadata$Covariables, "_"), tail, 1)
-        case_time <- unique(metadata$Time[metadata$Sample %in% case])
+        print(head(metadata))
 
+        case_time <- unique(metadata$Time[metadata$Sample %in% case])
+        print(case_time)
         control <- samples[samples %in% metadata$Sample[metadata$Group == 'control' & metadata$Time %in% case_time]]
+        print(head(control))
         print(control)
 
         metadata$Time <- NULL
