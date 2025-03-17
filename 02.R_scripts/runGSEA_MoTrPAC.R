@@ -18,11 +18,11 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n
 
     # Convert gene sets into a list format for fgsea
     pathway_list <- split(gene_sets$gene_symbol, gene_sets$gs_name)
-
+    print(head(zscore_matrix))
     # Convert data to matrix (excluding Gene_ID)
     zscore_matrix <- as.matrix(zscore_data[, -1, with = FALSE])
     rownames(zscore_matrix) <- zscore_data$Gene_ID
-
+    print(head(zscore_matrix))
     # Function to run fgsea for a condition
     run_fgsea <- function(condition) {
         # message(paste("Running fgsea for:", condition))
@@ -69,6 +69,7 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n
     } else {
     # Combine non-null results
     final_results <- bind_rows(results_list)
+    print(head(final_results))
 
     # Ensure "Leading_Edge_Genes" is a character column
     if ("Leading_Edge_Genes" %in% colnames(final_results)) {
