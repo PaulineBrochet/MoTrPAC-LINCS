@@ -193,7 +193,7 @@ rule compare_gsea_motrpac:
 rule run_WGCNA_lincs:
     input:
         expression_data_file = "/home/rstudio/00.Data/02.LINCS/01.Cell_lines_level_3/{lincs_raw}_merged.csv",
-        score_data='/home/rstudio/02.Results/01.Rank_matrix/01.Pvalue_matrix/{lincs_raw}.csv',
+        score_data='/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/LINCS_{lincs_raw}.txt',
         metadata = config['path']['data']['LINCS']['metadata'],
         gene_metadata_file = '../../00.Data/02.LINCS/02.Metadata/geneinfo_beta.txt'
     output:
