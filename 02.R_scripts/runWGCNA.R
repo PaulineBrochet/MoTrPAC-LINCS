@@ -281,12 +281,13 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
 
     if(data_type == 'MoTrPAC'){
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
-
+        print(samples)
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
-        
+        print(case)
         sex <- unique(sapply(strsplit(case, "_"), tail, 1))
-
+        print(sex)
         control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
+        print(control)
     }
     
     samples <- c('Gene_ID', control, case)
@@ -322,7 +323,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
       }
       rownames(norm_data) <- norm_data$Gene_ID
       norm_data$Gene_ID <- NULL
-      print(dim(norm_data))
+
       power <- select_power(norm_data)
       num_threads <- snakemake@threads[[1]]
 
