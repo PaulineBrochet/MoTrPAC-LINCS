@@ -193,6 +193,7 @@ rule compare_gsea_motrpac:
 
 rule run_WGCNA_control:
     input:
+        expression_data_file = "/home/rstudio/00.Data/03.Controls_data/GSE144219/{ctrl_raw}.txt",
         score_data='/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/GSE144219_{ctrl_raw}.txt',
         metadata = config['path']['data']['Controls']['metadata']
     output:
