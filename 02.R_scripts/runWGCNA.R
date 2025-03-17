@@ -245,7 +245,8 @@ score_data_drug <- data.frame(
 )
 
 if(data_type == 'LINCS'){
-    data <- data[, colnames(data) %in% metadata$Sample[metadata$Group %in% c('control', score_data_drug$drug)]]
+    metadata <- metadata[metadata$Group %in% c('control', score_data_drug$drug),]
+    data <- data[, colnames(data) %in% metadata$Sample]
 }
 
 # expression_data_file <- "/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/HFL1.csv"
