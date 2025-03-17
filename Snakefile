@@ -70,17 +70,17 @@ rule all:
         expand("/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/GSE144219_{ctrl_raw}_gsea_results.txt", ctrl_raw=bulk_wildcard_gse),
         expand("/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/MoTrPAC_{motrpac_raw}_gsea_results.txt", motrpac_raw = bulk_wildcard_motrpac),
 
-        # Compare controls results
-        [
-            f"/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{l}_GSE144219_{b}.txt"
-            for l, b in pairwise_wildcard_gse
-        ],
+        # # Compare controls results
+        # [
+        #     f"/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{l}_GSE144219_{b}.txt"
+        #     for l, b in pairwise_wildcard_gse
+        # ],
 
-        # Compare motrpac results
-        [
-            f"/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{l}_MoTrPAC_{b}.txt"
-            for l, b in pairwise_wildcard_motrpac
-        ]
+        # # Compare motrpac results
+        # [
+        #     f"/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{l}_MoTrPAC_{b}.txt"
+        #     for l, b in pairwise_wildcard_motrpac
+        # ]
 
         # Compare GSEA results
         # expand("/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/{lincs}_{bulk}_gsea.txt",
