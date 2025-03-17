@@ -154,7 +154,7 @@ extract_eigengene_values <- function(norm_data, metadata, module_colors) {
 }
 
 # **Run Snakemake Input Parameters**
-expression_data_file <- snakemake@input[["expression_data"]]
+expression_data_file <- snakemake@input[["expression_data_file"]]
 metadata_file <- snakemake@input[["metadata"]]
 score_data_file <- snakemake@input[["score_data"]]
 data_type <- snakemake@params[["dataset_type"]]
