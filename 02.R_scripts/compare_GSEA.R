@@ -69,6 +69,16 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     overlap_size = length(common_pathways)
                 )
 
+                pathway_data_1 <- pathway_data_1[pathway_data_1$pathway %in% common_pathways,]
+                pathway_data_2 <- pathway_data_2[pathway_data_2$pathway %in% common_pathways,]
+
+                pathway_data_1 <- pathway_data_1[order(pathway_data_1$pathway, )]
+                pathway_data_2 <- pathway_data_2[order(pathway_data_2$pathway, )]
+
+                test <- cor.test(pathway_data_1$NES, pathway_data_2$NES, method = 'spearman')
+                spearman_rho = test$estimate
+                spearman_pval = test$p.value
+
                 # Iterate per pathway **to keep separate results**
                 pathway_results <- lapply(common_pathways, function(pathway) {
                     genes_1 <- unlist(strsplit(pathway_data_1$Leading_Edge_Genes[pathway_data_1$pathway == pathway], ","))
