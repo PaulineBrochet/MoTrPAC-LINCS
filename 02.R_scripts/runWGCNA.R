@@ -278,7 +278,6 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         }
     }
 
-    print('preprocess ok')
     if(data_type == 'MoTrPAC'){
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
 
@@ -292,9 +291,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     samples <- c('Gene_ID', control, case)
 
     norm_data <- data[, colnames(data) %in% samples]
-    print(dim(norm_data))
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
-    print(dim(metadata_filter))
     # Select top genes based on quantile threshold
     my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
     if(length(my_samples) > 0){
@@ -312,7 +309,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
       }
       norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
       norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
-
+    print('Gene_filter : ok')
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
         norm_data <- setDT(norm_data)
@@ -322,7 +319,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         norm_data <- rbindlist(list(unique_data, aggregated_data), use.names=TRUE)
         norm_data <- data.frame(norm_data, check.names=FALSE)
       }
-
+    print(head(norm_data[,1:5]))
       rownames(norm_data) <- norm_data$Gene_ID
       norm_data$Gene_ID <- NULL
       power <- select_power(norm_data)
