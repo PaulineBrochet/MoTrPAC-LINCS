@@ -42,11 +42,15 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
 
     # **Parallelized Loop Over Condition Pairs**
     results_list <- pbmclapply(unique(gsea1$Condition), function(condition1) {
-        lapply(unique(gsea2$Condition), function(condition2) {
+        condition_results <- lapply(unique(gsea2$Condition), function(condition2) {
             pathway_data_1 <- gsea1 %>% filter(Condition == condition1)
             pathway_data_2 <- gsea2 %>% filter(Condition == condition2)
 
             common_pathways <- intersect(pathway_data_1$pathway, pathway_data_2$pathway)
+
+            if (length(common_pathways) == 0) {
+                return(NULL)  # Skip empty comparisons
+            }
 
             pathway_fisher_pval <- test_overlap_significance(
                 total_items = total_pathway_count,
@@ -55,28 +59,8 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                 overlap_size = length(common_pathways)
             )
 
-            if (length(common_pathways) > 0) {
-                nes_1 <- pathway_data_1 %>% filter(pathway %in% common_pathways) %>% pull(NES)
-                nes_2 <- pathway_data_2 %>% filter(pathway %in% common_pathways) %>% pull(NES)
-
-                if (length(nes_1) > 1 && length(nes_2) > 1) {
-                    cor_test <- cor.test(nes_1, nes_2, method = "spearman")
-                    spearman_pval <- cor_test$p.value
-                    spearman_rho <- cor_test$estimate
-                } else {
-                    spearman_pval <- NA
-                    spearman_rho <- NA
-                }
-            } else {
-                spearman_pval <- NA
-                spearman_rho <- NA
-            }
-
-            if (length(common_pathways) == 0) {
-                return(NULL)
-            }
-
-            lapply(common_pathways, function(pathway) {
+            # Iterate per pathway **to keep separate results**
+            pathway_results <- lapply(common_pathways, function(pathway) {
                 row_1 <- pathway_data_1 %>% filter(pathway == !!pathway) %>% slice(1)  # Ensure a single row
                 row_2 <- pathway_data_2 %>% filter(pathway == !!pathway) %>% slice(1)  # Ensure a single row
 
@@ -96,7 +80,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                 common_genes <- intersect(genes_1, genes_2)
                 overlap_size <- length(common_genes)
 
-                # **Get pathway-specific universe size**
+                # **Ensure valid pathway gene universe size**
                 pathway_gene_universe <- pathway_gene_counts[[pathway]]
                 if (is.null(pathway_gene_universe) || pathway_gene_universe < max(length(genes_1), length(genes_2))) {
                     pathway_gene_universe <- max(length(genes_1), length(genes_2))
@@ -109,7 +93,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     overlap_size = overlap_size
                 )
 
-                data.table(
+                return(data.table(
                     Condition1 = condition1,
                     Condition2 = condition2,
                     Pathway = pathway,
@@ -119,16 +103,46 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     Gene_Overlap_Pval = fisher_pval,
                     Nb_Common_Genes = overlap_size,
                     Common_Genes = paste(common_genes, collapse = ",")
-                )
+                ))
             })
 
-
+            # Remove NULL entries before returning
+            pathway_results <- Filter(Negate(is.null), pathway_results)
+            if (length(pathway_results) == 0) {
+                return(NULL)
+            }
+            return(rbindlist(pathway_results, fill = TRUE))
         })
+
+        # Remove NULL entries before returning
+        condition_results <- Filter(Negate(is.null), condition_results)
+        if (length(condition_results) == 0) {
+            return(NULL)
+        }
+        return(rbindlist(condition_results, fill = TRUE))
     }, mc.cores = num_threads)  # Set the number of threads
 
-    results_df <- rbindlist(unlist(results_list, recursive = FALSE), fill = TRUE)
+    # **Ensure `results_list` is clean before `rbindlist()`**
+    results_list <- Filter(Negate(is.null), results_list)
+    if (length(results_list) > 0) {
+        results_df <- rbindlist(results_list, fill = TRUE)
+    } else {
+        results_df <- data.table(
+            Condition1 = character(),
+            Condition2 = character(),
+            Pathway = character(),
+            NES_Correlation_Rho = numeric(),
+            NES_Correlation_Pval = numeric(),
+            Pathway_Fisher_Pval = numeric(),
+            Gene_Overlap_Pval = numeric(),
+            Nb_Common_Genes = integer(),
+            Common_Genes = character()
+        )
+    }
 
+    # **Write the results**
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
+
 }
 
 # **Run Snakemake Input Parameters**
