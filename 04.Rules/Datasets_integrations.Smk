@@ -104,6 +104,30 @@ rule compute_overlap_DE_genes_MoTrPAC:
 
 
 # Step 3 : Run GSEA analysis
+# Create a background for use the same genes ! 
+rule extract_motrpac_genes:
+     input:
+         lambda wildcards: [f"/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/MoTrPAC_{tissue}.txt" for tissue in config["path"]["data"]["MoTrPAC"]["tissues"]]
+     output:
+         "/home/rstudio/02.Results/03.Biological_processes/Common_Genes_MoTrPAC.txt"
+     threads: 1
+     run:
+         import pandas as pd
+ 
+         # Set to store unique genes
+         unique_genes = set()
+ #         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runGSEA.R"
+ 
+         # Read only the Gene_ID column from each file
+         for file in input:
+             df = pd.read_csv(file, sep="\t", usecols=["Gene_ID"])
+             unique_genes.update(df["Gene_ID"].dropna().unique())
+ 
+         # Write unique genes to the output file
+         with open(output[0], "w") as f:
+             f.write("\n".join(unique_genes))
+
+# Compute GSEA per sample
 rule gsea_analysis_lincs:
     input:
         zscore_data="/home/rstudio/02.Results/01.Rank_matrix/03.Pvalue_matrix_no_duplicates/LINCS_{lincs_raw}.txt",
