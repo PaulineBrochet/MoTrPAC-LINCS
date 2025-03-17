@@ -281,8 +281,8 @@ for (i in unique(metadata$Group[metadata$Group != 'control'])) {
           gene_list <- unique(c(gene_list, genes))
       }
       norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
-      print(head(norm_data))
-      print(head(gene_list))
+      norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
+
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
         norm_data <- setDT(norm_data)
