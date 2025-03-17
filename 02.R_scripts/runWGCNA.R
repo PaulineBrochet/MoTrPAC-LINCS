@@ -285,7 +285,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         print(samples)
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
         print(case)
-        sex <- unique(sapply(strsplit(case, "_"), tail, 1))
+        sex <- unique(metadata$Sex[metadata$Group == i])
         print(sex)
         control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
         print(control)
