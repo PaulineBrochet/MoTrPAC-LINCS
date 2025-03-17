@@ -1,96 +1,48 @@
+failed files
+
+LINCS_NALM6
+
 # Load required libraries
 library(data.table)
-library(fgsea)
-library(msigdbr)
-library(dplyr)
-library(pbmcapply)  # For parallel processing with progress bar
 
-perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n_threads = num_threads) {
-    # Load KEGG and Reactome gene sets separately and combine
-    message("Loading KEGG and Reactome gene sets...")
-    gene_sets_kegg <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:KEGG") %>%
-        dplyr::select(gs_name, gene_symbol)
-    gene_sets_reactome <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:REACTOME") %>%
-        dplyr::select(gs_name, gene_symbol)
-    # Combine gene sets
-    gene_sets <- bind_rows(gene_sets_kegg, gene_sets_reactome)
+# Define the folder containing the files
+folder_path <- "../../02.Results/03.Biological_processes/01.GSEA_enrichment/"  # Change this to your actual folder path
 
-    # Convert gene sets into a list format for fgsea
-    pathway_list <- split(gene_sets$gene_symbol, gene_sets$gs_name)
-    # Convert data to matrix (excluding Gene_ID)
-    zscore_matrix <- as.matrix(zscore_data[, -1, with = FALSE])
-    rownames(zscore_matrix) <- zscore_data$Gene_ID
-    # Function to run fgsea for a condition
-    run_fgsea <- function(condition) {
-        # message(paste("Running fgsea for:", condition))
-        # Rank genes (signed z-score as ranking metric)
-        ranked_genes <- sort(setNames(zscore_matrix[, condition], rownames(zscore_matrix)), decreasing = TRUE)
-        ranked_genes <- ranked_genes[is.finite(ranked_genes)]  # Remove non-finite values
+# Define the required columns
+required_columns <- c("pathway", "NES", "pval", "padj", "Condition", "Leading_Edge_Genes")
 
-        # Run fgsea
-        fgsea_res <- fgsea(pathways = pathway_list, stats = ranked_genes, minSize = 10)
+# List all files in the folder
+files <- list.files(folder_path, full.names = TRUE, pattern = "\\.txt$")  # Adjust pattern if files have different extensions
 
-        # Filter significant results
-        fgsea_res <- fgsea_res[fgsea_res$padj <= 0.05,]
-        if (nrow(fgsea_res) > 0) {
-            fgsea_res <- fgsea_res %>%
-                mutate(Condition = condition, Leading_Edge_Genes = sapply(leadingEdge, paste, collapse = ",")) %>%
-                dplyr::select(pathway, NES, pval, padj, Condition, Leading_Edge_Genes)
-        }
-        return(fgsea_res)
+# Initialize an empty vector to store files missing required columns
+missing_columns_files <- c()
+
+# Loop through each file
+for (file in files) {
+  # Read the file (using fread for efficiency)
+  df <- tryCatch(fread(file, nrows = 5), error = function(e) NULL)  # Read only first 5 rows to check column names
+  
+  # Check if the file was read successfully
+  if (!is.null(df)) {
+    # Check if all required columns are present
+    missing_cols <- setdiff(required_columns, colnames(df))
+    
+    # If any required column is missing, store the filename
+    if (length(missing_cols) > 0) {
+      missing_columns_files <- c(missing_columns_files, basename(file))
     }
-
-    # Parallel or sequential execution
-    if (parallel) {
-        results_list <- pbmclapply(colnames(zscore_matrix), run_fgsea, mc.cores = n_threads)
-    } else {
-        results_list <- lapply(colnames(zscore_matrix), run_fgsea)
-    }
-
-    # Remove NULL elements from results_list
-    results_list <- results_list[!sapply(results_list, is.null)]
-
-    # Check if results_list is empty
-    if (length(results_list) == 0) {
-        message("No significant GSEA results found. Writing an empty file.")
-
-        # Create an empty dataframe with column names to ensure fwrite() does not fail
-        final_results <- data.frame(
-            pathway = character(),
-            NES = numeric(),
-            pval = numeric(),
-            padj = numeric(),
-            Condition = character(),
-            Leading_Edge_Genes = character()
-        )
-    } else {
-    # Combine non-null results
-    final_results <- bind_rows(results_list)
-
-    # Ensure "Leading_Edge_Genes" is a character column
-    if ("Leading_Edge_Genes" %in% colnames(final_results)) {
-        final_results$Leading_Edge_Genes <- sapply(final_results$Leading_Edge_Genes, function(x) {
-            if (is.null(x)) return("") # Handle NULL values
-            if (is.character(x)) return(x) # Already character
-            return(paste(x, collapse = ",")) # Convert list to comma-separated string
-        })
-    }
-    }
-    final_results <- final_results[,c('pathway', 'NES', 'pval', 'padj', 'Condition', 'Leading_Edge_Genes')]
-
-    # Save results to file
-    fwrite(final_results, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
+  } else {
+    # If the file couldn't be read, store its name
+    missing_columns_files <- c(missing_columns_files, basename(file))
+  }
 }
 
-# **Run Snakemake Input Parameters**
-zscore_data <- fread(snakemake@input[["zscore_data"]], header = TRUE)
-gene_list <- fread(snakemake@input[["gene_list"]], header = FALSE)
-output_file <- snakemake@output[['results']]
-# Filter for genes present in the list
-zscore_data <- zscore_data[zscore_data$Gene_ID %in% gene_list$V1,]
+# Print files missing required columns
+if (length(missing_columns_files) > 0) {
+  cat("Files missing required columns:\n")
+  print(missing_columns_files)
+} 
 
-# Get number of available threads from Snakemake
-num_threads <- snakemake@threads[[1]]
-
-# Run GSEA
-perform_gsea(zscore_data, gene_list, snakemake@output[[1]], parallel = TRUE, n_threads = num_threads)
+[1] "LINCS_EFO27_gsea_results.txt"   "LINCS_HBL1_gsea_results.txt"   
+[3] "LINCS_HEK293T_gsea_results.txt" "LINCS_IMR90_gsea_results.txt"  
+[5] "LINCS_NALM6_gsea_results.txt"   "LINCS_NEU_gsea_results.txt"  

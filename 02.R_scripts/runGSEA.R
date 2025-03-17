@@ -80,7 +80,7 @@ perform_gsea <- function(zscore_data, gene_list, output_file, parallel = TRUE, n
     }
     }
 
-    final_results <- final_results[,1:6]
+    final_results <- final_results[,c('pathway', 'NES', 'pval', 'padj', 'Condition', 'Leading_Edge_Genes')]
 
     # Save results to file
     fwrite(final_results, output_file, sep = "\t", quote = FALSE, row.names = FALSE)

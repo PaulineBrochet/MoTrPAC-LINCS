@@ -160,7 +160,7 @@ rule gsea_analysis_motrpac:
     params:
         function_name="perform_gsea"
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runGSEA_MoTrPAC.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runGSEA.R"
 
 
 # Compare results
