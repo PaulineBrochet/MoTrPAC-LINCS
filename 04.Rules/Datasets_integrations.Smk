@@ -251,7 +251,7 @@ rule compare_WGCNA:
         bulk_data_wilcoxon = "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{motrpac_raw}_module_wilcoxon_results.tsv"
     output:
         "/home/rstudio/02.Results/04.Co_expression_analysis/02.Network_comparison/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt"
-    threads: 8
+    threads: 48
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/compare_WGCNA.R"
 
