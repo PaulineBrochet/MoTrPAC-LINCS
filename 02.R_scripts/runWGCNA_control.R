@@ -313,11 +313,8 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     }
     else{
         my_samples <- colnames(score_data)[!colnames(score_data) %in% 'Gene_ID']
-        print(head(score_data))
-        print(my_samples)
     }
         if(length(my_samples) > 0){
-            print(my_samples)
         significant_genes <- score_data[, colnames(score_data) %in% c('Gene_ID', my_samples)]
         gene_list <- c()
         for (y in 2:ncol(significant_genes)) {
@@ -331,10 +328,8 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
             }
             gene_list <- unique(c(gene_list, genes))
         }
-        print(head(gene_list))
         norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
         norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
-        print(head(norm_data[,1:5]))
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
         norm_data <- setDT(norm_data)

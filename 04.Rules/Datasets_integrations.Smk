@@ -190,6 +190,7 @@ rule compare_gsea_motrpac:
 
 
 # Step 4 : Perform WGCNA analysis
+# Run WGCNA per dataset
 rule run_WGCNA_lincs:
     input:
         expression_data_file = "/home/rstudio/00.Data/02.LINCS/01.Cell_lines_level_3/{lincs_raw}_merged.csv",
@@ -239,27 +240,20 @@ rule run_WGCNA_motrpac:
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runWGCNA.R"
 
-# rule run_WGCNA_other:
-#     input:
-#         expression_data=lambda wildcards: get_expression_path(wildcards, config),
-#         score_data=get_gsea_zscore_path,
-#         metadata=lambda wildcards: (
-#             config['path']['data']['LINCS']['metadata']
-#             if wildcards.gse == "LINCS"
-#             else config['path']['data']['Controls']['metadata']
-#         ),
-#         gene_metadata_file=config['path']['data']['LINCS']['gene_metadata']
-#     output:
-#         module_wilcoxon_results="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_wilcoxon_results.tsv",
-#         module_connectivity="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_module_connectivity.tsv",
-#         eigengene_values="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/{gse}_{bulk}_eigengene_values.tsv"
-#     threads: 2
-#     params:
-#         function_name="perform_wgcna_analysis",
-#         dataset_type=lambda wildcards: wildcards.gse
-#     script:
-#         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runWGCNA.R"
-
+# Compare WGCNA results !!
+rule compare_WGCNA:
+    input:
+        lincs_data_eigengen= "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs_raw}_eigengene_values.tsv",
+        lincs_data_connectivity = "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs_raw}_module_connectivity.tsv",
+        lincs_data_wilcoxon = "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs_raw}_module_wilcoxon_results.tsv",
+        bulk_data_eigengen= "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{motrpac_raw}_eigengene_values.tsv",
+        bulk_data_connectivity = "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{motrpac_raw}_module_connectivity.tsv",
+        bulk_data_wilcoxon = "/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{motrpac_raw}_module_wilcoxon_results.tsv"
+    output:
+        "/home/rstudio/02.Results/04.Co_expression_analysis/02.Network_comparison/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt"
+    threads: 8
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/compare_WGCNA.R"
 
 # rule cluster_drugs_gmm:
 #     input:

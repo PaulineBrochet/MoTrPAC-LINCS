@@ -84,8 +84,14 @@ rule all:
 
         # Step 4: Run WGCNA!
         # expand("/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs_raw}_module_wilcoxon_results.tsv", lincs_raw=lincs_wildcard),
-        expand("/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/GSE144219_{ctrl_raw}_module_wilcoxon_results.tsv", ctrl_raw=bulk_wildcard_gse)
+        # expand("/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/GSE144219_{ctrl_raw}_module_wilcoxon_results.tsv", ctrl_raw=bulk_wildcard_gse),
         # expand("/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{motrpac_raw}_module_wilcoxon_results.tsv", motrpac_raw = bulk_wildcard_motrpac)
+
+        # Compare WGCNA
+        [
+            f"/home/rstudio/02.Results/04.Co_expression_analysis/02.Network_comparison/LINCS_{l}_MoTrPAC_{b}.txt"
+            for l, b in pairwise_wildcard_motrpac
+        ]
 
 # Failed WGCNA
 # NPC.TAK - not enough signal

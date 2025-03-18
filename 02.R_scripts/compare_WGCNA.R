@@ -1,98 +1,171 @@
-# Function to compare modules between datasets using gene-gene correlation matrices and module preservation
-compare_modules <- function(data1, data2, colors1, colors2, n_cores) {
-  allowWGCNAThreads(nThreads = n_cores)
-
-  modules1 <- unique(colors1)
-  modules2 <- unique(colors2)
-
-  results <- data.frame()
-
-  # # Module Preservation Analysis
-  # preservation <- modulePreservation(
-  #   multiData = list(data1 = list(data = as.data.frame(data1)),
-  #                    data2 = list(data = as.data.frame(data2))),
-  #   multiColor = list(colors1, colors2),
-  #   networkType = "signed",
-  #   nPermutations = 200,
-  #   referenceNetworks = 1,
-  #   verbose = 3,
-  #   parallelCalculation = TRUE
-  # )
-
   # Z_summary <- preservation$preservation$Z$ref.data1$inColumnsAlsoPresentIn.data2
+# Load necessary libraries
+library(pbmcapply)
+library(dplyr)
 
-  # Adjusted Rand Index (ARI) for all common genes
-  common_genes_all <- intersect(names(colors1), names(colors2))
-  if (length(common_genes_all) >= 3) {
-    ari_value_overall <- mclust::adjustedRandIndex(colors1[common_genes_all], colors2[common_genes_all])
+# Function to load WGCNA results
+load_wgcna_results <- function(eigen_file, connectivity_file, significant_file) {
+  eigen_values <- read_tsv(eigen_file)
+  connectivity <- read_tsv(connectivity_file)
+  significant_modules <- read_tsv(significant_file)
+  
+  return(list(eigen = eigen_values, conn = connectivity, sig = significant_modules))
+}
 
-  } else {
-    ari_value_overall <- NA
+# Function to filter significant modules
+filter_significant_modules <- function(significant_modules, pval_threshold = 0.05) {
+  significant_modules %>%
+    filter(adj_p_value < pval_threshold)
+}
+
+# Function to compute hypergeometric/Fisher test for gene overlap
+compute_gene_overlap <- function(genes1, genes2, background_size) {
+  overlap_size <- length(intersect(genes1, genes2))
+  if (overlap_size == 0){
+    return(list(pval = NA, intersection = NA))
+  } else{
+    test_res <- fisher.test(matrix(c(overlap_size, length(genes1) - overlap_size,
+                                     length(genes2) - overlap_size, 
+                                     background_size - length(genes1) - length(genes2) + overlap_size), 
+                                 nrow = 2), alternative = "greater")
+    
+    return(list(pval = test_res$p.value, intersection = intersect(genes1, genes2)))
   }
+}
 
-  for (mod1 in modules1) {
-    genes1 <- names(colors1)[colors1 == mod1]
+# Function to compute Spearman correlation of gene connectivity
+compute_spearman_corr <- function(conn1, conn2) {
+  common_genes <- intersect(conn1$GeneID, conn2$GeneID)
+  if (length(common_genes) < 2) return(list(cor = NA, pval = NA))
+  
+  conn1_filtered <- conn1 %>% filter(GeneID %in% common_genes) %>% arrange(GeneID)
+  conn2_filtered <- conn2 %>% filter(GeneID %in% common_genes) %>% arrange(GeneID)
+  
+  cor_test <- cor.test(conn1_filtered$kIN, conn2_filtered$kIN, method = "spearman")
+  
+  return(list(cor = cor_test$estimate, pval = cor_test$p.value))
+}
 
-    for (mod2 in modules2) {
-      genes2 <- names(colors2)[colors2 == mod2]
-      common_genes <- intersect(genes1, genes2)
-      common_genes_restricted <- intersect(common_genes, common_genes_all)
+# Define parallelized function
+compare_modules_parallel <- function(lincs_mod, bulk_mod, lincs_data, bulk_data, background_size) {
+  lincs_sub <- lincs_data$sig %>% filter(Combinations == lincs_mod)
+  lincs_genes <- unlist(strsplit(lincs_sub$Gene_List, ","))
 
-      ari_value_module_pair <- mclust::adjustedRandIndex(colors1[common_genes_restricted], colors2[common_genes_restricted])
+  bulk_sub <- bulk_data$sig %>% filter(Combinations == bulk_mod)
+  bulk_genes <- unlist(strsplit(bulk_sub$Gene_List, ","))
 
-      if (length(common_genes_restricted) >= 3) {  # Minimum number of genes for correlation
-        cor_mat1_common <- cor(data1[, common_genes_restricted], method = "pearson")
-        cor_mat2_common <- cor(data2[, common_genes_restricted], method = "pearson")
+  # Define the total number of genes used for this analysis in LINCS
+  total_genes_lincs <- lincs_data$sig
+  drug <- strsplit(lincs_mod, '_')[[1]][2]
+  total_genes_lincs <- total_genes_lincs[total_genes_lincs$Group == drug,]
+  total_genes_lincs <- unique(unlist(strsplit(total_genes_lincs$Gene_List, ",")))
 
-        # Compare correlation matrices
-        cor_value <- cor(as.vector(cor_mat1_common), as.vector(cor_mat2_common), method = "pearson")
-        p_value <- cor.test(as.vector(cor_mat1_common), as.vector(cor_mat2_common), method = "pearson")$p.value
+  # Same for bulk
+  total_genes_bulk <- bulk_data$sig
+  group <- paste(strsplit(bulk_mod, '_')[[1]][2:3], collapse = '_')
+  total_genes_bulk <- total_genes_bulk[total_genes_bulk$Group == group,]
+  total_genes_bulk <- unique(unlist(strsplit(total_genes_bulk$Gene_List, ",")))
 
-        # Jaccard Index for module overlap (restricted to common genes)
-        jaccard_index <- length(common_genes_restricted) / length(union(genes1[genes1 %in% common_genes_all], genes2[genes2 %in% common_genes_all]))
+  background_size <- intersect(total_genes_lincs, total_genes_bulk)
+  lincs_genes <- lincs_genes[lincs_genes %in% background_size]
+  bulk_genes <- bulk_genes[bulk_genes %in% background_size]
+  background_size <- length(background_size)
 
-        # Fisher's Exact Test for overlap significance (restricted to common genes)
-        contingency_table <- matrix(c(
-          length(common_genes_restricted),                     # Overlap
-          length(genes1) - length(common_genes_restricted),    # Unique to mod1
-          length(genes2) - length(common_genes_restricted),    # Unique to mod2
-          length(setdiff(common_genes_all, union(genes1, genes2))) # Neither
-        ), nrow = 2)
+  # Compute overlap
+  overlap_result <- compute_gene_overlap(lincs_genes, bulk_genes, background_size)
+  
+  connect_lincs <- strsplit(lincs_mod, '_')[[1]]
+  connect_bulk <- strsplit(bulk_mod, '_')[[1]]
 
-        fisher_p <- fisher.test(contingency_table)$p.value
+  # Compute connectivity correlation
+  lincs_conn <- lincs_data$conn %>% filter(Module == connect_lincs[1] & Group == connect_lincs[2])
+  bulk_conn <- bulk_data$conn %>% filter(Module == connect_bulk[1] & Group == paste(connect_bulk[2:3], collapse = '_'))
+  cor_result <- compute_spearman_corr(lincs_conn, bulk_conn)
 
-        # Gene Connectivity Preservation (kIN)
-        if(ncol(data1[, common_genes_restricted]) >= 4 & ncol(data2[, common_genes_restricted]) >= 4){
-          kIN1 <- softConnectivity(data1[, common_genes_restricted], type = 'signed')
-          kIN2 <- softConnectivity(data2[, common_genes_restricted], type = 'signed')
+  # Return result as dataframe row
+  return(data.frame(
+    module_lincs = lincs_mod,
+    group_cov_lincs = paste(lincs_sub$Group, lincs_sub$Covariables, sep = "_"),
+    module_bulk = bulk_mod,
+    group_cov_bulk = paste(bulk_sub$Group, bulk_sub$Covariables, sep = "_"),
+    nb_genes_lincs = length(lincs_genes),
+    nb_genes_bulk = length(bulk_genes),
+    nb_genes_intersection = length(overlap_result$intersection),
+    pval_intersection = overlap_result$pval,
+    cor_connectivity = cor_result$cor,
+    pval_corr_connectivity = cor_result$pval,
+    genes_in_common = paste(overlap_result$intersection, collapse = ","),
+    stringsAsFactors = FALSE
+  ))
+}
 
-          # kIN Correlation and p-value
-          kIN_correlation <- cor(kIN1, kIN2, method = "pearson")
-          kIN_p_value <- cor.test(kIN1, kIN2, method = "pearson")$p.value
-        } else {
-          kIN_correlation <- NA
-          kIN_p_value <- NA
-        }
 
-        results <- rbind(results, data.frame(
-          Module1 = mod1,
-          Module2 = mod2,
-          Correlation = cor_value,
-          P_value = p_value,
-          Jaccard_Index = jaccard_index,
-          Fisher_P = fisher_p,
-          Adjusted_Rand_Index_Overall = ari_value_overall,
-          Adjusted_Rand_Index_Module = ari_value_module_pair,
-          # Zsummary = ifelse(mod1 %in% rownames(Z_summary), Z_summary[mod1, "Zsummary.pres"], NA),
-          # MedianRank = ifelse(mod1 %in% rownames(Z_summary), Z_summary[mod1, "medianRank.pres"], NA),
-          Effect_type = ifelse(cor_value > 0, "Similar", "Opposite"),
-          Connectivity_Correlation = kIN_correlation,
-          Connectivity_P_value = kIN_p_value
-        ))
-      }
-    }
-  }
+# Load data
+lincs_files <- list(
+  eigen = snakemake@input[["lincs_data_eigengen"]],
+  connectivity = snakemake@input[["lincs_data_connectivity"]],
+  significant = snakemake@input[["lincs_data_wilcoxon"]]
+)
 
-  return(results)
-} 
+bulk_files <- list(
+  eigen = snakemake@input[["bulk_data_eigengen"]],
+  connectivity = snakemake@input[["bulk_data_connectivity"]],
+  significant = snakemake@input[["bulk_data_wilcoxon"]]
+)
 
+gsea_table_1 <- snakemake@input[["lincs_data"]]
+gsea_table_2 <- snakemake@input[["bulk_data"]]
+
+lincs_data <- load_wgcna_results(lincs_files$eigen, lincs_files$connectivity, lincs_files$significant)
+bulk_data <- load_wgcna_results(bulk_files$eigen, bulk_files$connectivity, bulk_files$significant)
+
+# Filter significant modules
+lincs_data$sig <- filter_significant_modules(lincs_data$sig)
+bulk_data$sig <- filter_significant_modules(bulk_data$sig)
+
+lincs_data$sig$Combinations <- paste(lincs_data$sig$module, lincs_data$sig$Group, lincs_data$sig$Covariables, sep = '_')
+bulk_data$sig$Combinations <- paste(bulk_data$sig$module, bulk_data$sig$Group, bulk_data$sig$Covariables, sep = '_')
+
+
+# Generate all combinations of LINCS and Bulk modules
+lincs_modules <- unique(lincs_data$sig$Combinations)
+bulk_modules <- unique(bulk_data$sig$Combinations)
+module_combinations <- expand.grid(lincs_modules, bulk_modules, stringsAsFactors = FALSE)
+
+n_cores = as.integer(snakemake@threads[[1]])
+
+# Run in parallel using pbmclapply
+results_list <- pbmclapply(
+  1:nrow(module_combinations),
+  function(i) compare_modules_parallel(
+    module_combinations[i, 1], 
+    module_combinations[i, 2], 
+    lincs_data, 
+    bulk_data, 
+    20000  # Default background size
+  ),
+  mc.cores = n_cores  # Use available cores minus 1
+)
+
+# Combine results into a dataframe
+comparison_results <- bind_rows(results_list)
+
+# Ensure empty dataframe if no results
+if (nrow(comparison_results) == 0) {
+  comparison_results <- data.frame(
+    module_lincs = character(),
+    group_cov_lincs = character(),
+    module_bulk = character(),
+    group_cov_bulk = character(),
+    nb_genes_lincs = integer(),
+    nb_genes_bulk = integer(),
+    nb_genes_intersection = integer(),
+    pval_intersection = numeric(),
+    cor_connectivity = numeric(),
+    pval_corr_connectivity = numeric(),
+    genes_in_common = character(),
+    stringsAsFactors = FALSE
+  )
+}
+
+fwrite(comparison_results, snakemake@output[[1]], sep = "\t", quote = FALSE, row.names = FALSE)
