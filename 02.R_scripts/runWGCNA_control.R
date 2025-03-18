@@ -303,14 +303,16 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     norm_data <- data[, colnames(data) %in% c('Gene_ID', samples)]
 
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
-    print(head(metadata_filter))
     # Select top genes based on quantile threshold
     if(data_type == 'LINCS'){
         my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
     }
-    else{
+    else if(data_type == 'MoTrPAC'){
         filt <- paste(metadata$Covariables, strsplit(i, '_')[[1]][2], sep = '_')
         my_samples <- colnames(score_data)[colnames(score_data) %in% filt]
+    }
+    else{
+        my_samples <- colnames(score_data)[!colnames(colnames(score_data)) %in% 'Gene_ID']
     }
         if(length(my_samples) > 0){
         significant_genes <- score_data[, colnames(score_data) %in% c('Gene_ID', my_samples)]
