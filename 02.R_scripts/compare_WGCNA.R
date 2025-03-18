@@ -138,9 +138,7 @@ if(nrow(lincs_data$sig) == 0 | nrow(bulk_data$sig) == 0){
     stringsAsFactors = FALSE
   )
  fwrite(comparison_results, snakemake@output[[1]], sep = "\t", quote = FALSE, row.names = FALSE)
-}
-
-else{
+} else{
   lincs_data$sig$Combinations <- paste(lincs_data$sig$module, lincs_data$sig$Group, lincs_data$sig$Covariables, sep = '_')
   bulk_data$sig$Combinations <- paste(bulk_data$sig$module, bulk_data$sig$Group, bulk_data$sig$Covariables, sep = '_')
 
