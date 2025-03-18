@@ -2,6 +2,7 @@
 library(pbmcapply)
 library(dplyr)
 library(readr)
+library(data.table)
 
 # Function to load WGCNA results
 load_wgcna_results <- function(eigen_file, connectivity_file, significant_file) {
