@@ -283,6 +283,12 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         sex <- unique(metadata$Sex[metadata$Group == i])
         control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
     }
+
+    if(data_type == 'GSE144219'){
+        samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
+        case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
+        control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
+    }
     
     samples <- c('Gene_ID', control, case)
 
