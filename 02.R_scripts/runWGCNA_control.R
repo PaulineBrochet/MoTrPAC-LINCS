@@ -294,17 +294,16 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
         control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
+        if(length(control) > length(case) + 5){
+            control <- sample(control, length(case))
+        }
     }
-    print(i)
-    print(control)
-    print(case)
     samples <- c('Gene_ID', control, case)
-    # print(samples)
 
     norm_data <- data[, colnames(data) %in% c('Gene_ID', samples)]
-    print(head(norm_data))
 
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
+    print(head(metadata_filter))
     # Select top genes based on quantile threshold
     if(data_type == 'LINCS'){
         my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
@@ -328,7 +327,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         }
         norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
         norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
-
+        print(head(norm_data[,1:5]))
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
         norm_data <- setDT(norm_data)
