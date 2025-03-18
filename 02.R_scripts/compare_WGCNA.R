@@ -48,6 +48,8 @@ compute_spearman_corr <- function(conn1, conn2) {
 
 # Define parallelized function
 compare_modules_parallel <- function(lincs_mod, bulk_mod, lincs_data, bulk_data, background_size) {
+      message("Processing: ", lincs_mod, " vs ", bulk_mod)
+
   lincs_sub <- lincs_data$sig %>% filter(Combinations == lincs_mod)
   lincs_genes <- unlist(strsplit(lincs_sub$Gene_List, ","))
 
