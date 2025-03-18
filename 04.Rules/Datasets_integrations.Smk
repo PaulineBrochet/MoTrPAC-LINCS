@@ -221,7 +221,7 @@ rule run_WGCNA_control:
         function_name="perform_wgcna_analysis",
         dataset_type="GSE144219"
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runWGCNA.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runWGCNA_control.R"
 
 rule run_WGCNA_motrpac:
     input:
