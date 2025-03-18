@@ -24,13 +24,6 @@ compute_gene_overlap <- function(genes1, genes2, background_size) {
   if (overlap_size == 0){
     return(list(pval = NA, intersection = NA))
   } else{
-      print(length(genes1))
-  print(length(genes2))
-  print(background_size)
-    print(matrix(c(overlap_size, length(genes1) - overlap_size,
-                                     length(genes2) - overlap_size, 
-                                     background_size - length(genes1) - length(genes2) + overlap_size), 
-                                 nrow = 2))
     test_res <- fisher.test(matrix(c(overlap_size, length(genes1) - overlap_size,
                                      length(genes2) - overlap_size, 
                                      background_size - length(genes1) - length(genes2) + overlap_size), 
@@ -73,9 +66,9 @@ compare_modules_parallel <- function(lincs_mod, bulk_mod, lincs_data, bulk_data,
   total_genes_bulk <- total_genes_bulk[total_genes_bulk$Group == group,]
   total_genes_bulk <- unique(unlist(strsplit(total_genes_bulk$Gene_List, ",")))
 
-  background_size <- intersect(total_genes_lincs, total_genes_bulk)
-  lincs_genes <- lincs_genes[lincs_genes %in% background_size]
-  bulk_genes <- bulk_genes[bulk_genes %in% background_size]
+  background_size <- unique(intersect(total_genes_lincs, total_genes_bulk))
+  lincs_genes <- unique(lincs_genes[lincs_genes %in% background_size])
+  bulk_genes <- unique(bulk_genes[bulk_genes %in% background_size])
   background_size <- length(background_size)
 
   # Compute overlap
