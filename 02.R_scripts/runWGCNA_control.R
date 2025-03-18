@@ -312,7 +312,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         my_samples <- colnames(score_data)[colnames(score_data) %in% filt]
     }
     else{
-        my_samples <- colnames(score_data)[!colnames(colnames(score_data)) %in% 'Gene_ID']
+        my_samples <- colnames(score_data)[!colnames(score_data) %in% 'Gene_ID']
         print(head(score_data))
         print(my_samples)
     }
