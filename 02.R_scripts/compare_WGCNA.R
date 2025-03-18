@@ -48,8 +48,6 @@ compute_spearman_corr <- function(conn1, conn2) {
 
 # Define parallelized function
 compare_modules_parallel <- function(lincs_mod, bulk_mod, lincs_data, bulk_data, background_size) {
-      print(paste("Processing: ", lincs_mod, " vs ", bulk_mod, sep = ''))
-
   lincs_sub <- lincs_data$sig %>% filter(Combinations == lincs_mod)
   lincs_genes <- unlist(strsplit(lincs_sub$Gene_List, ","))
 
@@ -147,8 +145,6 @@ if(nrow(lincs_data$sig) == 0 | nrow(bulk_data$sig) == 0){
   lincs_modules <- unique(lincs_data$sig$Combinations)
   bulk_modules <- unique(bulk_data$sig$Combinations)
   module_combinations <- expand.grid(lincs_modules, bulk_modules, stringsAsFactors = FALSE)
-
-  print(module_combinations)
 
   n_cores = as.integer(snakemake@threads[[1]])
 
