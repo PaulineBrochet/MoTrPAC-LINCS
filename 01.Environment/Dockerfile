@@ -58,3 +58,4 @@ RUN R -e 'install.packages("pbmcapply")'
 
 RUN R -e "BiocManager::install(c('GO.db', 'impute', 'preprocessCore'))"
 RUN R -e 'install.packages("WGCNA")'
+RUN R -e 'install.packages("readr")'
