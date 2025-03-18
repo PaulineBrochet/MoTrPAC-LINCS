@@ -15,7 +15,7 @@ load_wgcna_results <- function(eigen_file, connectivity_file, significant_file) 
 # Function to filter significant modules
 filter_significant_modules <- function(significant_modules, pval_threshold = 0.05) {
   significant_modules %>%
-    filter(adj_p_value < pval_threshold)
+    filter(wilcoxon_p_value < pval_threshold)
 }
 
 # Function to compute hypergeometric/Fisher test for gene overlap
