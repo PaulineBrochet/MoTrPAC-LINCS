@@ -251,6 +251,8 @@ if(data_type == 'LINCS'){
 }
 
 if(data_type == 'GSE144219'){
+    print(data_type)
+    print(head(metadata))
     drug_control <- snakemake@params[['drug_control']]
     metadata <- metadata[metadata$Study == 'data_type',]
     print(drug_control)
@@ -298,14 +300,14 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
         control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
     }
-    print(i)
-    print(control)
-    print(case)
+    # print(i)
+    # print(control)
+    # print(case)
     samples <- c('Gene_ID', control, case)
-    print(samples)
+    # print(samples)
 
     norm_data <- data[, colnames(data) %in% c('Gene_ID', samples)]
-    print(head(norm_data))
+    # print(head(norm_data))
 
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
     # Select top genes based on quantile threshold
