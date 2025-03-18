@@ -256,7 +256,7 @@ if(data_type == 'GSE144219'){
     print(drug_control)
     print(unique(metadata$Group))
     metadata <- metadata[metadata$Group %in% c('control', 'drug_control'),]
-    print(head(metadata))
+    print(unique(metadata$Group))
 }
 
 # expression_data_file <- "/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/HFL1.csv"
