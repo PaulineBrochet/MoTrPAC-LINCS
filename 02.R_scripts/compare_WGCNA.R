@@ -24,6 +24,10 @@ compute_gene_overlap <- function(genes1, genes2, background_size) {
   if (overlap_size == 0){
     return(list(pval = NA, intersection = NA))
   } else{
+    print(matrix(c(overlap_size, length(genes1) - overlap_size,
+                                     length(genes2) - overlap_size, 
+                                     background_size - length(genes1) - length(genes2) + overlap_size), 
+                                 nrow = 2))
     test_res <- fisher.test(matrix(c(overlap_size, length(genes1) - overlap_size,
                                      length(genes2) - overlap_size, 
                                      background_size - length(genes1) - length(genes2) + overlap_size), 
