@@ -14,7 +14,7 @@ load_wgcna_results <- function(eigen_file, connectivity_file, significant_file) 
 }
 
 # Function to filter significant modules
-filter_significant_modules <- function(significant_modules, pval_threshold = 0.05) {
+filter_significant_modules <- function(significant_modules, pval_threshold = 0.1) {
   significant_modules %>%
     filter(wilcoxon_p_value < pval_threshold)
 }
