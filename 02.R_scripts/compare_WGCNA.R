@@ -26,7 +26,7 @@ compute_gene_overlap <- function(genes1, genes2, background_size) {
   } else{
       print(length(genes1))
   print(length(genes2))
-  print(length(background_size))
+  print(background_size)
     print(matrix(c(overlap_size, length(genes1) - overlap_size,
                                      length(genes2) - overlap_size, 
                                      background_size - length(genes1) - length(genes2) + overlap_size), 
