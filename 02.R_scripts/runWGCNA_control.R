@@ -313,6 +313,8 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     }
     else{
         my_samples <- colnames(score_data)[!colnames(colnames(score_data)) %in% 'Gene_ID']
+        print(head(score_data))
+        print(my_samples)
     }
         if(length(my_samples) > 0){
         significant_genes <- score_data[, colnames(score_data) %in% c('Gene_ID', my_samples)]
