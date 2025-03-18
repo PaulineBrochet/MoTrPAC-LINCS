@@ -291,8 +291,10 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     }
     
     samples <- c('Gene_ID', control, case)
+    print(samples)
 
     norm_data <- data[, colnames(data) %in% c('Gene_ID', samples)]
+    print(head(norm_data))
 
     metadata_filter <- metadata[metadata$Sample %in% colnames(norm_data), ]
     # Select top genes based on quantile threshold
