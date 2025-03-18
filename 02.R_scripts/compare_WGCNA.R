@@ -115,15 +115,15 @@ bulk_files <- list(
   significant = snakemake@input[["bulk_data_wilcoxon"]]
 )
 
-gsea_table_1 <- snakemake@input[["lincs_data"]]
-gsea_table_2 <- snakemake@input[["bulk_data"]]
-
 lincs_data <- load_wgcna_results(lincs_files$eigen, lincs_files$connectivity, lincs_files$significant)
 bulk_data <- load_wgcna_results(bulk_files$eigen, bulk_files$connectivity, bulk_files$significant)
 
 # Filter significant modules
 lincs_data$sig <- filter_significant_modules(lincs_data$sig)
 bulk_data$sig <- filter_significant_modules(bulk_data$sig)
+
+print(head(lincs_data$sig))
+print(head(bulk_data$sig))
 
 lincs_data$sig$Combinations <- paste(lincs_data$sig$module, lincs_data$sig$Group, lincs_data$sig$Covariables, sep = '_')
 bulk_data$sig$Combinations <- paste(bulk_data$sig$module, bulk_data$sig$Group, bulk_data$sig$Covariables, sep = '_')
@@ -133,6 +133,8 @@ bulk_data$sig$Combinations <- paste(bulk_data$sig$module, bulk_data$sig$Group, b
 lincs_modules <- unique(lincs_data$sig$Combinations)
 bulk_modules <- unique(bulk_data$sig$Combinations)
 module_combinations <- expand.grid(lincs_modules, bulk_modules, stringsAsFactors = FALSE)
+
+print(module_combinations)
 
 n_cores = as.integer(snakemake@threads[[1]])
 
