@@ -254,10 +254,10 @@ if(data_type == 'GSE144219'){
     print(data_type)
     print(head(metadata))
     drug_control <- snakemake@params[['drug_control']]
-    metadata <- metadata[metadata$Study == 'data_type',]
+    metadata <- metadata[metadata$Study == data_type,]
     print(drug_control)
     print(unique(metadata$Group))
-    metadata <- metadata[metadata$Group %in% c('control', 'drug_control'),]
+    metadata <- metadata[metadata$Group %in% c('control', drug_control),]
     print(unique(metadata$Group))
 }
 
