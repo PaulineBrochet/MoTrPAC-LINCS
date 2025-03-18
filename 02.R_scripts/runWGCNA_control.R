@@ -291,7 +291,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     }
     print(i)
     print(control)
-    print(cases)
+    print(case)
     samples <- c('Gene_ID', control, case)
     print(samples)
 
