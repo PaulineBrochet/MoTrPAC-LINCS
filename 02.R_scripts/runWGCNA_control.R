@@ -327,6 +327,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
             }
             gene_list <- unique(c(gene_list, genes))
         }
+        print(head(gene_list))
         norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
         norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
         print(head(norm_data[,1:5]))
