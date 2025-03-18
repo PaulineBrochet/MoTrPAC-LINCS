@@ -122,41 +122,8 @@ bulk_data <- load_wgcna_results(bulk_files$eigen, bulk_files$connectivity, bulk_
 lincs_data$sig <- filter_significant_modules(lincs_data$sig)
 bulk_data$sig <- filter_significant_modules(bulk_data$sig)
 
-print(head(lincs_data$sig))
-print(head(bulk_data$sig))
-
-lincs_data$sig$Combinations <- paste(lincs_data$sig$module, lincs_data$sig$Group, lincs_data$sig$Covariables, sep = '_')
-bulk_data$sig$Combinations <- paste(bulk_data$sig$module, bulk_data$sig$Group, bulk_data$sig$Covariables, sep = '_')
-
-
-# Generate all combinations of LINCS and Bulk modules
-lincs_modules <- unique(lincs_data$sig$Combinations)
-bulk_modules <- unique(bulk_data$sig$Combinations)
-module_combinations <- expand.grid(lincs_modules, bulk_modules, stringsAsFactors = FALSE)
-
-print(module_combinations)
-
-n_cores = as.integer(snakemake@threads[[1]])
-
-# Run in parallel using pbmclapply
-results_list <- pbmclapply(
-  1:nrow(module_combinations),
-  function(i) compare_modules_parallel(
-    module_combinations[i, 1], 
-    module_combinations[i, 2], 
-    lincs_data, 
-    bulk_data, 
-    20000  # Default background size
-  ),
-  mc.cores = n_cores  # Use available cores minus 1
-)
-
-# Combine results into a dataframe
-comparison_results <- bind_rows(results_list)
-
-# Ensure empty dataframe if no results
-if (nrow(comparison_results) == 0) {
-  comparison_results <- data.frame(
+if(nrow(lincs_data$sig) == 0 | nrow(bulk_data$sig) == 0){
+    comparison_results <- data.frame(
     module_lincs = character(),
     group_cov_lincs = character(),
     module_bulk = character(),
@@ -170,6 +137,39 @@ if (nrow(comparison_results) == 0) {
     genes_in_common = character(),
     stringsAsFactors = FALSE
   )
+ fwrite(comparison_results, snakemake@output[[1]], sep = "\t", quote = FALSE, row.names = FALSE)
 }
 
-fwrite(comparison_results, snakemake@output[[1]], sep = "\t", quote = FALSE, row.names = FALSE)
+else{
+  lincs_data$sig$Combinations <- paste(lincs_data$sig$module, lincs_data$sig$Group, lincs_data$sig$Covariables, sep = '_')
+  bulk_data$sig$Combinations <- paste(bulk_data$sig$module, bulk_data$sig$Group, bulk_data$sig$Covariables, sep = '_')
+
+
+  # Generate all combinations of LINCS and Bulk modules
+  lincs_modules <- unique(lincs_data$sig$Combinations)
+  bulk_modules <- unique(bulk_data$sig$Combinations)
+  module_combinations <- expand.grid(lincs_modules, bulk_modules, stringsAsFactors = FALSE)
+
+  print(module_combinations)
+
+  n_cores = as.integer(snakemake@threads[[1]])
+
+  # Run in parallel using pbmclapply
+  results_list <- pbmclapply(
+    1:nrow(module_combinations),
+    function(i) compare_modules_parallel(
+      module_combinations[i, 1], 
+      module_combinations[i, 2], 
+      lincs_data, 
+      bulk_data, 
+      20000  # Default background size
+    ),
+    mc.cores = n_cores  # Use available cores minus 1
+  )
+
+  # Combine results into a dataframe
+  comparison_results <- bind_rows(results_list)
+  fwrite(comparison_results, snakemake@output[[1]], sep = "\t", quote = FALSE, row.names = FALSE)
+}
+
+
