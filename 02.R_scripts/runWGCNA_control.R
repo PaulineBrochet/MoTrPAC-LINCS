@@ -252,7 +252,7 @@ if(data_type == 'LINCS'){
 
 if(data_type == 'GSE144219'){
     drug_control <- snakemake@params[['drug_control']]
-    metadata <- metadata[metadata$Group %in% c('control', 'drug_control')]
+    metadata <- metadata[metadata$Group %in% c('control', 'drug_control'),]
 }
 
 # expression_data_file <- "/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/HFL1.csv"
