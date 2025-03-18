@@ -317,9 +317,11 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         print(my_samples)
     }
         if(length(my_samples) > 0){
+            print(my_samples)
         significant_genes <- score_data[, colnames(score_data) %in% c('Gene_ID', my_samples)]
         gene_list <- c()
         for (y in 2:ncol(significant_genes)) {
+            print(head(significant_genes[,y]))
             if(nrow(significant_genes[abs(significant_genes[,y]) >= 1.3,] > 1000)){
                 genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= 1.3]
             }
