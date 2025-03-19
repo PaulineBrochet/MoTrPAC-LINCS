@@ -200,5 +200,7 @@ motrpac_datas <- process_motrpac_datas(tissue)
 motrpac_total_expression <- motrpac_datas$expr
 motrpac_metadata <- motrpac_datas$metadata
 
+print(dim(lincs_total_expression))
+
 # **Run the function**
 gene_correlation_analysis(lincs_total_expression, lincs_metadata, motrpac_total_expression, motrpac_metadata, gsea_gene_enrichment, output_file, num_threads)
