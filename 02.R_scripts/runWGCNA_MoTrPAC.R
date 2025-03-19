@@ -214,11 +214,9 @@ if(data_type != 'MoTrPAC'){
   colnames(metadata) <- c('Sample', 'Group', 'Sex')
   metadata$Covariables <- metadata$Group
   metadata$Group <- ifelse(metadata$Group == 'control', 'control', 'case')
-  metadata$Group <- paste(metadata$Group, metadata$Sex, sep = '_')
+  #metadata$Group <- paste(metadata$Group, metadata$Sex, sep = '_')
   #metadata$Covariables <- rep('None', nrow(metadata))
   metadata <- metadata[, c('Sample', 'Sex', 'Group', 'Covariables')]
-  print(head(metadata))
-  print(unique(metadata$Group))
 }
 
 ### Put human orthologous genes
@@ -306,7 +304,9 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
         sex <- unique(metadata$Sex[metadata$Group == i])
-        control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
+        # control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
+        control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
+
     }
 
     if(data_type == 'GSE144219'){
@@ -329,6 +329,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     else if(data_type == 'MoTrPAC'){
         filt <- paste(metadata$Covariables, strsplit(i, '_')[[1]][2], sep = '_')
         my_samples <- colnames(score_data)[colnames(score_data) %in% filt]
+        print(my_samples)
     }
     else{
         my_samples <- colnames(score_data)[!colnames(score_data) %in% 'Gene_ID']
