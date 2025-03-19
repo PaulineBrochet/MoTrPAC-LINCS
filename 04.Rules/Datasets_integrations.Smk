@@ -238,7 +238,7 @@ rule correlation_genes_gsea_motrpac:
     params:
         cell_line = "{lincs_raw}",
         tissue = "{motrpac_raw}",
-        function_name="gene_correlation_analysis"
+        function_name="gene_expression_correlation"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/connectivity_GSEA.R"
 

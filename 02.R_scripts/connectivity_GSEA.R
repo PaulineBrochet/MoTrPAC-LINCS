@@ -108,100 +108,60 @@ process_motrpac_datas <- function(tissue){
     return(list(expr = data, metadata = metadata))
 }
 
-# Function to compute Spearman correlation matrix
-compute_correlation_matrix <- function(expression_data) {
-    cor_matrix <- cor(expression_data, method = "spearman", use = "pairwise.complete.obs")
-    return(cor_matrix)
-}
-
-# Function to perform Mantel test between correlation matrices
-compute_mantel_test <- function(matrix1, matrix2) {
-    if (nrow(matrix1) < 2 || ncol(matrix1) < 2 || nrow(matrix2) < 2 || ncol(matrix2) < 2) {
-        return(list(mantel_r = NA, mantel_p = NA))
+# Function to compute Spearman correlation
+compute_spearman_correlation <- function(expr1, expr2) {
+    common_genes <- intersect(rownames(expr1), rownames(expr2))
+    
+    if (length(common_genes) < 3) {
+        return(list(cor = NA, pval = NA))  # Not enough genes for correlation
     }
     
-    test_result <- mantel(matrix1, matrix2, method = "spearman", permutations = 999)
-    return(list(mantel_r = test_result$statistic, mantel_p = test_result$signif))
+    expr1_filtered <- expr1[common_genes, , drop = FALSE]
+    expr2_filtered <- expr2[common_genes, , drop = FALSE]
+    
+    mean_expr1 <- rowMeans(expr1_filtered, na.rm = TRUE)
+    mean_expr2 <- rowMeans(expr2_filtered, na.rm = TRUE)
+
+    cor_test <- cor.test(mean_expr1, mean_expr2, method = "spearman")
+    
+    return(list(cor = cor_test$estimate, pval = cor_test$p.value))
 }
 
-# Function to analyze gene-gene correlation preservation
-gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, motrpac_total_expression, motrpac_metadata, gsea_gene_enrichment, output_file, num_threads) {
-    # Perform Mantel test for each condition pair
+# Function to perform correlation analysis
+gene_expression_correlation <- function(lincs_total_expression, lincs_metadata, motrpac_expr, motrpac_metadata, gsea_gene_enrichment, output_file, num_threads) {
     results_list <- pbmclapply(1:nrow(gsea_gene_enrichment), function(i) {
         row <- gsea_gene_enrichment[i, ]
         condition1 <- row$Condition1
         condition2 <- row$Condition2
         genes <- strsplit(row$Common_Genes, ',')[[1]]
+        
+        # Subset expression data
+        lincs_filtered <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1], drop = FALSE]
+        motrpac_filtered <- motrpac_expr[genes, colnames(motrpac_expr) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2], drop = FALSE]
 
-        # Extract gene expression data
-        lincs_expr <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1], drop = FALSE]
-        motrpac_expr <- motrpac_total_expression[genes, colnames(motrpac_total_expression) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2], drop = FALSE]
-
-        # Debugging: Check if gene expression data is empty
-        if (nrow(lincs_expr) == 0 | nrow(motrpac_expr) == 0) {
-            message(sprintf("⚠️ Skipping Condition Pair (%s vs %s): No gene expression data available.", condition1, condition2))
-            return(data.table(
-                Condition1 = condition1,
-                Condition2 = condition2,
-                Mantel_R = NA,
-                Mantel_Pval = NA
-            ))
+        if (nrow(lincs_filtered) == 0 | nrow(motrpac_filtered) == 0) {
+            return(data.table(Condition1 = condition1, Condition2 = condition2, Spearman_Cor = NA, Spearman_Pval = NA))
         }
 
-        # Ensure at least 3 samples for correlation
-        if (ncol(lincs_expr) < 3 | ncol(motrpac_expr) < 3) {
-            message(sprintf("⚠️ Skipping Condition Pair (%s vs %s): Not enough samples (Lincs: %d, MoTrPAC: %d).",
-                            condition1, condition2, ncol(lincs_expr), ncol(motrpac_expr)))
-            return(data.table(
-                Condition1 = condition1,
-                Condition2 = condition2,
-                Mantel_R = NA,
-                Mantel_Pval = NA
-            ))
-        }
-
-        # Compute correlation matrices
-        lincs_cor <- compute_correlation_matrix(t(lincs_expr))
-        motrpac_cor <- compute_correlation_matrix(t(motrpac_expr))
-
-        # Ensure valid correlation matrices
-        if (is.null(lincs_cor) | is.null(motrpac_cor)) {
-            message(sprintf("⚠️ Skipping Condition Pair (%s vs %s): Invalid correlation matrix.", condition1, condition2))
-            return(data.table(
-                Condition1 = condition1,
-                Condition2 = condition2,
-                Mantel_R = NA,
-                Mantel_Pval = NA
-            ))
-        }
-
-        # Perform Mantel test
-        mantel_result <- compute_mantel_test(lincs_cor, motrpac_cor)
-
+        cor_result <- compute_spearman_correlation(lincs_filtered, motrpac_filtered)
+        
         return(data.table(
             Condition1 = condition1,
             Condition2 = condition2,
-            Mantel_R = mantel_result$mantel_r,
-            Mantel_Pval = mantel_result$mantel_p
+            Spearman_Cor = cor_result$cor,
+            Spearman_Pval = cor_result$pval
         ))
     }, mc.cores = num_threads)
 
-    # Ensure results_list only contains valid `data.table` objects
     results_list <- Filter(Negate(is.null), results_list)
 
-    # Convert results to `data.table`
+    # Combine results
     if (length(results_list) > 0) {
         results_df <- rbindlist(results_list, fill = TRUE)
     } else {
-        results_df <- data.table(
-            Condition1 = character(),
-            Condition2 = character(),
-            Mantel_R = numeric(),
-            Mantel_Pval = numeric()
-        )
+        results_df <- data.table()
     }
 
-    # Write results
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
 
@@ -241,4 +201,4 @@ motrpac_total_expression <- motrpac_datas$expr
 motrpac_metadata <- motrpac_datas$metadata
 
 # **Run the function**
-gene_correlation_analysis(lincs_total_expression, lincs_metadata, motrpac_total_expression, motrpac_metadata, gsea_gene_enrichment, output_file, num_threads)
+gene_expression_correlation(lincs_total_expression, lincs_metadata, motrpac_total_expression, motrpac_metadata, gsea_gene_enrichment, output_file, num_threads)
