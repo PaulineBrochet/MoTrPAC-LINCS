@@ -30,10 +30,24 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
     gsea2 <- fread(gsea_table_2, header = TRUE)
     overlap_data <- fread(pathway_overlap_table, header = TRUE)
     
+    # Check if GSEA results are empty
+    if (nrow(gsea1) == 0 | nrow(gsea2) == 0) {
+        message("❌ GSEA data is empty. Exiting analysis.")
+        fwrite(data.table(), output_file, sep = "\t", quote = FALSE, row.names = FALSE)
+        return(NULL)
+    }
+
     # Filter for significant overlaps
     significant_pairs <- overlap_data %>%
         filter(Pathway_Fisher_Pval <= 0.05 & Jaccard_Index >= jaccard_threshold)
-        
+    
+    # Check if there are significant pairs left
+    if (nrow(significant_pairs) == 0) {
+        message("❌ No significant pathway overlaps found. Exiting.")
+        fwrite(data.table(), output_file, sep = "\t", quote = FALSE, row.names = FALSE)
+        return(NULL)
+    }
+    
     # Load total background genes
     total_gene_count <- read.table(background, header = FALSE)
     total_gene_count <- length(unique(total_gene_count$V1))
@@ -43,6 +57,11 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
         row <- significant_pairs[i, ]
         condition1 <- row$Condition1
         condition2 <- row$Condition2
+        
+        # Check if condition exists in GSEA datasets
+        if (!(condition1 %in% gsea1$Condition) | !(condition2 %in% gsea2$Condition)) {
+            return(NULL)  # Skip if condition not found
+        }
         
         # Get pathways in common
         pathway_data_1 <- gsea1 %>% filter(Condition == condition1)
