@@ -93,7 +93,16 @@ rule all:
         [
             f"/home/rstudio/02.Results/03.Biological_processes/03.Biological_process_filter/LINCS_{l}_MoTrPAC_{b}.txt"
             for l, b in pairwise_wildcard_motrpac
-        ]        
+        ],
+
+        ### Final filter : genes similar covariations
+        [
+            f"/home/rstudio/02.Results/03.Biological_processes/04.Gene_covariations/LINCS_{l}_MoTrPAC_{b}.txt" 
+            for l, b in pairwise_wildcard_motrpac
+        ]
+
+
+        
 
         # # Step 4: Run WGCNA!
         # expand("/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/LINCS_{lincs_raw}_module_wilcoxon_results.tsv", lincs_raw=lincs_wildcard),
