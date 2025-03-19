@@ -127,7 +127,7 @@ compute_spearman_correlation <- function(expr1, expr2) {
 }
 
 # Function to perform correlation analysis **per pathway**
-gene_expression_correlation <- function(lincs_expr, motrpac_expr, gsea_gene_enrichment, output_file, num_threads) {
+gene_expression_correlation <- function(lincs_total_expression, lincs_metadata, motrpac_total_expression, motrpac_metadata, gsea_gene_enrichment, output_file, num_threads) {
     results_list <- pbmclapply(1:nrow(gsea_gene_enrichment), function(i) {
         row <- gsea_gene_enrichment[i, ]
         condition1 <- row$Condition1
@@ -136,8 +136,8 @@ gene_expression_correlation <- function(lincs_expr, motrpac_expr, gsea_gene_enri
         genes <- strsplit(row$Common_Genes, ',')[[1]]
         
         # Subset expression data
-        lincs_filtered <- lincs_expr[genes, colnames(lincs_expr) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1]]
-        motrpac_filtered <- motrpac_expr[genes, colnames(motrpac_expr) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2]]
+        lincs_filtered <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1]]
+        motrpac_filtered <- motrpac_total_expression[genes, colnames(motrpac_total_expression) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2]]
 
         if (nrow(lincs_filtered) == 0 | nrow(motrpac_filtered) == 0) {
             return(data.table(Condition1 = condition1, Condition2 = condition2, Pathway = pathway, Spearman_Cor = NA, Spearman_Pval = NA))
