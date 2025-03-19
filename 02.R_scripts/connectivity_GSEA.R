@@ -140,7 +140,7 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
         motrpac_cor <- compute_correlation_matrix(motrpac_expr)
         
         matrix1 <- lincs_cor
-        matrix2 <- bulk_cor
+        matrix2 <- motrpac_cor
 
         mantel_result <- compute_mantel_test(matrix1, matrix2)
         
