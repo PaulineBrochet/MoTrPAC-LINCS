@@ -32,7 +32,7 @@ process_lincs_expression_data <- function(lincs_expr_data, lincs_sample_metadata
     # Filter the samples
     expr_lincs <- data.frame(fread(lincs_expr_data, sep = ',', header = TRUE, check.names=FALSE), check.names=FALSE)
     gene_metadata <- read.table(lincs_genes_metadata, sep = '\t', header = TRUE)
-    expr_lincs <- expr_lincs[, colnames(expr_lincs %in% metadata$Sample)]
+    expr_lincs <- expr_lincs[, colnames(expr_lincs %in% lincs_sample_metadata$Sample)]
 
     # Convert the genes
     gene_metadata <- gene_metadata[, 1:2]  # Keep first two columns
