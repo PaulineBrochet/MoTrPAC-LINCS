@@ -131,8 +131,7 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
         row <- gsea_gene_enrichment[i, ]
         condition1 <- row$Condition1
         condition2 <- row$Condition2
-        print(row)
-        genes <- strsplit(row$Common.Genes, ',')[[1]]
+        genes <- strsplit(row$Common_Genes, ',')[[1]]
 
         lincs_expr <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$Sample[lincs_metadata$Test == condition1]]
         motrpac_expr <- motrpac_total_expression[genes, colnames(motrpac_total_expression) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2]]
