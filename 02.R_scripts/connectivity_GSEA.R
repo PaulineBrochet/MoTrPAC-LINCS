@@ -141,8 +141,12 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
         
         matrix1 <- lincs_cor
         matrix2 <- motrpac_cor
-        print(sum(is.na(matrix1)))
-        print(sum(is.na(matrix2)))
+        if(sum(is.na(matrix1)) > 0){
+            print(matrix1)
+        }
+        if(sum(is.na(matrix2)) > 0){
+            print(matrix2)
+        }   
         mantel_result <- compute_mantel_test(matrix1, matrix2)
         
         return(data.table(
