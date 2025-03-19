@@ -3,7 +3,7 @@ library(data.table)
 library(dplyr)
 library(pbmcapply)
 
-# Fisher Test for Gene Overlap
+# Fisher Test for Gene Overlap (Per Pathway)
 test_gene_overlap <- function(total_items, list1_size, list2_size, overlap_size) {
     overlap_size <- max(0, min(overlap_size, list1_size, list2_size))
     background <- max(1, total_items - list1_size - list2_size + overlap_size)
@@ -23,7 +23,7 @@ test_gene_overlap <- function(total_items, list1_size, list2_size, overlap_size)
     }
 }
 
-# Function to Perform Gene Overlap Enrichment
+# Function to Perform Gene Overlap Enrichment (Per Pathway)
 gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_table, output_file, num_threads, jaccard_threshold = 0.2, background) {
     # Load data
     gsea1 <- fread(gsea_table_1, header = TRUE)
@@ -34,7 +34,11 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
     significant_pairs <- overlap_data %>%
         filter(Pathway_Fisher_Pval <= 0.05 & Jaccard_Index >= jaccard_threshold)
         
-    # Parallelized computation
+    # Load total background genes
+    total_gene_count <- read.table(background, header = FALSE)
+    total_gene_count <- length(unique(total_gene_count$V1))
+    
+    # Parallelized computation per condition pair
     results_list <- pbmclapply(1:nrow(significant_pairs), function(i) {
         row <- significant_pairs[i, ]
         condition1 <- row$Condition1
@@ -45,7 +49,7 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
         pathway_data_2 <- gsea2 %>% filter(Condition == condition2)
 
         if (nrow(pathway_data_1) == 0 | nrow(pathway_data_2) == 0) {
-            return(NULL)  # Skip this comparison if no pathways remain
+            return(NULL)  # Skip if no pathways remain
         }
 
         common_pathways <- intersect(pathway_data_1$pathway, pathway_data_2$pathway)
@@ -54,49 +58,42 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
             return(NULL)
         }
         
-        # Collect common genes
-        common_genes <- unique(unlist(sapply(common_pathways, function(pathway) {
+        # Iterate over common pathways and compute per-pathway gene overlap
+        pathway_results <- lapply(common_pathways, function(pathway) {
             genes_1 <- unlist(strsplit(pathway_data_1$Leading_Edge_Genes[pathway_data_1$pathway == pathway], ","))
             genes_2 <- unlist(strsplit(pathway_data_2$Leading_Edge_Genes[pathway_data_2$pathway == pathway], ","))
-            intersect(genes_1, genes_2)
-        })))
-        
-        # Gene overlap significance test
-        total_gene_count <- read.table(background, header = FALSE)
-        total_gene_count <- length(unique(total_gene_count$V1))
-        fisher_pval <- test_gene_overlap(
-            total_items = total_gene_count,
-            list1_size = length(unique(unlist(strsplit(paste(pathway_data_1$Leading_Edge_Genes, collapse=","), ",")))),
-            list2_size = length(unique(unlist(strsplit(paste(pathway_data_2$Leading_Edge_Genes, collapse=","), ",")))),
-            overlap_size = length(common_genes)
-        )
-        
-        if (length(common_pathways) > 0) {
+            common_genes <- intersect(genes_1, genes_2)
+            
+            # Fisher test for gene overlap per pathway
+            fisher_pval <- test_gene_overlap(
+                total_items = total_gene_count,
+                list1_size = length(genes_1),
+                list2_size = length(genes_2),
+                overlap_size = length(common_genes)
+            )
+            
             return(data.table(
                 Condition1 = condition1,
                 Condition2 = condition2,
-                Nb_Common_Pathways = length(common_pathways),
-                Gene_Overlap_Pval = fisher_pval,
+                Pathway = pathway,
                 Nb_Common_Genes = length(common_genes),
+                Gene_Overlap_Pval = fisher_pval,
                 Common_Genes = paste(common_genes, collapse = ",")
             ))
+        })
+        
+        # Clean results
+        pathway_results <- Filter(Negate(is.null), pathway_results)
+        if (length(pathway_results) > 0) {
+            return(rbindlist(pathway_results, fill = TRUE))
         } else {
-            return(NULL)  # Prevents invalid entries from being added to results_list
+            return(NULL)
         }
 
     }, mc.cores = num_threads)
+
     # Ensure results_list contains only valid data tables
     results_list <- Filter(Negate(is.null), results_list)
-
-    # Remove any elements that are not data.tables
-    results_list <- lapply(results_list, function(x) {
-        if (is.data.frame(x) || is.data.table(x)) {
-            return(as.data.table(x))  # Ensure it's a data.table
-        } else {
-            return(NULL)  # Remove invalid elements
-        }
-    })
-    results_list <- Filter(Negate(is.null), results_list)  # Final clean-up
 
     # Now safely bind results
     if (length(results_list) > 0) {
