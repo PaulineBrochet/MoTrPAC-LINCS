@@ -2,10 +2,15 @@
 library(data.table)
 library(dplyr)
 library(pbmcapply)
+library(msigdbr)
 
 # Fisher Test for Gene Overlap (Per Pathway)
-test_gene_overlap <- function(total_items, list1_size, list2_size, overlap_size) {
-    overlap_size <- max(0, min(overlap_size, list1_size, list2_size))
+test_gene_overlap <- function(pathway_genes, genes_1, genes_2, common_genes) {
+    total_items <- length(pathway_genes)  # Use pathway-specific gene universe
+    list1_size <- length(genes_1)
+    list2_size <- length(genes_2)
+    overlap_size <- length(common_genes)
+    
     background <- max(1, total_items - list1_size - list2_size + overlap_size)
     
     contingency_table <- matrix(c(
@@ -35,12 +40,29 @@ compute_jaccard_index <- function(set1, set2) {
     }
 }
 
+# Load KEGG and Reactome gene sets
+load_pathway_gene_sets <- function() {
+    gene_sets_kegg <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:KEGG") %>%
+        dplyr::select(gs_name, gene_symbol)
+    
+    gene_sets_reactome <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:REACTOME") %>%
+        dplyr::select(gs_name, gene_symbol)
+
+    gene_sets <- bind_rows(gene_sets_kegg, gene_sets_reactome)
+    
+    # Convert into a named list
+    return(split(gene_sets$gene_symbol, gene_sets$gs_name))
+}
+
 # Function to Perform Gene Overlap Enrichment (Per Pathway)
-gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_table, output_file, num_threads, jaccard_threshold = 0.2, background) {
+gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_table, output_file, num_threads, jaccard_threshold = 0.2) {
     # Load data
     gsea1 <- fread(gsea_table_1, header = TRUE)
     gsea2 <- fread(gsea_table_2, header = TRUE)
     overlap_data <- fread(pathway_overlap_table, header = TRUE)
+
+    # Load pathway-specific gene sets
+    pathway_gene_sets <- load_pathway_gene_sets()
     
     # Check if GSEA results are empty
     if (nrow(gsea1) == 0 | nrow(gsea2) == 0) {
@@ -59,10 +81,6 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
         fwrite(data.table(), output_file, sep = "\t", quote = FALSE, row.names = FALSE)
         return(NULL)
     }
-    
-    # Load total background genes
-    total_gene_count <- read.table(background, header = FALSE)
-    total_gene_count <- length(unique(total_gene_count$V1))
     
     # Parallelized computation per condition pair
     results_list <- pbmclapply(1:nrow(significant_pairs), function(i) {
@@ -95,12 +113,16 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
             genes_2 <- unlist(strsplit(pathway_data_2$Leading_Edge_Genes[pathway_data_2$pathway == pathway], ","))
             common_genes <- intersect(genes_1, genes_2)
             
+            # Get the total number of genes for this pathway
+            pathway_genes <- pathway_gene_sets[[pathway]]
+            if (is.null(pathway_genes)) return(NULL)  # Skip if no pathway gene universe found
+            
             # Compute Fisher test for gene overlap per pathway
             fisher_pval <- test_gene_overlap(
-                total_items = total_gene_count,
-                list1_size = length(genes_1),
-                list2_size = length(genes_2),
-                overlap_size = length(common_genes)
+                pathway_genes = pathway_genes,
+                genes_1 = genes_1,
+                genes_2 = genes_2,
+                common_genes = common_genes
             )
 
             # Compute Jaccard Index for gene overlap per pathway
@@ -144,9 +166,8 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
 gsea_table_1 <- snakemake@input[["lincs_data"]]
 gsea_table_2 <- snakemake@input[["bulk_data"]]
 pathway_overlap_table <- snakemake@input[["comparison"]]
-background <- snakemake@input[["background"]]
 output_file <- snakemake@output[[1]]
 num_threads <- as.integer(snakemake@threads[[1]])  # Ensure thread count is an integer
 
 # **Run the function with parallelization**
-gene_overlap_analysis(gsea_table_1, gsea_table_2, pathway_overlap_table, output_file, num_threads, background = background)
+gene_overlap_analysis(gsea_table_1, gsea_table_2, pathway_overlap_table, output_file, num_threads)
