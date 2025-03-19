@@ -217,6 +217,8 @@ if(data_type != 'MoTrPAC'){
   metadata$Group <- paste(metadata$Group, metadata$Sex, sep = '_')
   #metadata$Covariables <- rep('None', nrow(metadata))
   metadata <- metadata[, c('Sample', 'Sex', 'Group', 'Covariables')]
+  print(head(metadata))
+  print(unique(metadata$Group))
 }
 
 ### Put human orthologous genes
