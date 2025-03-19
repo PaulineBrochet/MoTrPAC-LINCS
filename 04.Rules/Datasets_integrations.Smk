@@ -235,7 +235,7 @@ rule run_WGCNA_motrpac:
         module_wilcoxon_results="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{motrpac_raw}_module_wilcoxon_results.tsv",
         module_connectivity="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{motrpac_raw}_module_connectivity.tsv",
         eigengene_values="/home/rstudio/02.Results/04.Co_expression_analysis/01.WGCNA_files/MoTrPAC_{motrpac_raw}_eigengene_values.tsv"
-    threads: 4
+    threads: 8
     params:
         function_name="perform_wgcna_analysis",
         dataset_type="MoTrPAC",
