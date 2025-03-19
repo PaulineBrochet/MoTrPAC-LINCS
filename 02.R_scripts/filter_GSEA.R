@@ -34,6 +34,8 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
     significant_pairs <- overlap_data %>%
         filter(Pathway_Fisher_Pval <= 0.05 & Jaccard_Index >= jaccard_threshold)
     
+    print(significant_pairs)
+    
     # Parallelized computation
     results_list <- pbmclapply(1:nrow(significant_pairs), function(i) {
         row <- significant_pairs[i, ]
