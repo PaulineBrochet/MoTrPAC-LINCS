@@ -5,6 +5,9 @@ library(msigdbr)
 library(dplyr)
 library(pbmcapply)  # For parallel processing
 
+# Set the threshold for common pathways (e.g., 50%)
+common_pathway_threshold <- 0.50
+
 # Function to perform Fisher’s Exact Test for Overlap Significance
 test_overlap_significance <- function(total_items, list1_size, list2_size, overlap_size) {
     overlap_size <- max(0, min(overlap_size, list1_size, list2_size))
@@ -37,6 +40,29 @@ compute_jaccard_index <- function(set1, set2) {
     }
 }
 
+# Function to identify and filter common pathways in LINCS
+filter_common_pathways <- function(gsea_lincs, threshold) {
+    pathway_counts <- gsea_lincs %>%
+        group_by(pathway) %>%
+        summarise(occurrences = n(), .groups = "drop")
+
+    total_conditions <- length(unique(gsea_lincs$Condition))
+    
+    # Compute the percentage of conditions where each pathway is enriched
+    pathway_counts <- pathway_counts %>%
+        mutate(percent_conditions = occurrences / total_conditions)
+
+    # Identify pathways enriched in more than `threshold`% of LINCS conditions
+    common_pathways <- pathway_counts %>%
+        filter(percent_conditions > threshold) %>%
+        pull(pathway)
+
+    # Filter out these pathways from the LINCS dataset
+    gsea_lincs <- gsea_lincs %>% filter(!(pathway %in% common_pathways))
+
+    return(list(filtered_data = gsea_lincs, removed_pathways = common_pathways))
+}
+
 # Function to Compare Two GSEA Results in Parallel (Fisher + Jaccard)
 compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts, total_pathway_count, output_file, num_threads) {
     # Read in GSEA results
@@ -51,6 +77,10 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
     # Filter for significantly enriched pathways (padj ≤ 0.05)
     gsea1 <- gsea1 %>% filter(padj <= 0.05)
     gsea2 <- gsea2 %>% filter(padj <= 0.05)
+
+    # **Apply common pathway filtering to LINCS dataset**
+    filtered_lincs <- filter_common_pathways(gsea1, common_pathway_threshold)
+    gsea1 <- filtered_lincs$filtered_data
 
     # **Parallelized Loop Over Condition Pairs**
     results_list <- pbmclapply(unique(gsea1$Condition), function(condition1) {
