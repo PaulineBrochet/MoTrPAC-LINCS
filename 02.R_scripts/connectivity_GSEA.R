@@ -142,6 +142,11 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
         matrix1 <- lincs_cor
         matrix2 <- motrpac_cor
 
+        print(head(matrix1))
+        print(dim(matrix1))
+        print(head(matrix2))
+        print(dim(matrix2))
+
         mantel_result <- compute_mantel_test(matrix1, matrix2)
         
         return(data.table(
