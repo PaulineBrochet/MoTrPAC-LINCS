@@ -189,10 +189,10 @@ tissue <- snakemake@params[["tissue"]]
 num_threads <- as.integer(snakemake@threads[[1]])
 
 # Load the files
-print(head(gsea_gene_enrichment))
 lincs_metadata <- process_lincs_metadata(lincs_sample_metadata, cell_line)
-print(head(lincs_metadata))
+print(length(intersect(lincs_metadata$Test, gsea_gene_enrichment$Condition1)))
 lincs_metadata <- lincs_metadata[lincs_metadata$Test %in% gsea_gene_enrichment$Condition1, ]
+print(head(lincs_metadata))
 lincs_total_expression <- process_lincs_expression_data(lincs_expr_data, lincs_metadata, lincs_genes_metadata, gsea_gene_enrichment)
 
 motrpac_datas <- process_motrpac_datas(tissue)
