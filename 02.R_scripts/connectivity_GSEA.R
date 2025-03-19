@@ -136,6 +136,9 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
         lincs_expr <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1]]
         motrpac_expr <- motrpac_total_expression[genes, colnames(motrpac_total_expression) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2]]
         
+        print(head(lincs_expr))
+        print(head(motrpac_expr))
+
         lincs_cor <- compute_correlation_matrix(lincs_expr)
         motrpac_cor <- compute_correlation_matrix(motrpac_expr)
         
