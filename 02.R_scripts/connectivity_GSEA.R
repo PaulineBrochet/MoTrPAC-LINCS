@@ -62,7 +62,7 @@ process_lincs_expression_data <- function(lincs_expr_data, lincs_sample_metadata
     rownames(expr_lincs) <- expr_lincs$Gene_ID
     expr_lincs$Gene_ID <- NULL
 
-    return(data)
+    return(expr_lincs)
 }
 
 
@@ -133,8 +133,6 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
         condition2 <- row$Condition2
         genes <- strsplit(row$Common_Genes, ',')[[1]]
 
-        print(head(lincs_total_expression))
-        print(head(lincs_metadata))
         lincs_expr <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1]]
         motrpac_expr <- motrpac_total_expression[genes, colnames(motrpac_total_expression) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2]]
         
@@ -198,8 +196,6 @@ lincs_total_expression <- process_lincs_expression_data(lincs_expr_data, lincs_m
 motrpac_datas <- process_motrpac_datas(tissue)
 motrpac_total_expression <- motrpac_datas$expr
 motrpac_metadata <- motrpac_datas$metadata
-
-print(head(lincs_total_expression))
 
 # **Run the function**
 gene_correlation_analysis(lincs_total_expression, lincs_metadata, motrpac_total_expression, motrpac_metadata, gsea_gene_enrichment, output_file, num_threads)
