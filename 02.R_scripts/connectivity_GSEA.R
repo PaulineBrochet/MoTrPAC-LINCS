@@ -49,6 +49,7 @@ process_lincs_expression_data <- function(lincs_expr_data, lincs_sample_metadata
     # Remove old column and rename new one
     expr_lincs$Gene_ID <- NULL
     colnames(expr_lincs)[colnames(expr_lincs) == 'gene_symbol'] <- 'Gene_ID'
+    expr_lincs <- expr_lincs[!is.na(expr_lincs$Gene_ID),]
 
    if (any(duplicated(expr_lincs$Gene_ID))) {
         expr_lincs <- setDT(expr_lincs)
@@ -90,6 +91,7 @@ process_motrpac_datas <- function(tissue){
     # **Fix misplaced `data`**
     data$Gene_ID <- NULL
     colnames(data)[colnames(data) == 'HUMAN_ORTHOLOG_SYMBOL'] <- 'Gene_ID'
+    data <- data[!is.na(data$Gene_ID),]
 
     # Remove duplicates
     if (any(duplicated(data$Gene_ID))) {
