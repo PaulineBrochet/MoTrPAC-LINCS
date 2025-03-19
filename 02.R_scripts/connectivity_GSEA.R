@@ -34,9 +34,7 @@ process_lincs_expression_data <- function(lincs_expr_data, lincs_sample_metadata
     expr_lincs <- data.frame(fread(lincs_expr_data, sep = ',', header = TRUE, check.names=FALSE), check.names=FALSE)
     gene_metadata <- read.table(lincs_genes_metadata, sep = '\t', header = TRUE)
     expr_lincs <- expr_lincs[, colnames(expr_lincs) %in% c('rid', lincs_sample_metadata$sample_id)]
-    if(tissue == 'LUNG' & cell_line == 'H1563'){
-    print(head(expr_lincs))
-    }   
+    
     # Convert the genes
     gene_metadata <- gene_metadata[, 1:2]  # Keep first two columns
     colnames(gene_metadata)[1] <- 'Gene_ID'
@@ -182,6 +180,11 @@ gsea_gene_enrichment <- read.table(gsea_gene_enrichment_file, sep = '\t', header
 gsea_gene_enrichment$Gene_Overlap_Padj <- p.adjust(gsea_gene_enrichment$Gene_Overlap_Pval, method = 'BH')
 gsea_gene_enrichment <- gsea_gene_enrichment[which(gsea_gene_enrichment$Gene_Overlap_Padj <= 0.05),]
 
+if(nrow(gsea_gene_enrichment) == 0){
+  fwrite(data.table(), output_file, sep = "\t", quote = FALSE, row.names = FALSE)
+  quit(save = "no")  # Exit the script safely
+}
+
 ### Prepare LINCS data
 lincs_expr_data <- snakemake@input[["lincs_expression"]]
 lincs_sample_metadata <- snakemake@input[["lincs_metadata"]]
@@ -197,14 +200,8 @@ num_threads <- as.integer(snakemake@threads[[1]])
 # Load the files
 lincs_metadata <- process_lincs_metadata(lincs_sample_metadata, cell_line)
 lincs_metadata <- lincs_metadata[lincs_metadata$Test %in% gsea_gene_enrichment$Condition1, ]
-if(tissue == 'LUNG' & cell_line == 'H1563'){
-    print(gsea_gene_enrichment$Condition1)
-    print(head(lincs_metadata))
-}
 lincs_total_expression <- process_lincs_expression_data(lincs_expr_data, lincs_metadata, lincs_genes_metadata, gsea_gene_enrichment)
-if(tissue == 'LUNG' & cell_line == 'H1563'){
-    print(head(lincs_total_expression))
-}
+
 
 motrpac_datas <- process_motrpac_datas(tissue)
 motrpac_total_expression <- motrpac_datas$expr
