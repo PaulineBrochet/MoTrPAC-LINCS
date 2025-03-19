@@ -238,9 +238,7 @@ rule correlation_genes_gsea_motrpac:
     params:
         cell_line = "{lincs_raw}",
         tissue = "{motrpac_raw}"
-
-
-        function_name="gene_overlap_analysis"
+        function_name="gene_correlation_analysis"
     script:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/filter_GSEA.R"
 
