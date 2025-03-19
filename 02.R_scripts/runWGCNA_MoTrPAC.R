@@ -354,6 +354,7 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         }
         gene_metadata <- data.frame(fread(gene_metadata_file, sep = '\t', header = TRUE))
         gene_list <- unique(c(gene_list, gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']))
+        print(length(gene_list))
         norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
         norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
       # Handle duplicated genes
