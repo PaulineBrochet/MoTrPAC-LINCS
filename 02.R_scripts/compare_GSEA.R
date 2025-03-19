@@ -38,7 +38,7 @@ compute_jaccard_index <- function(set1, set2) {
 }
 
 # Function to Compare Two GSEA Results in Parallel (Fisher + Jaccard)
-compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts, total_pathway_count, output_file, num_threads, jaccard_threshold = 0.3) {
+compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts, total_pathway_count, output_file, num_threads) {
     # Read in GSEA results
     gsea1 <- fread(gsea_table_1, header = TRUE)
     gsea2 <- fread(gsea_table_2, header = TRUE)
@@ -59,32 +59,38 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                 pathway_data_1 <- gsea1 %>% filter(Condition == condition1)
                 pathway_data_2 <- gsea2 %>% filter(Condition == condition2)
 
-                common_pathways <- intersect(pathway_data_1$pathway, pathway_data_2$pathway)
+                pathways_lincs <- pathway_data_1$pathway
+                pathways_motrpac <- pathway_data_2$pathway
 
-                if (length(common_pathways) == 0) {
+                common_pathways <- intersect(pathways_lincs, pathways_motrpac)
+
+                # Count total and shared pathways
+                nb_pathways_lincs <- length(pathways_lincs)
+                nb_pathways_motrpac <- length(pathways_motrpac)
+                nb_shared_pathways <- length(common_pathways)
+
+                if (nb_shared_pathways == 0) {
                     return(NULL)  # Skip if no common pathways
                 }
 
                 # Compute Fisher’s test for pathway overlap
                 pathway_fisher_pval <- test_overlap_significance(
                     total_items = total_pathway_count,
-                    list1_size = nrow(pathway_data_1),
-                    list2_size = nrow(pathway_data_2),
-                    overlap_size = length(common_pathways)
+                    list1_size = nb_pathways_lincs,
+                    list2_size = nb_pathways_motrpac,
+                    overlap_size = nb_shared_pathways
                 )
 
                 # Compute Jaccard Index for pathway overlap
-                jaccard_score <- compute_jaccard_index(pathway_data_1$pathway, pathway_data_2$pathway)
-
-                # **Filter based on Jaccard Index threshold**
-                if (jaccard_score < jaccard_threshold) {
-                    return(NULL)  # Skip if Jaccard is too low
-                }
+                jaccard_score <- compute_jaccard_index(pathways_lincs, pathways_motrpac)
 
                 return(data.table(
                     Condition1 = condition1,
                     Condition2 = condition2,
                     Pathway_Fisher_Pval = pathway_fisher_pval,
+                    Nb_Pathways_LINCS = nb_pathways_lincs,
+                    Nb_Pathways_MoTrPAC = nb_pathways_motrpac,
+                    Nb_Shared_Pathways = nb_shared_pathways,
                     Jaccard_Index = jaccard_score
                 ))
             })
@@ -110,7 +116,6 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
 
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
-
 
 # **Run Snakemake Input Parameters**
 gsea_table_1 <- snakemake@input[["lincs_data"]]
