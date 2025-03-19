@@ -240,7 +240,7 @@ rule correlation_genes_gsea_motrpac:
         tissue = "{motrpac_raw}",
         function_name="gene_correlation_analysis"
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/filter_GSEA.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/connectivity_GSEA.R"
 
 
 
