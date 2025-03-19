@@ -135,28 +135,29 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
         lincs_expr <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1]]
         motrpac_expr <- motrpac_total_expression[genes, colnames(motrpac_total_expression) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2]]
 
-
-        lincs_cor <- compute_correlation_matrix(t(lincs_expr))
-        motrpac_cor <- compute_correlation_matrix(t(motrpac_expr))
-        
-        matrix1 <- lincs_cor
-        matrix2 <- motrpac_cor
-        if(sum(is.na(matrix1)) > 0){
-            print(matrix1)
-            print(lincs_expr)
+        if(ncol(lincs_expr) > 2 & ncol(motrpac_expr) > 2){
+            lincs_cor <- compute_correlation_matrix(t(lincs_expr))
+            motrpac_cor <- compute_correlation_matrix(t(motrpac_expr))
+            
+            matrix1 <- lincs_cor
+            matrix2 <- motrpac_cor
+    
+            mantel_result <- compute_mantel_test(matrix1, matrix2)
+            
+            return(data.table(
+                Condition1 = condition1,
+                Condition2 = condition2,
+                Mantel_R = mantel_result$mantel_r,
+                Mantel_Pval = mantel_result$mantel_p
+            ))
+        } else{
+            return(data.table(
+                Condition1 = condition1,
+                Condition2 = condition2,
+                Mantel_R =NA,
+                Mantel_Pval = NA
+            ))
         }
-        if(sum(is.na(matrix2)) > 0){
-            print(matrix2)
-            print(motrpac_expr)
-        }   
-        mantel_result <- compute_mantel_test(matrix1, matrix2)
-        
-        return(data.table(
-            Condition1 = condition1,
-            Condition2 = condition2,
-            Mantel_R = mantel_result$mantel_r,
-            Mantel_Pval = mantel_result$mantel_p
-        ))
     }, mc.cores = num_threads)
 
     results_list <- Filter(Negate(is.null), results_list)
