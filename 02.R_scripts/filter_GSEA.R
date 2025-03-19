@@ -75,14 +75,10 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
             return(data.table(
                 Condition1 = condition1,
                 Condition2 = condition2,
-                Pathway_Fisher_Pval = fisher_pval,  # Pathway Fisher Test P-value
-                Nb_Pathways_LINCS = length(unique(pathway_data_1$pathway)),  # Total pathways in LINCS
-                Nb_Pathways_MoTrPAC = length(unique(pathway_data_2$pathway)),  # Total pathways in MoTrPAC
-                Nb_Shared_Pathways = length(common_pathways),  # Number of shared pathways
-                Jaccard_Index = compute_jaccard_index(pathway_data_1$pathway, pathway_data_2$pathway), # Jaccard Score
-                Gene_Overlap_Pval = fisher_pval,  # Fisher test for gene overlap
+                Nb_Common_Pathways = length(common_pathways),
+                Gene_Overlap_Pval = fisher_pval,
                 Nb_Common_Genes = length(common_genes),
-                Common_Genes = ifelse(length(common_genes) > 0, paste(common_genes, collapse = ","), NA)  # Handle empty gene list
+                Common_Genes = paste(common_genes, collapse = ",")
             ))
         } else {
             return(NULL)  # Prevents invalid entries from being added to results_list
