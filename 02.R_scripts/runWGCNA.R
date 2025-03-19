@@ -66,22 +66,19 @@ test_modules <- function(norm_data, metadata, module_colors) {
         mutate(module = gsub("ME", "", module)) %>%
         filter(module != "grey")
 
-    # Perform Wilcoxon tests per (Group, Sex, Covariables)
+     # **New: Perform Wilcoxon tests by comparing Control vs Each Unique (Group, Sex, Covariables) Combination**
     module_stats <- mME %>%
         group_by(module, Group, Sex, Covariables) %>%
         summarise(
-            sample_counts = n(),
+            sample_counts = n(),  # Count samples per group
 
             wilcoxon_p_value = tryCatch({
-                control_values <- mME %>%
-                    filter(Group == "control", module == unique(module)) %>%
-                    pull(eigengene_value)
-
-                test_values <- mME %>%
-                    filter(Group == unique(Group), Sex == unique(Sex), Covariables == unique(Covariables), module == unique(module)) %>%
-                    pull(eigengene_value)
+                # Ensure enough samples exist in both groups
+                control_values <- mME$eigengene_value[mME$Group %in% c('control', 'control_male', 'control_female')]
+                test_values <- mME$eigengene_value[mME$Group == Group[1] & mME$Sex == Sex[1] & mME$Covariables == Covariables[1]]
 
                 if (length(control_values) > 1 && length(test_values) > 1) {
+                    # print(paste("Running Wilcoxon for:", unique(module), "| Compared to Control"))  # Debugging
                     test <- wilcox.test(control_values, test_values)
                     test$p.value
                 } else {
@@ -99,8 +96,9 @@ test_modules <- function(norm_data, metadata, module_colors) {
             .groups = "drop"
         )
 
-    # Adjust Wilcoxon p-values for multiple comparisons
+    # Adjust p-values for multiple comparisons
     module_stats$adj_p_value <- p.adjust(module_stats$wilcoxon_p_value, method = "BH")
+
 
     # Compute ANOVA p-value across all conditions for each module
     anova_results <- mME %>%
