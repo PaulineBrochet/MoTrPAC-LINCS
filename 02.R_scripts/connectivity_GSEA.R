@@ -132,41 +132,76 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
         condition1 <- row$Condition1
         condition2 <- row$Condition2
         genes <- strsplit(row$Common_Genes, ',')[[1]]
-        lincs_expr <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1]]
-        motrpac_expr <- motrpac_total_expression[genes, colnames(motrpac_total_expression) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2]]
 
-        if(ncol(lincs_expr) > 2 & ncol(motrpac_expr) > 2){
-            lincs_cor <- compute_correlation_matrix(t(lincs_expr))
-            motrpac_cor <- compute_correlation_matrix(t(motrpac_expr))
-            
-            matrix1 <- lincs_cor
-            matrix2 <- motrpac_cor
-    
-            mantel_result <- compute_mantel_test(matrix1, matrix2)
-            
+        # Extract gene expression data
+        lincs_expr <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1], drop = FALSE]
+        motrpac_expr <- motrpac_total_expression[genes, colnames(motrpac_total_expression) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2], drop = FALSE]
+
+        # Debugging: Check if gene expression data is empty
+        if (nrow(lincs_expr) == 0 | nrow(motrpac_expr) == 0) {
+            message(sprintf("⚠️ Skipping Condition Pair (%s vs %s): No gene expression data available.", condition1, condition2))
             return(data.table(
                 Condition1 = condition1,
                 Condition2 = condition2,
-                Mantel_R = mantel_result$mantel_r,
-                Mantel_Pval = mantel_result$mantel_p
-            ))
-        } else{
-            return(data.table(
-                Condition1 = condition1,
-                Condition2 = condition2,
-                Mantel_R =NA,
+                Mantel_R = NA,
                 Mantel_Pval = NA
             ))
         }
+
+        # Ensure at least 3 samples for correlation
+        if (ncol(lincs_expr) < 3 | ncol(motrpac_expr) < 3) {
+            message(sprintf("⚠️ Skipping Condition Pair (%s vs %s): Not enough samples (Lincs: %d, MoTrPAC: %d).",
+                            condition1, condition2, ncol(lincs_expr), ncol(motrpac_expr)))
+            return(data.table(
+                Condition1 = condition1,
+                Condition2 = condition2,
+                Mantel_R = NA,
+                Mantel_Pval = NA
+            ))
+        }
+
+        # Compute correlation matrices
+        lincs_cor <- compute_correlation_matrix(t(lincs_expr))
+        motrpac_cor <- compute_correlation_matrix(t(motrpac_expr))
+
+        # Ensure valid correlation matrices
+        if (is.null(lincs_cor) | is.null(motrpac_cor)) {
+            message(sprintf("⚠️ Skipping Condition Pair (%s vs %s): Invalid correlation matrix.", condition1, condition2))
+            return(data.table(
+                Condition1 = condition1,
+                Condition2 = condition2,
+                Mantel_R = NA,
+                Mantel_Pval = NA
+            ))
+        }
+
+        # Perform Mantel test
+        mantel_result <- compute_mantel_test(lincs_cor, motrpac_cor)
+
+        return(data.table(
+            Condition1 = condition1,
+            Condition2 = condition2,
+            Mantel_R = mantel_result$mantel_r,
+            Mantel_Pval = mantel_result$mantel_p
+        ))
     }, mc.cores = num_threads)
 
+    # Ensure results_list only contains valid `data.table` objects
     results_list <- Filter(Negate(is.null), results_list)
+
+    # Convert results to `data.table`
     if (length(results_list) > 0) {
         results_df <- rbindlist(results_list, fill = TRUE)
     } else {
-        results_df <- data.table()
+        results_df <- data.table(
+            Condition1 = character(),
+            Condition2 = character(),
+            Mantel_R = numeric(),
+            Mantel_Pval = numeric()
+        )
     }
 
+    # Write results
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
 
