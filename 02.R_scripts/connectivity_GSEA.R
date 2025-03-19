@@ -1,7 +1,6 @@
 # Load required libraries
 library(data.table)
 library(dplyr)
-library(vegan)  # For Mantel test
 library(pbmcapply)
 library(MotrpacRatTraining6moData)
 library(MotrpacRatTraining6mo)
@@ -127,20 +126,21 @@ compute_spearman_correlation <- function(expr1, expr2) {
     return(list(cor = cor_test$estimate, pval = cor_test$p.value))
 }
 
-# Function to perform correlation analysis
-gene_expression_correlation <- function(lincs_total_expression, lincs_metadata, motrpac_expr, motrpac_metadata, gsea_gene_enrichment, output_file, num_threads) {
+# Function to perform correlation analysis **per pathway**
+gene_expression_correlation <- function(lincs_expr, motrpac_expr, gsea_gene_enrichment, output_file, num_threads) {
     results_list <- pbmclapply(1:nrow(gsea_gene_enrichment), function(i) {
         row <- gsea_gene_enrichment[i, ]
         condition1 <- row$Condition1
         condition2 <- row$Condition2
+        pathway <- row$Pathway  # Include pathway
         genes <- strsplit(row$Common_Genes, ',')[[1]]
         
         # Subset expression data
-        lincs_filtered <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1], drop = FALSE]
-        motrpac_filtered <- motrpac_expr[genes, colnames(motrpac_expr) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2], drop = FALSE]
+        lincs_filtered <- lincs_expr[genes, colnames(lincs_expr) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1]]
+        motrpac_filtered <- motrpac_expr[genes, colnames(motrpac_expr) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2]]
 
         if (nrow(lincs_filtered) == 0 | nrow(motrpac_filtered) == 0) {
-            return(data.table(Condition1 = condition1, Condition2 = condition2, Spearman_Cor = NA, Spearman_Pval = NA))
+            return(data.table(Condition1 = condition1, Condition2 = condition2, Pathway = pathway, Spearman_Cor = NA, Spearman_Pval = NA))
         }
 
         cor_result <- compute_spearman_correlation(lincs_filtered, motrpac_filtered)
@@ -148,6 +148,7 @@ gene_expression_correlation <- function(lincs_total_expression, lincs_metadata, 
         return(data.table(
             Condition1 = condition1,
             Condition2 = condition2,
+            Pathway = pathway,  # Add pathway column
             Spearman_Cor = cor_result$cor,
             Spearman_Pval = cor_result$pval
         ))
@@ -164,7 +165,6 @@ gene_expression_correlation <- function(lincs_total_expression, lincs_metadata, 
 
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
-
 
 ### Prepare previous tests data
 output_file <- snakemake@output[[1]]
