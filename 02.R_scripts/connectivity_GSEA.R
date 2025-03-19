@@ -49,6 +49,8 @@ process_lincs_expression_data <- function(lincs_expr_data, lincs_sample_metadata
     # Remove old column and rename new one
     expr_lincs$Gene_ID <- NULL
     colnames(expr_lincs)[colnames(expr_lincs) == 'gene_symbol'] <- 'Gene_ID'
+    print(head(expr_lincs[,1:5]))
+    print(unique(expr_lincs$Gene_ID))
     expr_lincs <- expr_lincs[!is.na(expr_lincs$Gene_ID),]
 
    if (any(duplicated(expr_lincs$Gene_ID))) {
