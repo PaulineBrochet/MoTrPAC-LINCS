@@ -189,6 +189,36 @@ rule compare_gsea_motrpac:
         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/compare_GSEA.R"
 
 
+rule filter_gsea_controls:
+    input:
+        lincs_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs_raw}_gsea_results.txt",
+        bulk_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/GSE144219_{ctrl_raw}_gsea_results.txt",
+        comparison="/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{lincs_raw}_GSE144219_{ctrl_raw}.txt",
+        background="/home/rstudio/02.Results/03.Biological_processes/Common_Genes_MoTrPAC.txt"
+    output:
+        "/home/rstudio/02.Results/03.Biological_processes/03.Biological_process_filter/LINCS_{lincs_raw}_GSE144219_{ctrl_raw}.txt"
+    threads: 8
+    params:
+        function_name="gene_overlap_analysis"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/filter_GSEA.R"
+
+rule filter_gsea_motrpac:
+    input:
+        lincs_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs_raw}_gsea_results.txt",
+        bulk_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/MoTrPAC_{motrpac_raw}_gsea_results.txt",
+        comparison="/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt",
+        background="/home/rstudio/02.Results/03.Biological_processes/Common_Genes_MoTrPAC.txt"
+    output:
+        "/home/rstudio/02.Results/03.Biological_processes/03.Biological_process_filter/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt"
+    threads: 8
+    params:
+        function_name="gene_overlap_analysis"
+    script:
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/filter_GSEA.R"
+
+
+
 # Step 4 : Perform WGCNA analysis
 # Run WGCNA per dataset
 rule run_WGCNA_lincs:
