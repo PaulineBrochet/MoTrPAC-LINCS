@@ -33,31 +33,22 @@ process_lincs_metadata <- function(metadata_file, cell_line) {
 process_lincs_expression_data <- function(lincs_expr_data, lincs_sample_metadata, lincs_genes_metadata, gsea_gene_enrichment){
     # Filter the samples
     expr_lincs <- data.frame(fread(lincs_expr_data, sep = ',', header = TRUE, check.names=FALSE), check.names=FALSE)
-    print(head(expr_lincs[,1:5]))
     gene_metadata <- read.table(lincs_genes_metadata, sep = '\t', header = TRUE)
-    print(head(gene_metadata))
-    expr_lincs <- expr_lincs[, colnames(expr_lincs) %in% lincs_sample_metadata$sample_id]
-    print(head(expr_lincs[,1:5]))
+    expr_lincs <- expr_lincs[, colnames(expr_lincs) %in% c('rid', lincs_sample_metadata$sample_id)]
     # Convert the genes
     gene_metadata <- gene_metadata[, 1:2]  # Keep first two columns
     colnames(gene_metadata)[1] <- 'Gene_ID'
-    print(head(gene_metadata))
     colnames(expr_lincs)[1] <- 'Gene_ID'
-    print(head(expr_lincs[,1:5]))
     # Ensure Gene_ID is character type
     gene_metadata$Gene_ID <- as.character(gene_metadata$Gene_ID)
-    print(head(expr_lincs[,1:5]))
     expr_lincs$Gene_ID <- as.character(expr_lincs$Gene_ID)
 
     # Join data
     expr_lincs <- left_join(expr_lincs, gene_metadata, by = "Gene_ID")
-    print(head(expr_lincs[,1:5]))
 
     # Remove old column and rename new one
     expr_lincs$Gene_ID <- NULL
     colnames(expr_lincs)[colnames(expr_lincs) == 'gene_symbol'] <- 'Gene_ID'
-    print(head(expr_lincs[,1:5]))
-    print(unique(expr_lincs$Gene_ID))
     expr_lincs <- expr_lincs[!is.na(expr_lincs$Gene_ID),]
 
    if (any(duplicated(expr_lincs$Gene_ID))) {
@@ -141,12 +132,9 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
         condition1 <- row$Condition1
         condition2 <- row$Condition2
         genes <- strsplit(row$Common_Genes, ',')[[1]]
-        print(head(lincs_total_expression[,1:5]))
         lincs_expr <- lincs_total_expression[genes, colnames(lincs_total_expression) %in% lincs_metadata$sample_id[lincs_metadata$Test == condition1]]
         motrpac_expr <- motrpac_total_expression[genes, colnames(motrpac_total_expression) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2]]
-        
-        print(head(lincs_expr))
-        print(head(motrpac_expr))
+
 
         lincs_cor <- compute_correlation_matrix(lincs_expr)
         motrpac_cor <- compute_correlation_matrix(motrpac_expr)
@@ -208,8 +196,6 @@ lincs_total_expression <- process_lincs_expression_data(lincs_expr_data, lincs_m
 motrpac_datas <- process_motrpac_datas(tissue)
 motrpac_total_expression <- motrpac_datas$expr
 motrpac_metadata <- motrpac_datas$metadata
-
-print(dim(lincs_total_expression))
 
 # **Run the function**
 gene_correlation_analysis(lincs_total_expression, lincs_metadata, motrpac_total_expression, motrpac_metadata, gsea_gene_enrichment, output_file, num_threads)
