@@ -23,6 +23,11 @@ select_power <- function(data, threshold = 0.85, powers = 1:20) {
     } else {
         selected_power <- fit_indices$Power[which.max(fit_indices[, "SFT.R.sq"])]
         message("No power reached the threshold. Using the best available power: ", selected_power)
+        
+        if (selected_power < 6) {  # Ensure power is reasonable
+            selected_power <- 6
+            message("Using default fallback power = 6")
+        }
     }
     return(selected_power)
 }
@@ -43,11 +48,14 @@ compute_wgcna <- function(data, power, n_cores = num_threads, mergeCutHeight = 0
     return(net)
 }
 
-# Function to compute module-trait associations with Wilcoxon test
+library(dplyr)
+library(tidyr)
+
+# Function to compute module-trait associations with Wilcoxon and ANOVA
 test_modules <- function(norm_data, metadata, module_colors) {
     MEs <- moduleEigengenes(norm_data, module_colors)$eigengenes
     MEs <- orderMEs(MEs)
-    MEs$Sample <- as.character(rownames(MEs))  # Ensure Sample is character
+    MEs$Sample <- as.character(rownames(MEs))
 
     # Merge with metadata
     MEs <- left_join(MEs, metadata, by = "Sample")
@@ -56,32 +64,24 @@ test_modules <- function(norm_data, metadata, module_colors) {
     mME <- MEs %>%
         pivot_longer(cols = starts_with("ME"), names_to = "module", values_to = "eigengene_value") %>%
         mutate(module = gsub("ME", "", module)) %>%
-        filter(module != "grey")  # Exclude grey module
+        filter(module != "grey")
 
-    # Replace 'None' values with 'No_specific_value' in Group, Sex, and Covariables
-    mME <- mME %>%
-        mutate(
-            Group = factor(ifelse(Group == "None", "No_specific_value", Group)),
-            Sex = factor(ifelse(Sex == "None", "No_specific_value", Sex)),
-            Covariables = factor(ifelse(Covariables == "None", "No_specific_value", Covariables))
-        )
-
-    # print("Checking unique values in Group, Sex, and Covariables (after replacement):")
-    # print(unique(mME[, c("Group", "Sex", "Covariables")]))
-
-    # **New: Perform Wilcoxon tests by comparing Control vs Each Unique (Group, Sex, Covariables) Combination**
+    # Perform Wilcoxon tests per (Group, Sex, Covariables)
     module_stats <- mME %>%
         group_by(module, Group, Sex, Covariables) %>%
         summarise(
-            sample_counts = n(),  # Count samples per group
+            sample_counts = n(),
 
             wilcoxon_p_value = tryCatch({
-                # Ensure enough samples exist in both groups
-                control_values <- mME$eigengene_value[mME$Group %in% c('control', 'control_male', 'control_female')]
-                test_values <- mME$eigengene_value[mME$Group == Group[1] & mME$Sex == Sex[1] & mME$Covariables == Covariables[1]]
+                control_values <- mME %>%
+                    filter(Group == "control", module == unique(module)) %>%
+                    pull(eigengene_value)
+
+                test_values <- mME %>%
+                    filter(Group == unique(Group), Sex == unique(Sex), Covariables == unique(Covariables), module == unique(module)) %>%
+                    pull(eigengene_value)
 
                 if (length(control_values) > 1 && length(test_values) > 1) {
-                    # print(paste("Running Wilcoxon for:", unique(module), "| Compared to Control"))  # Debugging
                     test <- wilcox.test(control_values, test_values)
                     test$p.value
                 } else {
@@ -99,9 +99,24 @@ test_modules <- function(norm_data, metadata, module_colors) {
             .groups = "drop"
         )
 
-    # Adjust p-values for multiple comparisons
+    # Adjust Wilcoxon p-values for multiple comparisons
     module_stats$adj_p_value <- p.adjust(module_stats$wilcoxon_p_value, method = "BH")
-    # Ensure genes are correctly assigned to modules
+
+    # Compute ANOVA p-value across all conditions for each module
+    anova_results <- mME %>%
+        group_by(module) %>%
+        summarise(
+            anova_p_value = tryCatch({
+                aov_fit <- aov(eigengene_value ~ Group, data = .)
+                summary(aov_fit)[[1]][["Pr(>F)"]][1]  # Extract p-value
+            }, error = function(e) NA),
+            .groups = "drop"
+        )
+
+    # Adjust ANOVA p-values for multiple comparisons
+    anova_results$adj_anova_p_value <- p.adjust(anova_results$anova_p_value, method = "BH")
+
+    # Assign genes to modules
     gene_to_module <- data.frame(
         GeneID = colnames(norm_data), 
         module = module_colors[colnames(norm_data)]
@@ -111,26 +126,28 @@ test_modules <- function(norm_data, metadata, module_colors) {
         group_by(module) %>%
         summarise(Gene_List = paste(GeneID, collapse = ","), .groups = "drop")
 
-    # Merge module statistics with gene lists
-    final_results <- left_join(module_stats, gene_lists, by = "module")
+    # Merge module statistics with gene lists and ANOVA results
+    final_results <- left_join(module_stats, gene_lists, by = "module") %>%
+        left_join(anova_results, by = "module")
 
     return(final_results)
 }
 
 
 
+
 # Function to compute gene connectivity scores (kIN)
 compute_connectivity <- function(norm_data, module_colors, power) {
     adj_matrix <- adjacency(norm_data, power = power, type = "signed")
-    TOM <- TOMsimilarity(adj_matrix)
+    TOM <- TOMsimilarity(adj_matrix, TOMType = "signed")  # Explicitly set TOMType
     connectivity <- intramodularConnectivity(TOM, module_colors)
 
     connectivity_df <- data.frame(
-        GeneID = colnames(norm_data),  # Ensure GeneID is retained
+        GeneID = colnames(norm_data),
         Module = module_colors[colnames(norm_data)],
         kIN = connectivity$kWithin
     ) %>%
-    arrange(Module, desc(kIN))  # Sort by module & connectivity
+    arrange(Module, desc(kIN))
 
     return(connectivity_df)
 }
@@ -250,6 +267,12 @@ if(data_type == 'LINCS'){
     data <- data[, colnames(data) %in% c('Gene_ID', metadata$Sample)]
 }
 
+if(data_type == 'GSE144219'){
+    drug_control <- snakemake@params[['drug_control']]
+    metadata <- metadata[metadata$Study == data_type,]
+    metadata <- metadata[metadata$Group %in% c('control', drug_control),]
+}
+
 # expression_data_file <- "/home/rstudio/00.Data/02.LINCS/03.Cell_lines_compounds/HFL1.csv"
 # metadata_file <- "/home/rstudio/00.Data/02.LINCS/02.Metadata/LINCS_metadata.txt"
 # score_data_file <- "/home/rstudio/02.Results/01.Rank_matrix/04.Pvalue_matrix_no_duplicates/LINCS_HFL1_zscore.txt"
@@ -283,7 +306,15 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         sex <- unique(metadata$Sex[metadata$Group == i])
         control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
     }
-    
+
+    if(data_type == 'GSE144219'){
+        samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
+        case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
+        control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
+        if(length(control) > length(case) + 5){
+            control <- sample(control, length(case))
+        }
+    }
     samples <- c('Gene_ID', control, case)
 
     norm_data <- data[, colnames(data) %in% c('Gene_ID', samples)]
@@ -293,26 +324,31 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     if(data_type == 'LINCS'){
         my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
     }
-    else{
+    else if(data_type == 'MoTrPAC'){
         filt <- paste(metadata$Covariables, strsplit(i, '_')[[1]][2], sep = '_')
         my_samples <- colnames(score_data)[colnames(score_data) %in% filt]
+    }
+    else{
+        my_samples <- colnames(score_data)[!colnames(score_data) %in% 'Gene_ID']
     }
         if(length(my_samples) > 0){
         significant_genes <- score_data[, colnames(score_data) %in% c('Gene_ID', my_samples)]
         gene_list <- c()
-        for (y in 2:ncol(significant_genes)) {
-            if(nrow(significant_genes[abs(significant_genes[,y]) >= 1.3,] > 1000)){
-                genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= 1.3]
-            }
-            else{
-                significant_genes <- significant_genes[order(abs(significant_genes[,y]), decreasing = TRUE),]
-                genes <- significant_genes$Gene_ID[1:1000,]
-            }
-            gene_list <- unique(c(gene_list, genes))
-        }
+        # for (y in 2:ncol(significant_genes)) {
+        #     print(head(significant_genes[,y]))
+        #     if(nrow(significant_genes[abs(significant_genes[,y]) >= 1.3,] > 1000)){
+        #         genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= 1.3]
+        #     }
+        #     else{
+        #         significant_genes <- significant_genes[order(abs(significant_genes[,y]), decreasing = TRUE),]
+        #         genes <- significant_genes$Gene_ID[1:1000,]
+        #     }
+        #     gene_list <- unique(c(gene_list, genes))
+        # }
+        gene_metadata <- data.frame(fread(gene_metadata_file, sep = '\t', header = TRUE))
+        gene_list <- gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']
         norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
         norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
-
       # Handle duplicated genes
       if (any(duplicated(norm_data$Gene_ID))) {
         norm_data <- setDT(norm_data)
