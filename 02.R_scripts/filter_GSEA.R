@@ -75,8 +75,9 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
             Common_Genes = paste(common_genes, collapse = ",")
         ))
     }, mc.cores = num_threads)
-    
+    print(results_list)
     results_list <- Filter(Negate(is.null), results_list)
+    print(results_list)
     if (length(results_list) > 0) {
         results_df <- rbindlist(results_list, fill = TRUE)
     } else {
