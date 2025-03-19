@@ -31,16 +31,12 @@ process_lincs_metadata <- function(metadata_file, cell_line) {
 process_lincs_expression_data <- function(lincs_expr_data, lincs_sample_metadata, lincs_genes_metadata, gsea_gene_enrichment){
     # Filter the samples
     expr_lincs <- data.frame(fread(lincs_expr_data, sep = ',', header = TRUE, check.names=FALSE), check.names=FALSE)
-    print(head(expr_lincs[,1:5]))
     gene_metadata <- read.table(lincs_genes_metadata, sep = '\t', header = TRUE)
-    print(head(lincs_sample_metadata$Sample))
-    expr_lincs <- expr_lincs[, colnames(expr_lincs) %in% lincs_sample_metadata$Sample]
-    print(head(expr_lincs[,1:5]))
+    expr_lincs <- expr_lincs[, colnames(expr_lincs) %in% lincs_sample_metadata$sample_id]
     # Convert the genes
     gene_metadata <- gene_metadata[, 1:2]  # Keep first two columns
     colnames(gene_metadata)[1] <- 'Gene_ID'
     colnames(expr_lincs)[1] <- 'Gene_ID'
-    print(head(expr_lincs[,1:5]))
     # Ensure Gene_ID is character type
     gene_metadata$Gene_ID <- as.character(gene_metadata$Gene_ID)
     expr_lincs$Gene_ID <- as.character(expr_lincs$Gene_ID)
@@ -190,9 +186,7 @@ num_threads <- as.integer(snakemake@threads[[1]])
 
 # Load the files
 lincs_metadata <- process_lincs_metadata(lincs_sample_metadata, cell_line)
-print(length(intersect(lincs_metadata$Test, gsea_gene_enrichment$Condition1)))
 lincs_metadata <- lincs_metadata[lincs_metadata$Test %in% gsea_gene_enrichment$Condition1, ]
-print(head(lincs_metadata))
 lincs_total_expression <- process_lincs_expression_data(lincs_expr_data, lincs_metadata, lincs_genes_metadata, gsea_gene_enrichment)
 
 motrpac_datas <- process_motrpac_datas(tissue)
