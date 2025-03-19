@@ -33,9 +33,7 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
     # Filter for significant overlaps
     significant_pairs <- overlap_data %>%
         filter(Pathway_Fisher_Pval <= 0.05 & Jaccard_Index >= jaccard_threshold)
-    
-    print(significant_pairs)
-    
+        
     # Parallelized computation
     results_list <- pbmclapply(1:nrow(significant_pairs), function(i) {
         row <- significant_pairs[i, ]
@@ -94,9 +92,6 @@ gsea_table_1 <- snakemake@input[["lincs_data"]]
 gsea_table_2 <- snakemake@input[["bulk_data"]]
 pathway_overlap_table <- snakemake@input[["comparison"]]
 background <- snakemake@input[["background"]]
-print(background)
-print(snakemake@input[["background"]])
-print('test')
 output_file <- snakemake@output[[1]]
 num_threads <- as.integer(snakemake@threads[[1]])  # Ensure thread count is an integer
 
