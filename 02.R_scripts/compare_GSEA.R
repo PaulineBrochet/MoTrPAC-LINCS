@@ -5,7 +5,14 @@ library(msigdbr)
 library(dplyr)
 library(pbmcapply)  # For parallel processing
 
-# Fisher’s Exact Test for Overlap Significance
+# Load required libraries
+library(data.table)
+library(fgsea)
+library(msigdbr)
+library(dplyr)
+library(pbmcapply)  # For parallel processing
+
+# Function to perform Fisher’s Exact Test for Overlap Significance
 test_overlap_significance <- function(total_items, list1_size, list2_size, overlap_size) {
     overlap_size <- max(0, min(overlap_size, list1_size, list2_size))
     background <- max(1, total_items - list1_size - list2_size + overlap_size)
@@ -53,6 +60,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     return(NULL)  # Skip if no common pathways
                 }
 
+                # General pathway overlap
                 pathway_fisher_pval <- test_overlap_significance(
                     total_items = total_pathway_count,
                     list1_size = nrow(pathway_data_1),
@@ -60,6 +68,36 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     overlap_size = length(common_pathways)
                 )
 
+                # Split pathways based on NES sign similarity
+                matched_pathways <- common_pathways[sapply(common_pathways, function(pathway) {
+                    nes1 <- pathway_data_1$NES[pathway_data_1$pathway == pathway]
+                    nes2 <- pathway_data_2$NES[pathway_data_2$pathway == pathway]
+                    !is.na(nes1) && !is.na(nes2) && sign(nes1) == sign(nes2)
+                })]
+
+                opposite_pathways <- common_pathways[sapply(common_pathways, function(pathway) {
+                    nes1 <- pathway_data_1$NES[pathway_data_1$pathway == pathway]
+                    nes2 <- pathway_data_2$NES[pathway_data_2$pathway == pathway]
+                    !is.na(nes1) && !is.na(nes2) && sign(nes1) != sign(nes2)
+                })]
+
+                # Pathways with same NES direction
+                pathway_fisher_pval_similar <- test_overlap_significance(
+                    total_items = total_pathway_count,
+                    list1_size = nrow(pathway_data_1),
+                    list2_size = nrow(pathway_data_2),
+                    overlap_size = length(matched_pathways)
+                )
+
+                # Pathways with opposite NES direction
+                pathway_fisher_pval_opposite <- test_overlap_significance(
+                    total_items = total_pathway_count,
+                    list1_size = nrow(pathway_data_1),
+                    list2_size = nrow(pathway_data_2),
+                    overlap_size = length(opposite_pathways)
+                )
+
+                # **Compute NES Correlation**
                 pathway_data_1 <- pathway_data_1[pathway_data_1$pathway %in% common_pathways,]
                 pathway_data_2 <- pathway_data_2[pathway_data_2$pathway %in% common_pathways,]
 
@@ -103,6 +141,8 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                         NES_Correlation_Rho = spearman_rho,
                         NES_Correlation_Pval = spearman_pval,
                         Pathway_Fisher_Pval = pathway_fisher_pval,
+                        Pathway_Fisher_Pval_Similar = pathway_fisher_pval_similar,
+                        Pathway_Fisher_Pval_Opposite = pathway_fisher_pval_opposite,
                         Gene_Overlap_Pval = fisher_pval,
                         Nb_Common_Genes = overlap_size,
                         Common_Genes = paste(common_genes, collapse = ",")
@@ -124,34 +164,20 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
 
         }, error = function(e) {
             message(sprintf("⚠️ Error encountered in Condition: %s -> Skipping!", condition1))
-            return(NULL)  # Return NULL to avoid breaking `pbmclapply`
+            return(NULL)
         })
     }, mc.cores = num_threads)
 
-    # **Ensure `results_list` is clean before `rbindlist()`**
-    results_list <- Filter(Negate(is.null), results_list)  # Remove NULL values
-
+    results_list <- Filter(Negate(is.null), results_list)
     if (length(results_list) > 0) {
         results_df <- rbindlist(results_list, fill = TRUE)
     } else {
-        results_df <- data.table(
-            Condition1 = character(),
-            Condition2 = character(),
-            Pathway = character(),
-            NES_Correlation_Rho = numeric(),
-            NES_Correlation_Pval = numeric(),
-            Pathway_Fisher_Pval = numeric(),
-            Gene_Overlap_Pval = numeric(),
-            Nb_Common_Genes = integer(),
-            Common_Genes = character()
-        )
+        results_df <- data.table()
     }
 
-    # **Write the results**
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
-
-
 }
+
 
 # **Run Snakemake Input Parameters**
 gsea_table_1 <- snakemake@input[["lincs_data"]]

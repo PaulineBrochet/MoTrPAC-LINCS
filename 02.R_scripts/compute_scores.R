@@ -27,32 +27,46 @@ compute_rank_score <- function(data) {
       .groups = "drop"
     )
 
-  # Apply categorical scoring based on the most significant dose
+  # Apply categorical scoring based on significance level
   min_pvalues <- min_pvalues %>%
     mutate(
       Similarity_Up = assign_score(Min_Pvalue_Up),
       Similarity_Down = assign_score(Min_Pvalue_Down),
       Opposite_Up = assign_score(Min_Pvalue_Opp_Up),
-      Opposite_Down = assign_score(Min_Pvalue_Opp_Down),
+      Opposite_Down = assign_score(Min_Pvalue_Opp_Down)
+    ) %>%
+    rowwise() %>%
+    mutate(
+      # New strict classification logic:
+      # 1. Mimetic drugs: Both similarity up & down significant, opposite non-significant
+      Is_Mimetic = (Similarity_Up > 0 & Similarity_Down > 0) & (Opposite_Up == 0 & Opposite_Down == 0),
+      
+      # 2. Antagonistic drugs: Both opposite up & down significant, similarity non-significant
+      Is_Antagonistic = (Opposite_Up > 0 & Opposite_Down > 0) & (Similarity_Up == 0 & Similarity_Down == 0),
 
-      # Compute similarity and opposite scores
-      Final_Similar_Score = (Similarity_Up + Similarity_Down) / 2,  # Average for similarity
-      Final_Opposite_Score = (Opposite_Up + Opposite_Down) / 2  # Average for opposite
-    )
-  min_pvalues <- min_pvalues[, c('Drug_ID', 'Sex', 'Bulk_Condition', 'Final_Similar_Score', 'Final_Opposite_Score')]
-  
+      # Compute final similarity and opposite scores
+      Final_Similar_Score = ifelse(Is_Mimetic, (Similarity_Up + Similarity_Down) / 2, 0),
+      Final_Opposite_Score = ifelse(Is_Antagonistic, (Opposite_Up + Opposite_Down) / 2, 0)
+    ) %>%
+    ungroup()
+
+  min_pvalues <- min_pvalues[, c('Drug_ID', 'Sex', 'Bulk_Condition', 'Final_Similar_Score', 'Final_Opposite_Score', 'Is_Mimetic', 'Is_Antagonistic')]
+
   # Aggregate per drug per sex across all bulk conditions
   drug_scores <- min_pvalues %>%
     group_by(Drug_ID, Sex) %>%
     summarise(
-      Final_Similar_Score = mean(Final_Similar_Score, na.rm = TRUE),  # Take max similarity per sex
-      Final_Opposite_Score = mean(Final_Opposite_Score, na.rm = TRUE),  # Take max opposition per sex
-      Num_Conditions = n()
+      Final_Similar_Score = mean(Final_Similar_Score, na.rm = TRUE),  # Average for similarity
+      Final_Opposite_Score = mean(Final_Opposite_Score, na.rm = TRUE),  # Average for opposition
+      Num_Conditions = n(),
+      Is_Mimetic = any(Is_Mimetic),
+      Is_Antagonistic = any(Is_Antagonistic)
     ) %>%
     arrange(desc(Final_Similar_Score))  # Sort by similarity
 
   return(list(drug_score_per_time = min_pvalues, drug_score_per_sex = drug_scores))
 }
+
 
 compute_pathway_score_association <- function(data) {
   assign_score <- function(p) {
@@ -85,13 +99,16 @@ compute_pathway_score_association <- function(data) {
       Pathway_Score = assign_score(Pathway_Fisher_Pval),
       Gene_Overlap_Score = assign_score(Gene_Overlap_Pval),
 
-      # Compute final similarity/opposite scores
+      # Compute final pathway-based score (weighted)
       Final_Pathway_Score = (0.7 * Pathway_Score) +   # More weight on pathway overlap
                             (0.3 * Gene_Overlap_Score), # Gene overlap still important
 
-      # Adjust score direction based on NES sign
-      Final_Similar_Score = ifelse(NES_Correlation_Rho > 0, Final_Pathway_Score, 0),
-      Final_Opposite_Score = ifelse(NES_Correlation_Rho < 0, Final_Pathway_Score, 0)
+      # NEW: Filter based on NES correlation strength
+      Is_Strong_Correlation = abs(NES_Correlation_Rho) >= 0.7,
+
+      # Adjust score direction based on NES correlation sign
+      Final_Similar_Score = ifelse(Is_Strong_Correlation & NES_Correlation_Rho > 0, Final_Pathway_Score, 0),
+      Final_Opposite_Score = ifelse(Is_Strong_Correlation & NES_Correlation_Rho < 0, Final_Pathway_Score, 0)
     )
 
   # Keep only necessary columns
@@ -109,6 +126,7 @@ compute_pathway_score_association <- function(data) {
 
   return(list(drug_score_per_time = min_pvalues, drug_score_per_sex = drug_scores))
 }
+
 
 compute_module_association_score <- function(data) {
   # Function to assign categorical score based on p-values
