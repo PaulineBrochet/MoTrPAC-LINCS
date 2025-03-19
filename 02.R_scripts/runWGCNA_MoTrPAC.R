@@ -328,6 +328,8 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
     }
     else if(data_type == 'MoTrPAC'){
         filt <- paste(metadata$Covariables, strsplit(i, '_')[[1]][2], sep = '_')
+        print(head(filt))
+        print(head(colnames(score_data)))
         my_samples <- colnames(score_data)[colnames(score_data) %in% filt]
         print(my_samples)
     }
