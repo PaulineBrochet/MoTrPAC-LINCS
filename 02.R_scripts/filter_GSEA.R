@@ -43,6 +43,11 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
         # Get pathways in common
         pathway_data_1 <- gsea1 %>% filter(Condition == condition1)
         pathway_data_2 <- gsea2 %>% filter(Condition == condition2)
+
+        if (nrow(pathway_data_1) == 0 | nrow(pathway_data_2) == 0) {
+            return(NULL)  # Skip this comparison if no pathways remain
+        }
+
         common_pathways <- intersect(pathway_data_1$pathway, pathway_data_2$pathway)
         
         if (length(common_pathways) == 0) {
@@ -75,9 +80,7 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
             Common_Genes = paste(common_genes, collapse = ",")
         ))
     }, mc.cores = num_threads)
-    print(results_list)
     results_list <- Filter(Negate(is.null), results_list)
-    print(results_list)
     if (length(results_list) > 0) {
         results_df <- rbindlist(results_list, fill = TRUE)
     } else {
