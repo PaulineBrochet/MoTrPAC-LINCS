@@ -23,6 +23,18 @@ test_gene_overlap <- function(total_items, list1_size, list2_size, overlap_size)
     }
 }
 
+# Function to compute Jaccard Index for gene overlap
+compute_jaccard_index <- function(set1, set2) {
+    intersection_size <- length(intersect(set1, set2))
+    union_size <- length(unique(c(set1, set2)))
+    
+    if (union_size == 0) {
+        return(0)
+    } else {
+        return(intersection_size / union_size)
+    }
+}
+
 # Function to Perform Gene Overlap Enrichment (Per Pathway)
 gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_table, output_file, num_threads, jaccard_threshold = 0.2, background) {
     # Load data
@@ -83,13 +95,16 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
             genes_2 <- unlist(strsplit(pathway_data_2$Leading_Edge_Genes[pathway_data_2$pathway == pathway], ","))
             common_genes <- intersect(genes_1, genes_2)
             
-            # Fisher test for gene overlap per pathway
+            # Compute Fisher test for gene overlap per pathway
             fisher_pval <- test_gene_overlap(
                 total_items = total_gene_count,
                 list1_size = length(genes_1),
                 list2_size = length(genes_2),
                 overlap_size = length(common_genes)
             )
+
+            # Compute Jaccard Index for gene overlap per pathway
+            jaccard_score <- compute_jaccard_index(genes_1, genes_2)
             
             return(data.table(
                 Condition1 = condition1,
@@ -97,6 +112,7 @@ gene_overlap_analysis <- function(gsea_table_1, gsea_table_2, pathway_overlap_ta
                 Pathway = pathway,
                 Nb_Common_Genes = length(common_genes),
                 Gene_Overlap_Pval = fisher_pval,
+                Jaccard_Index_Genes = jaccard_score,
                 Common_Genes = paste(common_genes, collapse = ",")
             ))
         })
