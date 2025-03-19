@@ -219,29 +219,29 @@ rule filter_gsea_motrpac:
 
 
 
-rule correlation_genes_gsea_motrpac:
-    input:
-        gsea_gene_enrichment = "/home/rstudio/02.Results/03.Biological_processes/03.Biological_process_filter/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt",
+# rule correlation_genes_gsea_motrpac:
+#     input:
+#         gsea_gene_enrichment = "/home/rstudio/02.Results/03.Biological_processes/03.Biological_process_filter/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt",
 
-        lincs_expression = "/home/rstudio/00.Data/02.LINCS/01.Cell_lines_level_3/{lincs_raw}_merged.csv",  # Path to each LINCS raw data file
-        lincs_metadata = "/home/rstudio/00.Data/02.LINCS/02.Metadata/instinfo_beta.txt",  # Path to metadata
-        lincs_gene_metadata = '../../00.Data/02.LINCS/02.Metadata/geneinfo_beta.txt',
-
-
-        lincs_expr="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs_raw}_gsea_results.txt",
-        bulk_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/MoTrPAC_{motrpac_raw}_gsea_results.txt",
-        comparison="/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt",
-        background="/home/rstudio/02.Results/03.Biological_processes/Common_Genes_MoTrPAC.txt"
-    output:
-        "/home/rstudio/02.Results/03.Biological_processes/03.Biological_process_filter/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt"
-    threads: 8
-    params:
-        cell_line = "{lincs_raw}"
+#         lincs_expression = "/home/rstudio/00.Data/02.LINCS/01.Cell_lines_level_3/{lincs_raw}_merged.csv",  # Path to each LINCS raw data file
+#         lincs_metadata = "/home/rstudio/00.Data/02.LINCS/02.Metadata/instinfo_beta.txt",  # Path to metadata
+#         lincs_gene_metadata = '../../00.Data/02.LINCS/02.Metadata/geneinfo_beta.txt',
 
 
-        function_name="gene_overlap_analysis"
-    script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/filter_GSEA.R"
+#         lincs_expr="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/LINCS_{lincs_raw}_gsea_results.txt",
+#         bulk_data="/home/rstudio/02.Results/03.Biological_processes/01.GSEA_enrichment/MoTrPAC_{motrpac_raw}_gsea_results.txt",
+#         comparison="/home/rstudio/02.Results/03.Biological_processes/02.Biological_process_comparison/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt",
+#         background="/home/rstudio/02.Results/03.Biological_processes/Common_Genes_MoTrPAC.txt"
+#     output:
+#         "/home/rstudio/02.Results/03.Biological_processes/03.Biological_process_filter/LINCS_{lincs_raw}_MoTrPAC_{motrpac_raw}.txt"
+#     threads: 8
+#     params:
+#         cell_line = "{lincs_raw}"
+
+
+#         function_name="gene_overlap_analysis"
+#     script:
+#         "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/filter_GSEA.R"
 
 
 
