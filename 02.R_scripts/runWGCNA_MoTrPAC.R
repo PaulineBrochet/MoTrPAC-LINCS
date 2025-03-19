@@ -350,8 +350,9 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
             #     genes <- significant_genes$Gene_ID[1:1000,]
             # }
             significant_genes <- significant_genes[order(abs(significant_genes[,y]), decreasing = TRUE),]
-            gene_list <- unique(c(gene_list, significant_genes$Gene_ID[1:500]))
+            gene_list <- unique(c(gene_list, significant_genes$Gene_ID[1:100]))
         }
+        print(length(gene_list))
         gene_metadata <- data.frame(fread(gene_metadata_file, sep = '\t', header = TRUE))
         gene_list <- unique(c(gene_list, gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']))
         print(length(gene_list))
