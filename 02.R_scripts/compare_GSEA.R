@@ -5,13 +5,6 @@ library(msigdbr)
 library(dplyr)
 library(pbmcapply)  # For parallel processing
 
-# Load required libraries
-library(data.table)
-library(fgsea)
-library(msigdbr)
-library(dplyr)
-library(pbmcapply)  # For parallel processing
-
 # Function to perform Fisher’s Exact Test for Overlap Significance
 test_overlap_significance <- function(total_items, list1_size, list2_size, overlap_size) {
     overlap_size <- max(0, min(overlap_size, list1_size, list2_size))
@@ -32,8 +25,20 @@ test_overlap_significance <- function(total_items, list1_size, list2_size, overl
     }
 }
 
-# Function to Compare Two GSEA Results in Parallel
-compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts, total_pathway_count, output_file, num_threads) {
+# Function to compute Jaccard Index
+compute_jaccard_index <- function(set1, set2) {
+    intersection_size <- length(intersect(set1, set2))
+    union_size <- length(unique(c(set1, set2)))
+    
+    if (union_size == 0) {
+        return(0)
+    } else {
+        return(intersection_size / union_size)
+    }
+}
+
+# Function to Compare Two GSEA Results in Parallel (Fisher + Jaccard)
+compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts, total_pathway_count, output_file, num_threads, jaccard_threshold = 0.3) {
     # Read in GSEA results
     gsea1 <- fread(gsea_table_1, header = TRUE)
     gsea2 <- fread(gsea_table_2, header = TRUE)
@@ -60,7 +65,7 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     return(NULL)  # Skip if no common pathways
                 }
 
-                # General pathway overlap
+                # Compute Fisher’s test for pathway overlap
                 pathway_fisher_pval <- test_overlap_significance(
                     total_items = total_pathway_count,
                     list1_size = nrow(pathway_data_1),
@@ -68,92 +73,20 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
                     overlap_size = length(common_pathways)
                 )
 
-                # Split pathways based on NES sign similarity
-                matched_pathways <- common_pathways[sapply(common_pathways, function(pathway) {
-                    nes1 <- pathway_data_1$NES[pathway_data_1$pathway == pathway]
-                    nes2 <- pathway_data_2$NES[pathway_data_2$pathway == pathway]
-                    !is.na(nes1) && !is.na(nes2) && sign(nes1) == sign(nes2)
-                })]
+                # Compute Jaccard Index for pathway overlap
+                jaccard_score <- compute_jaccard_index(pathway_data_1$pathway, pathway_data_2$pathway)
 
-                opposite_pathways <- common_pathways[sapply(common_pathways, function(pathway) {
-                    nes1 <- pathway_data_1$NES[pathway_data_1$pathway == pathway]
-                    nes2 <- pathway_data_2$NES[pathway_data_2$pathway == pathway]
-                    !is.na(nes1) && !is.na(nes2) && sign(nes1) != sign(nes2)
-                })]
-
-                # Pathways with same NES direction
-                pathway_fisher_pval_similar <- test_overlap_significance(
-                    total_items = total_pathway_count,
-                    list1_size = nrow(pathway_data_1),
-                    list2_size = nrow(pathway_data_2),
-                    overlap_size = length(matched_pathways)
-                )
-
-                # Pathways with opposite NES direction
-                pathway_fisher_pval_opposite <- test_overlap_significance(
-                    total_items = total_pathway_count,
-                    list1_size = nrow(pathway_data_1),
-                    list2_size = nrow(pathway_data_2),
-                    overlap_size = length(opposite_pathways)
-                )
-
-                # **Compute NES Correlation**
-                pathway_data_1 <- pathway_data_1[pathway_data_1$pathway %in% common_pathways,]
-                pathway_data_2 <- pathway_data_2[pathway_data_2$pathway %in% common_pathways,]
-
-                pathway_data_1 <- pathway_data_1[order(pathway_data_1$pathway),]
-                pathway_data_2 <- pathway_data_2[order(pathway_data_2$pathway),]
-
-                if (length(common_pathways) > 1) {
-                    test <- cor.test(pathway_data_1$NES, pathway_data_2$NES, method = 'spearman')
-                    spearman_rho <- test$estimate
-                    spearman_pval <- test$p.value
-                } else {
-                    spearman_rho <- 0
-                    spearman_pval <- 1
+                # **Filter based on Jaccard Index threshold**
+                if (jaccard_score < jaccard_threshold) {
+                    return(NULL)  # Skip if Jaccard is too low
                 }
 
-                # **Iterate per pathway to keep separate results**
-                pathway_results <- lapply(common_pathways, function(pathway) {
-                    genes_1 <- unlist(strsplit(pathway_data_1$Leading_Edge_Genes[pathway_data_1$pathway == pathway], ","))
-                    genes_2 <- unlist(strsplit(pathway_data_2$Leading_Edge_Genes[pathway_data_2$pathway == pathway], ","))
-
-                    common_genes <- intersect(genes_1, genes_2)
-                    overlap_size <- length(common_genes)
-
-                    # **Ensure valid pathway gene universe size**
-                    pathway_gene_universe <- pathway_gene_counts[[pathway]]
-                    if (is.null(pathway_gene_universe) || pathway_gene_universe < max(length(genes_1), length(genes_2))) {
-                        pathway_gene_universe <- max(length(genes_1), length(genes_2))
-                    }
-
-                    fisher_pval <- test_overlap_significance(
-                        total_items = pathway_gene_universe,
-                        list1_size = length(genes_1),
-                        list2_size = length(genes_2),
-                        overlap_size = overlap_size
-                    )
-
-                    return(data.table(
-                        Condition1 = condition1,
-                        Condition2 = condition2,
-                        Pathway = pathway,
-                        NES_Correlation_Rho = spearman_rho,
-                        NES_Correlation_Pval = spearman_pval,
-                        Pathway_Fisher_Pval = pathway_fisher_pval,
-                        Pathway_Fisher_Pval_Similar = pathway_fisher_pval_similar,
-                        Pathway_Fisher_Pval_Opposite = pathway_fisher_pval_opposite,
-                        Gene_Overlap_Pval = fisher_pval,
-                        Nb_Common_Genes = overlap_size,
-                        Common_Genes = paste(common_genes, collapse = ",")
-                    ))
-                })
-
-                pathway_results <- Filter(Negate(is.null), pathway_results)  # Remove NULL values
-                if (length(pathway_results) == 0) {
-                    return(NULL)
-                }
-                return(rbindlist(pathway_results, fill = TRUE))
+                return(data.table(
+                    Condition1 = condition1,
+                    Condition2 = condition2,
+                    Pathway_Fisher_Pval = pathway_fisher_pval,
+                    Jaccard_Index = jaccard_score
+                ))
             })
 
             condition_results <- Filter(Negate(is.null), condition_results)  # Remove NULL values
@@ -194,5 +127,5 @@ reactome_gene_sets <- msigdbr(species = "Homo sapiens", category = "C2", subcate
 total_pathway_count <- length(unique(c(kegg_gene_sets$gs_name, reactome_gene_sets$gs_name)))
 pathway_gene_counts <- table(c(kegg_gene_sets$gs_name, reactome_gene_sets$gs_name))
 
-# **Run the function with parallelization**
+# **Run the function with parallelization (Fisher + Jaccard)**
 compare_gsea_results(gsea_table_1, gsea_table_2, pathway_gene_counts, total_pathway_count, output_file, num_threads)
