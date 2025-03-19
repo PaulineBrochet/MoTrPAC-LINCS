@@ -4,6 +4,16 @@ library(dplyr)
 library(vegan)  # For Mantel test
 library(pbmcapply)
 
+# Function to check if a file is empty or missing
+is_file_empty <- function(file_path) {
+  if (!file.exists(file_path)) {
+    return(TRUE)  # File does not exist
+  } else if (file.info(file_path)$size == 0) {
+    return(TRUE)  # File exists but is empty
+  }
+  return(FALSE)  # File exists and has content
+}
+
 process_lincs_metadata <- function(metadata_file, cell_line) {
   metadata <- fread(metadata_file, sep = '\t', header = TRUE)
   metadata <- metadata[metadata$pert_type %in% c('ctl_vehicle', 'trt_cp'),]
@@ -152,7 +162,14 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
 
 
 ### Prepare previous tests data
+output_file <- snakemake@output[[1]]
 gsea_gene_enrichment_file <- snakemake@input[["gsea_gene_enrichment"]]
+if (is_file_empty(gsea_gene_enrichment_file)) {
+  message("⚠️ Input file is missing or empty. Writing an empty output.")
+  fwrite(data.table(), output_file, sep = "\t", quote = FALSE, row.names = FALSE)
+  quit(save = "no")  # Exit the script safely
+}
+
 gsea_gene_enrichment <- read.table(gsea_gene_enrichment_file, sep = '\t', header = TRUE)
 gsea_gene_enrichment$Gene_Overlap_Padj <- p.adjust(gsea_gene_enrichment$Gene_Overlap_Pval, method = 'BH')
 gsea_gene_enrichment <- gsea_gene_enrichment[which(gsea_gene_enrichment$Gene_Overlap_Padj <= 0.05),]
@@ -172,7 +189,7 @@ num_threads <- as.integer(snakemake@threads[[1]])
 # Load the files
 lincs_metadata <- process_lincs_metadata(lincs_sample_metadata, cell_line)
 lincs_metadata <- lincs_metadata[lincs_metadata$Test %in% gsea_gene_enrichment$Condition1, ]
-lincs_total_expression <- process_lincs_expression_data(lincs_expr_data, lincs_sample_metadata, lincs_genes_metadata, gsea_gene_enrichment)
+lincs_total_expression <- process_lincs_expression_data(lincs_expr_data, lincs_metadata, lincs_genes_metadata, gsea_gene_enrichment)
 
 motrpac_datas <- process_motrpac_datas(tissue)
 motrpac_total_expression <- motrpac_datas$expr
