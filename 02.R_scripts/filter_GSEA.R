@@ -94,8 +94,9 @@ gsea_table_1 <- snakemake@input[["lincs_data"]]
 gsea_table_2 <- snakemake@input[["bulk_data"]]
 pathway_overlap_table <- snakemake@input[["comparison"]]
 background <- snakemake@input[["background"]]
+print(background)
 output_file <- snakemake@output[[1]]
 num_threads <- as.integer(snakemake@threads[[1]])  # Ensure thread count is an integer
 
 # **Run the function with parallelization**
-gene_overlap_analysis(gsea_table_1, gsea_table_2, pathway_overlap_table, output_file, num_threads, background)
+gene_overlap_analysis(gsea_table_1, gsea_table_2, pathway_overlap_table, output_file, num_threads, background = background)
