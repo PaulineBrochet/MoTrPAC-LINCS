@@ -161,10 +161,10 @@ gsea_gene_enrichment <- gsea_gene_enrichment[which(gsea_gene_enrichment$Gene_Ove
 lincs_expr_data <- snakemake@input[["lincs_expression"]]
 lincs_sample_metadata <- snakemake@input[["lincs_metadata"]]
 lincs_genes_metadata <- snakemake@input[["lincs_gene_metadata"]]
-cell_line <- snakemake$params[["cell_line"]]
+cell_line <- snakemake@params[["cell_line"]]
 
 ### Prepare MoTrPAC data
-tissue <- snakemake$params[["tissue"]]
+tissue <- snakemake@params[["tissue"]]
 
 ### Parameters
 num_threads <- as.integer(snakemake@threads[[1]])
