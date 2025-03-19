@@ -1,94 +1,69 @@
 # Load required libraries
 library(data.table)
-library(vegan)   # For Mantel Test
-library(WGCNA)   # For connectivity
 library(dplyr)
+library(vegan)  # For Mantel test
 library(pbmcapply)
 
-# Function to compute correlation matrix per condition
-compute_correlation_matrix <- function(expression_data, common_genes) {
-    filtered_data <- expression_data %>%
-        filter(Gene %in% common_genes) %>%
-        column_to_rownames("Gene")
-    
-    if (ncol(filtered_data) < 3) {
-        return(NULL)  # Not enough samples for correlation
+# Function to compute Spearman correlation matrix
+compute_correlation_matrix <- function(expression_data) {
+    cor_matrix <- cor(expression_data, method = "spearman", use = "pairwise.complete.obs")
+    return(cor_matrix)
+}
+
+# Function to perform Mantel test between correlation matrices
+compute_mantel_test <- function(matrix1, matrix2) {
+    if (nrow(matrix1) < 2 || ncol(matrix1) < 2 || nrow(matrix2) < 2 || ncol(matrix2) < 2) {
+        return(list(mantel_r = NA, mantel_p = NA))
     }
     
-    return(cor(t(filtered_data), method = "spearman", use = "pairwise.complete.obs"))
+    test_result <- mantel(matrix1, matrix2, method = "spearman", permutations = 999)
+    return(list(mantel_r = test_result$statistic, mantel_p = test_result$signif))
 }
 
-# Function to compute Mantel test for correlation structure similarity
-compute_mantel_test <- function(matrix1, matrix2, permutations = 999) {
-    if (is.null(matrix1) || is.null(matrix2)) {
-        return(NA)
-    }
-    mantel_result <- mantel(matrix1, matrix2, method = "spearman", permutations = permutations)
-    return(mantel_result$signif)
-}
-
-# Function to compute Spearman correlation for connectivity ranking
-compute_spearman_connectivity <- function(conn1, conn2) {
-    common_genes <- intersect(names(conn1), names(conn2))
-    if (length(common_genes) < 3) {
-        return(NA)  # Not enough genes for ranking correlation
-    }
-    
-    conn1 <- conn1[common_genes]
-    conn2 <- conn2[common_genes]
-    
-    return(cor.test(conn1, conn2, method = "spearman")$p.value)
-}
-
-# Function to compute KS test on degree distribution
-compute_ks_test <- function(degree1, degree2) {
-    return(ks.test(degree1, degree2)$p.value)
-}
-
-# Function to run structure preservation analysis
-structure_preservation_analysis <- function(gene_overlap_file, expression_file1, expression_file2, connectivity_file1, connectivity_file2, output_file, num_threads) {
+# Function to analyze gene-gene correlation preservation
+gene_correlation_analysis <- function(lincs_data, bulk_data, comparison_table, output_file, num_threads) {
     # Load data
-    gene_overlap_data <- fread(gene_overlap_file, header = TRUE)
-    expr1 <- fread(expression_file1, header = TRUE)
-    expr2 <- fread(expression_file2, header = TRUE)
-    conn1 <- fread(connectivity_file1, header = TRUE)
-    conn2 <- fread(connectivity_file2, header = TRUE)
+    lincs_exp <- fread(lincs_data, header = TRUE, row.names = 1)
+    bulk_exp <- fread(bulk_data, header = TRUE, row.names = 1)
+    comparison_pairs <- fread(comparison_table, header = TRUE)
+
+    # Filter common genes
+    common_genes <- intersect(rownames(lincs_exp), rownames(bulk_exp))
+    if (length(common_genes) < 2) {
+        stop("Not enough common genes for correlation analysis.")
+    }
     
-    # Parallelized computation per condition pair
-    results_list <- pbmclapply(1:nrow(gene_overlap_data), function(i) {
-        row <- gene_overlap_data[i, ]
+    lincs_exp <- lincs_exp[common_genes, ]
+    bulk_exp <- bulk_exp[common_genes, ]
+
+    # Compute correlation matrices
+    lincs_cor <- compute_correlation_matrix(lincs_exp)
+    bulk_cor <- compute_correlation_matrix(bulk_exp)
+
+    # Perform Mantel test for each condition pair
+    results_list <- pbmclapply(1:nrow(comparison_pairs), function(i) {
+        row <- comparison_pairs[i, ]
         condition1 <- row$Condition1
         condition2 <- row$Condition2
-        common_genes <- unlist(strsplit(row$Common_Genes, ","))
         
-        # Compute correlation matrices
-        cor_matrix1 <- compute_correlation_matrix(expr1 %>% filter(Condition == condition1), common_genes)
-        cor_matrix2 <- compute_correlation_matrix(expr2 %>% filter(Condition == condition2), common_genes)
+        if (!(condition1 %in% colnames(lincs_exp)) | !(condition2 %in% colnames(bulk_exp))) {
+            return(NULL)
+        }
         
-        # Compute Mantel Test
-        mantel_pval <- compute_mantel_test(cor_matrix1, cor_matrix2)
-        
-        # Compute Spearman connectivity correlation
-        conn1_values <- conn1 %>% filter(Condition == condition1 & Gene %in% common_genes) %>% pull(Connectivity)
-        conn2_values <- conn2 %>% filter(Condition == condition2 & Gene %in% common_genes) %>% pull(Connectivity)
-        spearman_pval <- compute_spearman_connectivity(conn1_values, conn2_values)
-        
-        # Compute KS test for degree distribution
-        ks_pval <- compute_ks_test(conn1_values, conn2_values)
+        matrix1 <- lincs_cor
+        matrix2 <- bulk_cor
+
+        mantel_result <- compute_mantel_test(matrix1, matrix2)
         
         return(data.table(
             Condition1 = condition1,
             Condition2 = condition2,
-            Mantel_Pval = mantel_pval,
-            Spearman_Connectivity_Pval = spearman_pval,
-            KS_Test_Pval = ks_pval
+            Mantel_R = mantel_result$mantel_r,
+            Mantel_Pval = mantel_result$mantel_p
         ))
     }, mc.cores = num_threads)
-    
-    # Ensure results_list contains only valid data tables
-    results_list <- Filter(Negate(is.null), results_list)
 
-    # Bind results
+    results_list <- Filter(Negate(is.null), results_list)
     if (length(results_list) > 0) {
         results_df <- rbindlist(results_list, fill = TRUE)
     } else {
@@ -97,6 +72,53 @@ structure_preservation_analysis <- function(gene_overlap_file, expression_file1,
 
     fwrite(results_df, output_file, sep = "\t", quote = FALSE, row.names = FALSE)
 }
+
+
+### Prepare previous tests data
+gsea_gene_enrichment <- snakemake@input[[]]
+
+### Prepare LINCS data
+lincs_expr_data <- snakemake@input[["lincs_expression"]]
+lincs_sample_metadata <- snakemake@input[["lincs_metadata"]]
+lincs_genes_metadata <- snakemake@input[["lincs_gene_metadata"]]
+cell_line <- snamekame$params[["cell_line"]]
+
+
+
+
+process_lincs_metadata <- function(metadata_file, cell_line) {
+  metadata <- fread(metadata_file, sep = '\t', header = TRUE)
+  metadata <- metadata[metadata$pert_type %in% c('ctl_vehicle', 'trt_cp'),]
+  metadata <- metadata[metadata$cell_mfc_name == cell_line,]
+  metadata <- metadata[metadata$qc_pass == 1,]
+  
+  filter_drug <- table(metadata$pert_id)
+  filter_drug <- names(filter_drug[filter_drug > 1])  # Keep drugs with > 1 sample
+  metadata <- metadata[metadata$pert_id %in% filter_drug,]
+  metadata$Test <- paste(metadata$pert_id, metadata$pert_dose, metadata$pert_itime, sep = '_')
+  
+  return(metadata)
+}
+
+process_lincs_expression_data <- function(lincs_expr_data, lincs_sample_metadata, lincs_genes_metadata){
+    expr_lincs <- data.frame(fread(lincs_expr_data, sep = ',', header = TRUE, check.names=FALSE), check.names=FALSE)
+    gene_metadata <- read.table(lincs_genes_metadata, sep = '\t', header = TRUE)
+    
+}
+
+lincs_metadata <- process_lincs_metadata(lincs_sample_metadata, cell_line)
+lincs_total_expression <- process_lincs_expression_data(lincs_expr_data, lincs_metadata, lincs_genes_metadata)
+
+
+# **Run Snakemake Input Parameters**
+lincs_data <- snakemake@input[["lincs_expression"]]
+bulk_data <- snakemake@input[["bulk_expression"]]
+comparison_table <- snakemake@input[["comparison"]]
+output_file <- snakemake@output[[1]]
+num_threads <- as.integer(snakemake@threads[[1]])
+
+# **Run the function**
+gene_correlation_analysis(lincs_data, bulk_data, comparison_table, output_file, num_threads)
 
 # **Run Snakemake Input Parameters**
 gene_overlap_file <- snakemake@input[["gene_overlap"]]
