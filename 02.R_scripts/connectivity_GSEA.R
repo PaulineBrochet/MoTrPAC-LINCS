@@ -136,16 +136,11 @@ gene_correlation_analysis <- function(lincs_total_expression, lincs_metadata, mo
         motrpac_expr <- motrpac_total_expression[genes, colnames(motrpac_total_expression) %in% motrpac_metadata$Sample[motrpac_metadata$Group == condition2]]
 
 
-        lincs_cor <- compute_correlation_matrix(lincs_expr)
-        motrpac_cor <- compute_correlation_matrix(motrpac_expr)
+        lincs_cor <- compute_correlation_matrix(t(lincs_expr))
+        motrpac_cor <- compute_correlation_matrix(t(motrpac_expr))
         
         matrix1 <- lincs_cor
         matrix2 <- motrpac_cor
-
-        print(head(matrix1))
-        print(dim(matrix1))
-        print(head(matrix2))
-        print(dim(matrix2))
 
         mantel_result <- compute_mantel_test(matrix1, matrix2)
         
