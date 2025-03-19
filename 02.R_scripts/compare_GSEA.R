@@ -5,8 +5,9 @@ library(msigdbr)
 library(dplyr)
 library(pbmcapply)  # For parallel processing
 
-# Set the threshold for common pathways (e.g., 50%)
-common_pathway_threshold <- 0.50
+# Define thresholds
+common_pathway_threshold <- 0.50  # Remove pathways present in >50% of LINCS tests
+NES_cutoff <- 1.8  # Only consider strongly enriched pathways
 
 # Function to perform Fisher’s Exact Test for Overlap Significance
 test_overlap_significance <- function(total_items, list1_size, list2_size, overlap_size) {
@@ -74,9 +75,9 @@ compare_gsea_results <- function(gsea_table_1, gsea_table_2, pathway_gene_counts
         stop("Missing required columns in GSEA results.")
     }
 
-    # Filter for significantly enriched pathways (padj ≤ 0.05)
-    gsea1 <- gsea1 %>% filter(padj <= 0.05)
-    gsea2 <- gsea2 %>% filter(padj <= 0.05)
+    # Filter for significantly enriched pathways (padj ≤ 0.05) and apply NES cutoff
+    gsea1 <- gsea1 %>% filter(padj <= 0.05 & abs(NES) >= NES_cutoff)
+    gsea2 <- gsea2 %>% filter(padj <= 0.05 & abs(NES) >= NES_cutoff)
 
     # **Apply common pathway filtering to LINCS dataset**
     filtered_lincs <- filter_common_pathways(gsea1, common_pathway_threshold)
