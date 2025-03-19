@@ -214,7 +214,7 @@ if(data_type != 'MoTrPAC'){
   colnames(metadata) <- c('Sample', 'Group', 'Sex')
   metadata$Covariables <- metadata$Group
   metadata$Group <- ifelse(metadata$Group == 'control', 'control', 'case')
-  #metadata$Group <- paste(metadata$Group, metadata$Sex, sep = '_')
+  metadata$Group <- paste(metadata$Group, metadata$Sex, sep = '_')
   #metadata$Covariables <- rep('None', nrow(metadata))
   metadata <- metadata[, c('Sample', 'Sex', 'Group', 'Covariables')]
 }
@@ -304,8 +304,8 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         samples <- c('Gene_ID', intersect(colnames(data), metadata$Sample))
         case <- samples[samples %in% metadata$Sample[metadata$Group == i]]
         sex <- unique(metadata$Sex[metadata$Group == i])
-        # control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
-        control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
+        control <- samples[samples %in% metadata$Sample[metadata$Group == paste('control', sex, sep = '_')]]
+        #control <- samples[samples %in% metadata$Sample[metadata$Group == 'control']]
 
     }
 
@@ -327,8 +327,8 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
     }
     else if(data_type == 'MoTrPAC'){
-        #filt <- paste(metadata$Covariables, strsplit(i, '_')[[1]][2], sep = '_')
         filt <- paste(metadata$Covariables, metadata$Sex, sep = '_')
+        #filt <- paste(metadata$Covariables, metadata$Sex, sep = '_')
         print(head(filt))
         print(head(colnames(score_data)))
         my_samples <- colnames(score_data)[colnames(score_data) %in% filt]
