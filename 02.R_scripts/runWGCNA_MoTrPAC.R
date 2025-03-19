@@ -327,7 +327,8 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         my_samples <- score_data_drug$col_names[which(score_data_drug$drug == i)]
     }
     else if(data_type == 'MoTrPAC'){
-        filt <- paste(metadata$Covariables, strsplit(i, '_')[[1]][2], sep = '_')
+        #filt <- paste(metadata$Covariables, strsplit(i, '_')[[1]][2], sep = '_')
+        filt <- paste(metadata$Covariables, metadata$sex, sep = '_')
         print(head(filt))
         print(head(colnames(score_data)))
         my_samples <- colnames(score_data)[colnames(score_data) %in% filt]
