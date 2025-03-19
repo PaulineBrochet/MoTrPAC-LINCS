@@ -105,13 +105,15 @@ compare_modules_parallel <- function(lincs_mod, bulk_mod, lincs_data, bulk_data,
 lincs_files <- list(
   eigen = snakemake@input[["lincs_data_eigengen"]],
   connectivity = snakemake@input[["lincs_data_connectivity"]],
-  significant = snakemake@input[["lincs_data_wilcoxon"]]
+  significant = snakemake@input[["lincs_data_wilcoxon"]],
+  score  = snakemake@input[["lincs_data_score"]]
 )
 
 bulk_files <- list(
   eigen = snakemake@input[["bulk_data_eigengen"]],
   connectivity = snakemake@input[["bulk_data_connectivity"]],
-  significant = snakemake@input[["bulk_data_wilcoxon"]]
+  significant = snakemake@input[["bulk_data_wilcoxon"]],
+  score = snakemake@input[["bulk_data_score"]]
 )
 
 lincs_data <- load_wgcna_results(lincs_files$eigen, lincs_files$connectivity, lincs_files$significant)

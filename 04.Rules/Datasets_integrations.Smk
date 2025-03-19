@@ -241,7 +241,7 @@ rule run_WGCNA_motrpac:
         dataset_type="MoTrPAC",
         tissue='{motrpac_raw}'
     script:
-        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runWGCNA.R"
+        "/home/rstudio/01.Scripts/MoTrPAC-LINCS/02.R_scripts/runWGCNA_MoTrPAC.R"
 
 # Compare WGCNA results !!
 rule compare_WGCNA:
