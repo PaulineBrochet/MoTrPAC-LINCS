@@ -198,6 +198,7 @@ num_threads <- as.integer(snakemake@threads[[1]])
 lincs_metadata <- process_lincs_metadata(lincs_sample_metadata, cell_line)
 lincs_metadata <- lincs_metadata[lincs_metadata$Test %in% gsea_gene_enrichment$Condition1, ]
 if(tissue == 'LUNG' & cell_line == 'H1563'){
+    print(gsea_gene_enrichment$Condition1)
     print(head(lincs_metadata))
 }
 lincs_total_expression <- process_lincs_expression_data(lincs_expr_data, lincs_metadata, lincs_genes_metadata, gsea_gene_enrichment)
