@@ -334,19 +334,20 @@ for (i in unique(metadata$Group[!metadata$Group %in% c('control', 'control_male'
         if(length(my_samples) > 0){
         significant_genes <- score_data[, colnames(score_data) %in% c('Gene_ID', my_samples)]
         gene_list <- c()
-        # for (y in 2:ncol(significant_genes)) {
-        #     print(head(significant_genes[,y]))
-        #     if(nrow(significant_genes[abs(significant_genes[,y]) >= 1.3,] > 1000)){
-        #         genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= 1.3]
-        #     }
-        #     else{
-        #         significant_genes <- significant_genes[order(abs(significant_genes[,y]), decreasing = TRUE),]
-        #         genes <- significant_genes$Gene_ID[1:1000,]
-        #     }
-        #     gene_list <- unique(c(gene_list, genes))
-        # }
+        for (y in 2:ncol(significant_genes)) {
+            # print(head(significant_genes[,y]))
+            # if(nrow(significant_genes[abs(significant_genes[,y]) >= 1.3,] > 1000)){
+            #     genes <- significant_genes$Gene_ID[abs(significant_genes[, y]) >= 1.3]
+            # }
+            # else{
+            #     significant_genes <- significant_genes[order(abs(significant_genes[,y]), decreasing = TRUE),]
+            #     genes <- significant_genes$Gene_ID[1:1000,]
+            # }
+            significant_genes <- significant_genes[order(abs(significant_genes[,y]), decreasing = TRUE),]
+            gene_list <- unique(c(gene_list, significant_genes$Gene_ID[1:100]))
+        }
         gene_metadata <- data.frame(fread(gene_metadata_file, sep = '\t', header = TRUE))
-        gene_list <- gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']
+        gene_list <- unique(c(gene_list, gene_metadata$gene_symbol[gene_metadata$feature_space == 'landmark']))
         norm_data <- norm_data[norm_data$Gene_ID %in% gene_list,]
         norm_data <- norm_data[!is.na(norm_data$Gene_ID),]
       # Handle duplicated genes
