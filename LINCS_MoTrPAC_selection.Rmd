@@ -735,16 +735,32 @@ t <- unique(dataPlot[, c('cell_mfc_name', 'MoTrPAC_tissues')])
 row_color <- data.frame(t$MoTrPAC_tissues)
 rownames(row_color) <- t$cell_mfc_name
 
-custom_colors <- c("1" = "black", "2" = "lightblue", "3" = "orange", "4" = "red")
+custom_colors <- c("0" = "#BFBFBF", "1" = "#F5C6C6", "2" = "#D73027", "3" = "#500000")
 
+pheatmap_data[pheatmap_data == 1] <- 0
+pheatmap_data[pheatmap_data == 2] <- 1
+pheatmap_data[pheatmap_data == 3] <- 2
+pheatmap_data[pheatmap_data == 4] <- 3
+
+
+png('../03.Exploration/Control_pheatmap_male.png', units = 'in', height = 10, width = 10, res = 300)
 pheatmap(pheatmap_data,
          cluster_rows = FALSE,
          cluster_cols = FALSE,
          annotation_row = row_color,
          color = custom_colors,
-         legend_breaks = c(1, 2, 3, 4),
-         legend_labels = c("1", "2", "3", "4"))
+         legend_breaks = c(0, 1, 2, 3),
+         legend_labels = c("0", "1", "2", "3"),
+         show_rownames = FALSE,
+         border_color = "white",
+         angle_col = 45,
+         cellwidth = 18,          # Adjust as needed
+         cellheight = 3,
+         fontsize = 14)
+dev.off()
 
+male_ph <- pheatmap_data
+male_annot <- row_color
 ```
 
 
@@ -810,16 +826,210 @@ t <- unique(dataPlot[, c('cell_mfc_name', 'MoTrPAC_tissues')])
 row_color <- data.frame(t$MoTrPAC_tissues)
 rownames(row_color) <- t$cell_mfc_name
 
-custom_colors <- c("1" = "black", "2" = "lightblue", "3" = "orange", "4" = "red")
+custom_colors <- c("0" = "#BFBFBF", "1" = "#F5C6C6", "2" = "#D73027", "3" = "#500000")
+
+pheatmap_data[pheatmap_data == 1] <- 0
+pheatmap_data[pheatmap_data == 2] <- 1
+pheatmap_data[pheatmap_data == 3] <- 2
+pheatmap_data[pheatmap_data == 4] <- 3
 
 pheatmap(pheatmap_data,
          cluster_rows = FALSE,
          cluster_cols = FALSE,
          annotation_row = row_color,
          color = custom_colors,
-         legend_breaks = c(1, 2, 3, 4),
-         legend_labels = c("1", "2", "3", "4"))
+         legend_breaks = c(0, 1, 2, 3),
+         legend_labels = c("0", "1", "2", "3"),
+         show_rownames = FALSE,
+         border_color = "white",
+         angle_col = 45,
+         cellwidth = 18,          # Adjust as needed
+         cellheight = 3,
+         fontsize = 14)
+
+female_ph <- pheatmap_data
+female_annot <- row_color
 ```
+
+
+```{r}
+# Do a better plot
+male_data <- male_ph
+female_data <- female_ph
+
+# Compute mean for common tissues
+common_tissues <- intersect(colnames(male_data), colnames(female_data))
+merged_data <- (male_data[, common_tissues] + female_data[, common_tissues]) / 2
+
+# Keep unique tissues as they are
+unique_male <- setdiff(colnames(male_data), colnames(female_data))  # "TESTES"
+unique_female <- setdiff(colnames(female_data), colnames(male_data))  # "OVARY"
+
+
+if (length(unique_male) > 0) {
+  merged_data$unique_male <- male_data[, unique_male]
+  colnames(merged_data)[colnames(merged_data) == 'unique_male'] <- unique_male
+}
+if (length(unique_female) > 0) {
+  merged_data$unique_female <- female_data[, unique_female]
+    colnames(merged_data)[colnames(merged_data) == 'unique_female'] <- unique_female
+
+}
+
+# Convert NA values to 0 if needed
+merged_data[is.na(merged_data)] <- 0
+
+for(i in 1:ncol(merged_data)){
+  merged_data[,i] <- as.numeric(merged_data[,i])
+}
+
+merged_data$mean <- rowMeans(merged_data)
+merged_data <- merged_data[merged_data$mean > 0,]
+merged_data$mean <- NULL
+
+merged_data <- round(merged_data)
+
+merged_data <- merged_data[, c(1:7, 18, 8:16, 19, 17)]
+```
+
+```{r}
+color_per_cluster <- male_annot
+color_per_cluster$Cell_line <- rownames(color_per_cluster)
+colnames(color_per_cluster) <- 'Cluster'
+tissue_colors <- c(
+  "#E41A1C",  # Red
+  "#377EB8",  # Blue
+  "#4DAF4A",  # Green
+  "#984EA3",  # Purple
+  "#FF7F00",  # Orange
+  "#FFFF33",  # Yellow
+  "#A65628",  # Brown
+  "#F781BF",  # Pink
+  "#FC8D62",  # Gray
+  "#66C2A5",  # Teal
+  "#999999",  # Coral
+  "#8DA0CB",   # Lavender
+  "#B3DE69"   # Light Green (New)
+
+)
+
+tmp <- data.frame(Cluster = unique(c(color_per_cluster$Cluster, 'TESTES', 'VENACV', 'ADRNL')), colors = tissue_colors)
+color_per_cluster <- left_join(color_per_cluster, tmp)
+colnames(color_per_cluster)[2] <- 'Cell_line'
+
+clusters <- c()
+color_per_tissue <- data.frame(Tissue = colnames(merged_data))
+for(i in 1:nrow(color_per_tissue)){
+  if(color_per_tissue$Tissue[[i]] %in% c('BAT','WATSC')){
+    clusters <- c(clusters, 'BAT,WATSC')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('COLON','SMLINT')){
+    clusters <- c(clusters, 'COLON,SMLINT')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('HIPPOC','HYPOTH','CORTEX')){
+    clusters <- c(clusters, 'HIPPOC,HYPOTH,CORTEX')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('IPS')){
+    clusters <- c(clusters, 'IPS')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('KIDNEY')){
+    clusters <- c(clusters, 'KIDNEY')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('LIVER')){
+    clusters <- c(clusters, 'LIVER')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('LUNG')){
+    clusters <- c(clusters, 'LUNG')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('OVARY')){
+    clusters <- c(clusters, 'OVARY')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('SKMGN','SKMVL','HEART')){
+    clusters <- c(clusters, 'SKMGN,SKMVL,HEART')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('SPLEEN','BLOOD')){
+    clusters <- c(clusters, 'SPLEEN,BLOOD')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('TESTES')){
+    clusters <- c(clusters, 'TESTES')
+  }
+  else if(color_per_tissue$Tissue[[i]] %in% c('VENACV')){
+    clusters <- c(clusters, c('VENACV'))
+  }
+  else{
+    clusters <- c(clusters, c('ADRNL'))
+  }
+}
+color_per_tissue$Cluster <- clusters
+color_per_tissue <- left_join(color_per_tissue, tmp)
+```
+
+```{r}
+annotation_row <- color_per_cluster[, c("Cell_line", "Cluster")]
+rownames(annotation_row) <- annotation_row$Cell_line  # Set row names
+colnames(annotation_row)[2] <- 'Cluster_cell'
+annotation_row$Cell_line <- NULL  # Remove redundant column
+
+annotation_col <- color_per_tissue[, c("Tissue", "Cluster")]
+rownames(annotation_col) <- annotation_col$Tissue  # Set row names
+colnames(annotation_col)[2] <- 'Cluster_tissue'
+annotation_col$Tissue <- NULL  # Remove redundant column
+
+
+# Create a named vector for row colors (cell lines)
+row_colors <- setNames(color_per_cluster$colors, color_per_cluster$Cluster)
+
+# Create a named vector for column colors (tissues)
+col_colors <- setNames(color_per_tissue$colors, color_per_tissue$Cluster)
+
+# Combine both into a list for pheatmap
+annotation_colors <- list(
+  Cluster_cell = row_colors,  # Row cluster colors
+  Cluster_tissue = col_colors   # Column cluster colors
+)
+
+annotation_row$Cluster_cell <- factor(annotation_row$Cluster_cell, levels = unique(names(row_colors)))
+annotation_col$Cluster_tissue <- factor(annotation_col$Cluster_tissue, levels = unique(names(col_colors)))
+
+# Ensure colors match factor levels correctly
+#row_colors <- setNames(color_per_cluster$colors, as.character(color_per_cluster$Cluster))
+#col_colors <- setNames(color_per_tissue$colors, as.character(color_per_tissue$Cluster))
+
+# Ensure all cluster levels exist in the color mapping
+
+# Ensure unique tissue and cluster mappings
+row_colors <- setNames(unique(color_per_cluster$colors), unique(color_per_cluster$Cluster))
+col_colors <- setNames(unique(color_per_tissue$colors), unique(color_per_tissue$Cluster))
+
+# Merge into a single annotation list
+annotation_colors <- list(
+  Cluster_cell = row_colors,  # Row cluster colors
+  Cluster_tissue = col_colors  # Column cluster colors
+)
+
+dataPlot <- merged_data[, c('BAT', 'WATSC', 'COLON', 'SMLINT', 'TESTES', 'HIPPOC', 'HYPOTH', 'CORTEX', 'KIDNEY', 'LIVER', 'LUNG', 'OVARY', 'SKMGN', 'SKMVL', 'HEART', 'SPLEEN', 'BLOOD', 'VENACV', 'ADRNL')]
+
+png('../03.Exploration/Poster_control.png', units = 'in', res = 300, width = 6, height = 6)
+pheatmap(dataPlot,
+         cluster_rows = FALSE,    # No clustering for rows
+         cluster_cols = FALSE,    # No clustering for columns
+         annotation_row = annotation_row,  # Assign row colors
+         annotation_col = annotation_col,  # Assign column colors
+         annotation_colors = annotation_colors,  # Define annotation color mapping
+         color = colorRampPalette(c("white", "#fc88eb", "#D73027", "#500000"))(4),  # Heatmap colors
+         legend_breaks = c(0, 1, 2, 3),
+         legend_labels = c("0", "1", "2", "3"),
+         annotation_legend = TRUE,
+         show_rownames = FALSE,   # Hide row names for clarity
+         show_colnames = FALSE,   # Hide column names for clarity
+         border_color = "#5e5d5d",  # Make grid lines visible
+         angle_col = 45,          # Rotate column names
+         cellwidth = 10,          
+         cellheight = 3)
+dev.off()
+
+```
+
 
 # Conclusion
 
@@ -992,6 +1202,23 @@ write.table(final_associations, '../00.Data/02.LINCS/03.Metadata/MoTrPAC_LINCS_a
 ```{r}
 print(paste('A total of ', length(unique(final_associations$cell_mfc_name)), ' will be used for the integration.', sep = ''))
 ```
+
+
+```{r}
+drug <- read.table('../00.Data/02.LINCS/03.Metadata/instinfo_beta.txt', sep = '\t', header = TRUE)
+drug <- drug[drug$pert_type == 'trt_cp' & drug$qc_pass == 1,]
+```
+
+
+```{r}
+for(i in unique(final_associations$Tissue)){
+  print(i)
+  tmp <- final_associations[final_associations$Tissue == i,]
+  nb_pert <- length(unique(drug$pert_id[drug$cell_mfc_name %in% tmp$cell_mfc_name]))
+  print(nb_pert)
+}
+```
+
 
 
 
