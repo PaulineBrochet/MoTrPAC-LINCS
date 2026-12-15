@@ -1,0 +1,57 @@
+---
+title: "Input preparation"
+params:
+  rebuild: false
+---
+
+```{r}
+source("config/project.R")
+signatures <- read_motrpac_signatures(config)
+gene_metadata <- read_table(file.path(config$data, "02.LINCS/03.Metadata/geneinfo_beta.txt"))
+common_genes <- shared_gene_universe(signatures, gene_metadata$ensembl_id)
+data.frame(Cohort = names(signatures), Tissues = lengths(signatures))
+length(common_genes)
+```
+
+## LINCS download and parsing
+
+```{bash}
+#| eval: false
+python3 python/lincs.py download --url "$LINCS_URL" --output "$LINCS_GCTX"
+python3 python/lincs.py parse --gctx "$LINCS_GCTX" --metadata "$LINCS_PROFILE_METADATA" --output-dir "$LINCS_OUTPUT"
+```
+
+## Ortholog mapping and signatures
+
+```{r}
+if (params$rebuild) {
+  orthologs <- readRDS(file.path(config$prepared, "rat_human_orthologs.rds"))
+  human_symbols <- unique(gene_metadata[c("ensembl_id", "gene_symbol")])
+  names(human_symbols) <- c("HUMAN_ENSEMBL_ID", "HUMAN_SYMBOL")
+  human_symbols <- human_symbols[!duplicated(human_symbols$HUMAN_ENSEMBL_ID), ]
+  for (cohort in c("PRECAWG", "PASS1AC", "PASS1B")) {
+    d <- prepare_motrpac_cohort(config, cohort, orthologs, human_symbols)
+    saveRDS(d, file.path(result_dir(config, "01_input_preparation"), paste0(cohort, ".rds")))
+  }
+}
+```
+
+```{r}
+#| eval: false
+rat_ids <- unique(unlist(lapply(signatures$PASS1B, function(x) x$feature_id)))
+orthologs <- fetch_rat_orthologs(rat_ids, version = NULL)
+dir.create(config$prepared, recursive = TRUE, showWarnings = FALSE)
+saveRDS(orthologs, file.path(config$prepared, "rat_human_orthologs.rds"))
+```
+
+## Encoder input matrices
+
+```{r}
+if (params$rebuild) {
+  for (cohort in c("PRECAWG", "PASS1AC", "PASS1B")) {
+    d <- prepare_motrpac_cohort(config, cohort, orthologs, human_symbols, statistic = "zscore")
+    matrices <- lapply(d, function(x) signature_matrix(x, intersect(c("comparison_group", "sex"), names(x))))
+    saveRDS(matrices, file.path(result_dir(config, "01_input_preparation"), paste0(cohort, "_zscore.rds")))
+  }
+}
+```

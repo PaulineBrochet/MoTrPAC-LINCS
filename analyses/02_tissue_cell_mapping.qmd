@@ -1,0 +1,55 @@
+---
+title: "Tissue–cell line comparison"
+params:
+  rebuild: false
+---
+
+```{r}
+source("config/project.R")
+associations <- read_tissue_associations(config)
+```
+
+## Control expression and tissue markers
+
+```{r}
+if (params$rebuild) {
+  genes <- read_table(file.path(config$data, "02.LINCS/03.Metadata/geneinfo_beta.txt"))
+  landmarks <- genes$gene_id[genes$feature_space == "landmark"]
+  annotations <- read_table("config/tissue_annotations.tsv")
+  rat_controls <- prepare_rat_controls(config$tissues, landmarks)
+  lincs_controls <- prepare_lincs_controls(config, annotations)
+  for (sex in c("male", "female")) {
+    markers <- select_tissue_markers(rat_controls, sex)
+    associations[[sex]] <- compare_tissues_cells(rat_controls, lincs_controls, markers,
+                                                annotations, sex, landmarks)
+  }
+  associations$final <- curate_tissue_associations(associations$male, associations$female)
+  saveRDS(associations, file.path(result_dir(config, "02_tissue_cell_mapping"), "associations.rds"))
+}
+```
+
+## Male
+
+```{r}
+#| fig-width: 10
+#| fig-height: 14
+plot_tissue_associations(associations$male)
+```
+
+## Female
+
+```{r}
+#| fig-width: 10
+#| fig-height: 14
+plot_tissue_associations(associations$female)
+```
+
+## Curated associations
+
+```{r}
+knitr::kable(associations$final)
+```
+
+```{r}
+include_figures(file.path(config$output, "02_tissue_cell_mapping/Poster_control.png"))
+```

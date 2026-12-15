@@ -1,0 +1,19 @@
+---
+title: "Encoder"
+---
+
+```{r}
+source("config/project.R")
+predictions <- read_drug_predictions(config)
+```
+
+## Saved predictions
+
+```{r}
+coverage <- lapply(names(predictions), function(name) {
+  d <- predictions[[name]]
+  data.frame(Dataset = name, Queries = length(unique(d$Column_name)),
+             Drugs = length(unique(d$Drug)), Scores = nrow(d))
+})
+knitr::kable(do.call(rbind, coverage))
+```
