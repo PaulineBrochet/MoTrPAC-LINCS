@@ -1,0 +1,212 @@
+---
+title: "Case studies"
+params:
+  rerun: false
+---
+
+```{r}
+#| include: false
+source("config/project.R")
+knitr::opts_chunk$set(fig.path = figure_dir(config, "case_studies", "Cardiovascular/Figures"))
+predictions <- read_drug_predictions(config)
+cases <- case_study_module()
+processed <- prepare_response_tables(predictions, cases)
+# Draw returned heatmap tables explicitly so Quarto captures them in this section.
+cases$pheatmap <- function(...) pheatmap::pheatmap(..., silent = TRUE)
+```
+
+These examples examine a focused tissue context or an individual compound's
+trajectory after the overall analyses and benchmark. They support biological
+interpretation and selection of follow-up experiments. The saved encoder
+rankings are relative priorities, and these examples do not establish a
+pharmacological effect in vivo.
+
+## Heart: acute responses and training
+
+The cardiac analysis compares the composition of top-ranked compound sets
+across acute and training time points. Higher Jaccard similarity indicates
+greater overlap of the selected sets, regardless of their absolute similarity
+scores. The two sex panels use separate color limits, so their legends should
+be considered when comparing the displays.
+
+```{r}
+#| include: false
+heart_sets <- cases$heart_top10_sets(processed)
+heart_jaccard <- cases$jaccard_time_mats(heart_sets)
+```
+
+::: {.panel-tabset}
+
+### Male
+
+```{r}
+#| label: fig-heart-jaccard-male
+#| echo: false
+#| fig-width: 7
+#| fig-height: 6
+#| fig-cap: "Similarity of cardiac top-ranked compound sets across acute exercise and training in male rats. The diagonal is shown in gray; the color range follows the off-diagonal values."
+mat <- heart_jaccard[["male"]]
+if (!is.null(mat)) print(cases$make_jaccard_plot(cases$jaccard_long(mat, "male"), "male", "#2E6FBE"))
+```
+
+### Female
+
+```{r}
+#| label: fig-heart-jaccard-female
+#| echo: false
+#| fig-width: 7
+#| fig-height: 6
+#| fig-cap: "The corresponding cardiac compound-set similarities in female rats, retaining the original sex-specific color range."
+mat <- heart_jaccard[["female"]]
+if (!is.null(mat)) print(cases$make_jaccard_plot(cases$jaccard_long(mat, "female"), "female", "#8C1515"))
+```
+
+:::
+
+### Cardiovascular compound subset
+
+The next panels restrict the display to the project's cardiovascular compound
+list and retain candidates with at least one top-10% cardiac hit. Colors show
+the saved similarity score; stars indicate top-10% rank membership, rather
+than a statistical significance threshold.
+
+```{r}
+#| include: false
+cvd <- read.table(file.path(config$analysis$case_studies, "Cardiovascular/Tables/List_drug_CVD.txt"), header = FALSE, sep = "\t")
+```
+
+::: {.panel-tabset}
+
+### Male cardiovascular subset
+
+```{r}
+#| label: fig-cardiovascular-male
+#| echo: false
+#| fig-width: 8
+#| fig-height: 4
+#| fig-cap: "Cardiovascular-list compound scores in male rat heart. Only compounds with at least one top-10% hit are displayed."
+cvd_plot <- cases$plot_cvd_mimetic_scores(processed, cvd, tissue = "HEART", sex = "male")
+cvd_figure <- file.path(result_dir(config, "case_studies", "Cardiovascular/Figures"), "Cardiovascular_scores_male.png")
+ggplot2::ggsave(cvd_figure, plot = cvd_plot$gtable, width = 10, height = 5.5, dpi = 180)
+include_figures(cvd_figure, captions = "Cardiovascular-list compound scores in male rat heart. Only compounds with at least one top-10% hit are displayed.")
+```
+
+### Female cardiovascular subset
+
+```{r}
+#| label: fig-cardiovascular-female
+#| echo: false
+#| fig-width: 8
+#| fig-height: 4
+#| fig-cap: "The corresponding cardiovascular-list compound display in female rat heart."
+cvd_plot <- cases$plot_cvd_mimetic_scores(processed, cvd, tissue = "HEART", sex = "female")
+cvd_figure <- file.path(result_dir(config, "case_studies", "Cardiovascular/Figures"), "Cardiovascular_scores_female.png")
+ggplot2::ggsave(cvd_figure, plot = cvd_plot$gtable, width = 10, height = 5.5, dpi = 180)
+include_figures(cvd_figure, captions = "Cardiovascular-list compound scores in female rat heart. Only compounds with at least one top-10% hit are displayed.")
+```
+
+:::
+
+## Sharing across tissues and species
+
+The alluvial views follow top-ranked compound membership across the selected
+cardiac, skeletal-muscle and human stages. A connecting flow represents shared
+set membership across contexts, not movement of a compound through tissues or
+a causal sequence of biological events. Candidate membership can also change
+with the threshold and stage definitions.
+
+::: {.panel-tabset}
+
+### Male comparison
+
+```{r}
+#| label: fig-context-sharing-male
+#| echo: false
+#| fig-width: 9
+#| fig-height: 4
+#| fig-cap: "Shared top-ranked compound membership across the selected stages, using the male rat comparison."
+print(cases$plot_alluvial_summary(processed, sex = "male", start_from = "union_all"))
+```
+
+### Female comparison
+
+```{r}
+#| label: fig-context-sharing-female
+#| echo: false
+#| fig-width: 9
+#| fig-height: 4
+#| fig-cap: "The corresponding stage-membership view using the female rat comparison."
+print(cases$plot_alluvial_summary(processed, sex = "female", start_from = "union_all"))
+```
+
+:::
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(fig.path = figure_dir(config, "case_studies", "Losartan/Figures"))
+```
+
+## Candidate example: losartan
+
+Losartan illustrates how a compound's rank can be inspected across the
+available acute and training conditions. A lower percentile indicates a
+stronger position relative to the other compounds in that condition; the
+dashed horizontal line marks the top-10% threshold. The acute and training
+segments retain their different time scales.
+
+```{r}
+#| label: fig-losartan-profile
+#| echo: false
+#| fig-width: 12
+#| fig-height: 6
+#| fig-cap: "Losartan percentile-rank trajectories in the tissue panels selected by the existing plotting rule. Lower percentiles indicate higher priority. The plot retains the original tissue/time display harmonization and does not test a species-by-time or sex interaction."
+plot_candidate_ranks(predictions, "losartan", acute_hours = c(0.5, 1, 4, 7, 24, 48))
+```
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(fig.path = figure_dir(config, "case_studies", "Estrone_dienestrol/Figures"))
+```
+
+::: {.callout-note collapse="true"}
+## Additional exploratory spotlight: estrone and dienestrol
+
+These earlier spotlight plots are retained for review. Their plotting helper
+assigns human records to a shared muscle display label; that mapping needs to
+be reviewed before making tissue-specific cross-species claims from this panel.
+
+```{r}
+#| echo: false
+#| fig-width: 12
+#| fig-height: 5
+#| label: fig-estrone-dienestrol
+#| fig-cap: "Historical estrone/dienestrol percentile display. The human tissue-label mapping in this exploratory helper requires review."
+cases$plot_mimetic_percentiles(processed, drugs = c("estrone", "dienestrol"),
+                            tissue_heart = "HEART", tissue_skmvl = "SKMVL", tissue_human = "SKMGN")
+```
+
+:::
+
+## Interpretation
+
+The analyses provide complementary ways to prioritize compounds: retrieval in
+external controls, recurrence across exercise contexts, persistence during
+training and the detailed trajectory of an individual candidate. Agreement
+across these views strengthens a follow-up rationale, while context-specific
+patterns may motivate a more focused experiment. The present rankings remain
+hypothesis-generating; the biological narrative can be refined as the candidate
+selection and original contrast definitions are reviewed.
+
+::: {.callout-note collapse="true"}
+## Additional saved example: amiodarone
+
+This saved figure provides another compound-specific view from the conventional
+analysis. It is retained with the other case studies for comparison and review.
+
+```{r}
+#| echo: false
+include_figures(file.path(config$analysis$case_studies, "Amiodarone/Figures/Example_amiodarone.png"),
+  captions = "Saved amiodarone example from the conventional comparison analysis.")
+```
+
+:::

@@ -22,6 +22,7 @@ logs/
 *.aux
 *.out
 *.synctex.gz
+Rplots*.pdf
 /mathematical_functions.pdf
 *.part
 *.[Rr][Dd][Ss]

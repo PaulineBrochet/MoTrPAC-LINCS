@@ -8,3 +8,5 @@ missing <- bioc[!vapply(bioc, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing)) BiocManager::install(missing, ask = FALSE, update = FALSE)
 
 # Optional raw rat controls: remotes::install_github("MoTrPAC/MotrpacRatTraining6moData")
+# Optional full enrichment reruns: fgsea, msigdbr, AnnotationDbi, org.Hs.eg.db,
+# OmnipathR, decoupleR and parallelly. Saved enrichment results do not require these packages.

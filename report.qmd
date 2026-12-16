@@ -1,0 +1,91 @@
+---
+title: "MoTrPAC–LINCS"
+subtitle: "Exercise-response signatures and candidate compounds"
+date: last-modified
+date-format: "D MMMM YYYY"
+params:
+  rerun: false
+---
+
+```{r}
+#| include: false
+source("config/project.R")
+```
+
+::: {.report-status}
+Research report
+:::
+
+::: {.report-lead}
+Which drug-induced transcriptional responses resemble the molecular response to
+exercise? This project connects human and rat MoTrPAC signatures with the
+LINCS/CMap perturbation resource to prioritize compounds for experimental
+follow-up.
+:::
+
+The report follows three complementary questions: whether a cell model provides
+a useful context for a tissue, whether established similarity methods recover
+known perturbations, and whether a learned representation identifies compounds
+with exercise-like or opposing signatures. Human acute exercise, rat acute
+exercise and rat endurance training are treated as distinct cohorts throughout.
+
+::: {.callout-note icon=false}
+## About this report
+
+The paragraphs below provide an editable account of the current analyses.
+Tables and figures use the saved project results. Code and technical details are
+collapsed so the biological questions and results remain the main reading path.
+:::
+
+# Gene mapping and shared inputs {#gene-mapping}
+
+```{r}
+#| echo: false
+#| results: asis
+cat(knit_section("analyses/01_gene_mapping.qmd", params$rerun), sep = "\n")
+```
+
+# Tissue and cell-model context {#tissue-context}
+
+```{r}
+#| echo: false
+#| results: asis
+cat(knit_section("analyses/02_tissue_cell_mapping.qmd", params$rerun), sep = "\n")
+```
+
+# Conventional similarity and connectivity {#conventional-methods}
+
+```{r}
+#| echo: false
+#| results: asis
+cat(knit_section("analyses/03_conventional_approaches.qmd", params$rerun), sep = "\n")
+```
+
+# Learning drug-response representations {#encoder}
+
+```{r}
+#| echo: false
+#| results: asis
+cat(knit_section("analyses/04_encoder.qmd", params$rerun), sep = "\n")
+```
+
+# Benchmarking the approaches {#benchmark}
+
+```{r}
+#| echo: false
+#| results: asis
+cat(knit_section("analyses/05_benchmark.qmd", params$rerun), sep = "\n")
+```
+
+# Case studies {#case-studies}
+
+```{r}
+#| echo: false
+#| results: asis
+cat(knit_section("analyses/06_case_studies.qmd", params$rerun), sep = "\n")
+```
+
+::: {.report-footer}
+MoTrPAC–LINCS · Analysis report. Introductory text is in `report.qmd`;
+section text is in the six notebooks under `analyses/`.
+:::

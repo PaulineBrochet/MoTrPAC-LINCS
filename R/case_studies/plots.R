@@ -1,116 +1,11 @@
-tissues_rat   <- c("HEART", "SKMVL", "SKMGN")
-
-tissues_human <- c("SKMGN")  # your human tissue of interest
-
-#' safe percentile.
-#' @keywords internal
-safe_percentile <- function(x){
-  n <- length(x)
-  if (n <= 1) return(rep(0, n))
-  r <- rank(-x, ties.method = "min")
-  100 * (r - 1) / (n - 1)
-}
-
-#' fmt h.
-#' @keywords internal
-fmt_h <- function(n) sprintf("%.1fh", as.numeric(n))  # -> "4.0h", "24.0h", "0.5h"
-
-#' harmonize tp human.
-#' @keywords internal
-harmonize_tp_human <- function(tp) {
-  # Custom overrides EXACTLY as you asked:
-  overrides <- c(
-    "post_10_min" = "0.5h",
-    "post_4_hr"   = "4.0h",
-    "post_24_hr"  = "24.0h"
-  )
-  if (tp %in% names(overrides)) return(overrides[[tp]])
-
-  # Generic rules (kept in case other mins/hrs appear in SKMGN later):
-  if (str_detect(tp, "^post_\\d+_hr$")) {
-    hrs <- str_match(tp, "^post_(\\d+)_hr$")[,2]
-    return(fmt_h(hrs))
-  }
-  if (str_detect(tp, "^post_\\d+_min$")) {
-    mins <- as.numeric(str_match(tp, "^post_(\\d+)_min$")[,2])
-    return(fmt_h(round(mins/60, 1)))
-  }
-  # keep as-is if it's something like pre_exercise/during_* you didn't request to convert
-  tp
-}
-
-#' harmonize tp rat.
-#' @keywords internal
-harmonize_tp_rat <- function(tp) {
-  # PASS1AC already in hours; enforce one decimal place if needed
-  if (str_detect(tp, "^\\d+(?:\\.\\d+)?h$")) {
-    num <- as.numeric(str_remove(tp, "h"))
-    return(fmt_h(num))
-  }
-  # Leave training labels (1w, 2w, …) as-is
-  tp
-}
-
-#' process table.
-#' @keywords internal
-process_table <- function(df, dataset_name) {
-  stopifnot(all(c("Column_name","Drug","Score") %in% names(df)))
-  is_human <- str_detect(dataset_name, "(?i)PRECAWG|HUMAN")
-
-  if (is_human) {
-    # PRECAWG: TISSUE_<phase>_<time> (no sex)
-    parsed <- df %>%
-      transmute(
-        Tissue    = str_extract(Column_name, "^[^_]+"),
-        Timepoint = str_replace(Column_name, "^[^_]+_", ""),  # tail after first "_"
-        Sex       = "all",
-        Drug, Score
-      ) %>%
-      filter(Tissue %in% tissues_human) %>%
-      mutate(Timepoint = vapply(Timepoint, harmonize_tp_human, character(1)))
-
-    rank_keys <- c("Tissue", "Timepoint")
-
-  } else {
-    # PASS1AC/PASS1B: TISSUE_<time>_<sex>
-    parsed <- df %>%
-      transmute(
-        Tissue    = str_extract(Column_name, "^[A-Z]+"),
-        Timepoint = str_extract(Column_name, "(?<=_)[^_]+(?=_)"),  # middle chunk
-        Sex       = case_when(
-          str_detect(Column_name, "(?i)female$") ~ "female",
-          str_detect(Column_name, "(?i)male$")   ~ "male",
-          TRUE ~ NA_character_
-        ),
-        Drug, Score
-      ) %>%
-      filter(Tissue %in% tissues_rat) %>%
-      mutate(Timepoint = vapply(Timepoint, harmonize_tp_rat, character(1)))
-
-    rank_keys <- c("Tissue", "Timepoint", "Sex")
-  }
-
-  ranked <- parsed %>%
-    group_by(across(all_of(rank_keys))) %>%
-    mutate(Percentile = safe_percentile(Score)) %>%
-    ungroup()
-
-  #top_drugs <- ranked %>% filter(Percentile <= 10) %>% distinct(Drug)
-
-  #ranked %>%
-  #  filter(Drug %in% top_drugs$Drug) %>%
-  #  select(Tissue, Timepoint, Sex, Drug, Score, Percentile)
-}
-
-#' male cols.
-#' @keywords internal
+#' Return the blue palette used for male cardiac heatmaps.
 male_cols   <- function() colorRampPalette(c("#FFFFFF", "#E6F0FA", "#2E6FBE", "#0B4F71"))(200)
 
-#' female cols.
+#' Return the red palette used for female cardiac heatmaps.
 #' @keywords internal
 female_cols <- function() colorRampPalette(c("#FFFFFF", "#FBEAEA", "#C65D5D", "#8C1515"))(200)
 
-#' build breaks.
+#' Create finite heatmap color breaks, including for constant-valued matrices.
 #' @keywords internal
 build_breaks <- function(mat) {
   vmin <- suppressWarnings(min(mat, na.rm = TRUE)); if (!is.finite(vmin)) vmin <- 0
@@ -119,7 +14,7 @@ build_breaks <- function(mat) {
   seq(vmin, vmax, length.out = 201)
 }
 
-#' plot mimetic acute training.
+#' Display compound scores across the selected acute and training conditions.
 #' @keywords internal
 plot_mimetic_acute_training <- function(processed_tables,
                                         tissue = "HEART",
@@ -255,7 +150,7 @@ plot_mimetic_acute_training <- function(processed_tables,
   )
 }
 
-#' jaccard.
+#' Calculate intersection-over-union similarity between two compound sets.
 #' @keywords internal
 jaccard <- function(a, b){
   a <- unique(a); b <- unique(b)
@@ -263,7 +158,7 @@ jaccard <- function(a, b){
   length(intersect(a,b)) / length(u)
 }
 
-#' heart top10 sets.
+#' Collect top-ranked cardiac compound sets by time and sex.
 #' @keywords internal
 heart_top10_sets <- function(processed_tables,
                              tissue_heart="HEART",
@@ -296,7 +191,7 @@ heart_top10_sets <- function(processed_tables,
   sets
 }
 
-#' jaccard time mats.
+#' Build time-by-time Jaccard matrices from the cardiac compound sets.
 #' @keywords internal
 jaccard_time_mats <- function(sets_df){
   out <- sets_df %>%
@@ -318,7 +213,7 @@ jaccard_time_mats <- function(sets_df){
   mats
 }
 
-#' jaccard long.
+#' Convert a Jaccard matrix to long format for plotting.
 #' @keywords internal
 jaccard_long <- function(M, sex_label){
   as.data.frame(as.table(M)) %>%
@@ -326,7 +221,7 @@ jaccard_long <- function(M, sex_label){
     mutate(Sex = sex_label)
 }
 
-#' make jaccard plot.
+#' Plot a cardiac compound-set similarity matrix for one sex.
 #' @keywords internal
 make_jaccard_plot <- function(JL, sex, high_col) {
   df <- JL %>% filter(Sex == sex) %>% mutate(is_diag = (Time1 == Time2))
@@ -355,11 +250,11 @@ make_jaccard_plot <- function(JL, sex, high_col) {
           legend.position = "right")
 }
 
-#' normalize drug.
+#' Normalize compound labels for matching across saved tables.
 #' @keywords internal
 normalize_drug <- function(x) x %>% tolower() %>% str_replace_all("[^a-z0-9]+", "")
 
-#' ensure top10.
+#' Ensure the ranking fields needed for top-10-percent compound selection are available.
 #' @keywords internal
 ensure_top10 <- function(df) {
   need_top10 <- !("Top10" %in% names(df))
@@ -383,7 +278,7 @@ ensure_top10 <- function(df) {
   df
 }
 
-#' plot cvd binary heatmap.
+#' Display cardiovascular compound membership in the selected top-ranked sets.
 #' @keywords internal
 plot_cvd_binary_heatmap <- function(df_sex, sex_label = c("male","female")) {
   sex_label <- match.arg(sex_label)
@@ -438,7 +333,7 @@ pal_male   <- colorRampPalette(c("#EEF4FB","#9DC0E6","#5C8CCB","#2E6FBE","#174A8
 
 pal_female <- colorRampPalette(c("#FDECEF","#F6B7C1","#E9798C","#CF3A55","#8C1A2B"))
 
-#' add top10 flag.
+#' Add a top-10-percent indicator using the saved ranking fields.
 #' @keywords internal
 add_top10_flag <- function(df) {
   pct <- if ("Percentile" %in% names(df)) df$Percentile else
@@ -453,7 +348,7 @@ add_top10_flag <- function(df) {
   df
 }
 
-#' prep heatmap data.
+#' Prepare cardiovascular compound score and rank-membership matrices.
 #' @keywords internal
 prep_heatmap_data <- function(processed_tables, list_drug_cvd, tissue, sex) {
   stopifnot(all(c("PASS1AC_mimetic","PASS1B_mimetic") %in% names(processed_tables)))
@@ -506,7 +401,7 @@ prep_heatmap_data <- function(processed_tables, list_drug_cvd, tissue, sex) {
   list(mat = mat, stars = stars)
 }
 
-#' plot cvd mimetic scores.
+#' Plot cardiovascular compound scores and mark top-10-percent membership.
 #' @keywords internal
 plot_cvd_mimetic_scores <- function(processed_tables, list_drug_cvd,
                                     tissue = tissue_default,
@@ -546,14 +441,14 @@ col_top_female <- "#CF3A55"
 
 col_no         <- "#C8CCD1"
 
-#' top10 flag.
+#' Flag rows whose saved within-condition percentile is at most ten.
 #' @keywords internal
 top10_flag <- function(df) {
   if (!("Percentile" %in% names(df))) df$Percentile <- NA_real_
   df %>% mutate(Top10 = is.finite(Percentile) & Percentile <= 10)
 }
 
-#' have top10 any tp.
+#' Identify selected compounds with a top-ranked hit in any eligible condition.
 #' @keywords internal
 have_top10_any_tp <- function(tbl, tissue, sex_or_all, drugs_lc) {
   x <- tbl %>% filter(Tissue == tissue, tolower(Drug) %in% drugs_lc)
@@ -565,7 +460,7 @@ have_top10_any_tp <- function(tbl, tissue, sex_or_all, drugs_lc) {
     select(Drug_lc, any_top)
 }
 
-#' plot alluvial summary.
+#' Display shared top-ranked compound membership across selected tissue/cohort stages.
 #' @keywords internal
 plot_alluvial_summary <- function(processed_tables,
                                   sex = c("male","female"),
@@ -721,7 +616,7 @@ plot_alluvial_summary <- function(processed_tables,
 
 }
 
-#' list consistent drugs.
+#' List compound priorities recurring across the selected tissue/cohort stages.
 #' @keywords internal
 list_consistent_drugs <- function(processed_tables,
                                   sex = c("male","female"),
@@ -775,7 +670,7 @@ col_female <- "#CF3A55"
 
 col_all    <- "green3"
 
-#' guess time col.
+#' Find the available time-point column in a processed ranking table.
 #' @keywords internal
 guess_time_col <- function(df) {
   cands <- c("Timepoint","TP","timepoint","time","Time","Week","visit","Visit","Group","group")
@@ -784,7 +679,7 @@ guess_time_col <- function(df) {
   hit[1]
 }
 
-#' gather drug rank.
+#' Assemble candidate rank trajectories using the saved tissue/time display rules.
 #' @keywords internal
 gather_drug_rank <- function(processed_tables, drugs, tissue_heart="HEART", tissue_skmvl="SKMVL", tissue_human="SKMGN") {
   # add stage + species tags + keep only relevant tissues/drugs
@@ -818,7 +713,7 @@ gather_drug_rank <- function(processed_tables, drugs, tissue_heart="HEART", tiss
            Sex = factor(Sex, levels = c("male","female","all")))
 }
 
-#' plot mimetic percentiles.
+#' Plot selected compound percentile trajectories across exercise contexts.
 #' @keywords internal
 plot_mimetic_percentiles <- function(processed_tables, drugs = c("crizotinib","alectinib","olaparib",'veliparib', 'troglitazone', 'imatinib', 'estrone', 'dienestrol', 'simvastatin'),
                                      tissue_heart="HEART", tissue_skmvl="SKMVL", tissue_human="SKMGN", tp_order = c("IPE","0.5h","1.0h","4.0h","7.0h","24.0h","48.0h","1w","2w","4w","8w")) {
@@ -826,7 +721,7 @@ plot_mimetic_percentiles <- function(processed_tables, drugs = c("crizotinib","a
 
   D <- gather_drug_rank(processed_tables, drugs, tissue_heart, tissue_skmvl, tissue_human)
 
-  # 2) ENFORCE your exact timepoint order (and keep any unexpected labels at the end):
+  # Preserve the configured time-point order; append any additional labels.
   present <- unique(as.character(D$Time))
   levels_primary <- tp_order[tp_order %in% present]
   levels_extra   <- setdiff(present, tp_order)  # if any weird labels show up

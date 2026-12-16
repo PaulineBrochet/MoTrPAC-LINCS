@@ -28,31 +28,9 @@ compare_signatures <- function(query, reference) {
 #' @return Isolated module environment; importing does not run any analyses.
 connectivity_module <- function(method = c("genes", "gene_benchmarks", "pathways", "pathway_benchmarks", "tf_benchmarks")) {
   method <- match.arg(method)
-  load_module(file.path("R/connectivity", paste0(method, ".R")),
+  level <- if (method %in% c("genes", "gene_benchmarks")) "gene" else if (method == "tf_benchmarks") "tf" else "pathway"
+  load_module(file.path("R/conventional", level, paste0(method, ".R")),
               c("data.table", "dplyr", "tidyr", "tibble", "purrr", "matrixStats", "future", "future.apply"))
-}
-
-#' Read saved external benchmark evaluations.
-#' @param config Project configuration.
-#' @return Named list of original benchmark objects, indexed by relative filename.
-read_benchmarks <- function(config) {
-  root <- file.path(config$results, "06.Control_drugs")
-  paths <- list.files(root, pattern = "\\.[Rr][Dd][Ss]$", full.names = TRUE, recursive = TRUE)
-  setNames(lapply(paths, readRDS), substring(paths, nchar(root) + 2L))
-}
-
-#' Combine the metric tables without changing benchmark settings.
-#' @param benchmarks List returned by read_benchmarks().
-#' @return Data frame of metric rows, retaining file and parameter identifiers.
-benchmark_metrics <- function(benchmarks) {
-  rows <- lapply(names(benchmarks), function(name) {
-    object <- benchmarks[[name]]
-    d <- if (is.data.frame(object)) as.data.frame(object) else object$metrics
-    if (is.null(d) || !nrow(d)) return(NULL)
-    d$File <- name
-    d
-  })
-  as.data.frame(dplyr::bind_rows(rows))
 }
 
 #' Prepare external Perturb-seq response signatures.
@@ -88,13 +66,13 @@ run_control_benchmarks <- function(config, dataset = c("bulk", "perturbseq"),
   if (dataset == "bulk") {
     mapping <- read_table(file.path(config$data, "03.Controls_data/GSE144219/Match_LINCS_bulk.txt"))
     query_path <- file.path(config$data, "03.Controls_data/GSE144219/Zscore_list.RDS")
-    query_results <- file.path(config$results, "07.Bulk")
+    query_dataset <- "Bulk"
   } else {
     if (is.null(tissue) || !tissue %in% c("Fat", "Liver", "Muscle")) stop("Specify Fat, Liver, or Muscle.")
     mapping <- read_table(file.path(config$data, "Perturbation_data_Knowles/Match_LINCS_Knowles.txt"))
     mapping <- mapping[mapping$Tissue == tissue, ]
     query_path <- file.path(config$data, "Perturbation_data_Knowles", paste0(tissue, ".RDS"))
-    query_results <- file.path(config$results, "03.Knowles")
+    query_dataset <- "Knowles"
   }
   if (representation == "gene") {
     module <- connectivity_module("gene_benchmarks")
@@ -108,22 +86,21 @@ run_control_benchmarks <- function(config, dataset = c("bulk", "perturbseq"),
     })
     args <- list(match_tab = mapping, bulk_controls_zscore = queries,
       gene_metadata = read_table(file.path(config$data, "02.LINCS/03.Metadata/geneinfo_beta.txt")),
-      all_ids = read_table(file.path(config$results, "Common_genes.txt"))[[1]],
+      all_ids = read_table(file.path(config$analysis$gene_mapping, "Tables/Common_genes.txt"))[[1]],
       zscore_dir_lincs = file.path(config$data, "02.LINCS/07.Zscore"),
       p_grid = 2, mass_keep_grid = c(0.1, 0.25, 0.5), n_cores = 1)
     runner <- module$run_tau_pipeline_soft_bulk_list
   } else {
     is_pathway <- representation == "pathway"
     module <- connectivity_module(if (is_pathway) "pathway_benchmarks" else "tf_benchmarks")
-    folder <- if (is_pathway) "01.Reactome_enrichment" else "02.TF_enrichment"
-    args <- list(lincs_folder = file.path(config$results, "04.LINCS", folder),
-                  knowles_folder = file.path(query_results, folder), match_tab = mapping)
+    args <- list(lincs_folder = conventional_dir(config, representation, "LINCS"),
+                  knowles_folder = conventional_dir(config, representation, query_dataset), match_tab = mapping)
     if (is_pathway) {
       args$score_type <- "NES_logp"
       args$mass_keep_grid <- if (dataset == "bulk") c(0.25, 0.5, 0.75) else c(0.05, 0.1, 0.15, 0.25, 0.5)
       runner <- module$run_gsea_match_pipeline_cosine
     } else {
-      args$negative_columns <- read_table(file.path(config$results, "06.Control_drugs/Control_columns.txt"))[[1]]
+      args$negative_columns <- read_table(file.path(config$analysis$benchmark, "Tables/Control_columns.txt"))[[1]]
       runner <- module$run_tf_match_pipeline_soft
     }
   }
@@ -135,6 +112,6 @@ run_control_benchmarks <- function(config, dataset = c("bulk", "perturbseq"),
 #'   drug label, human gene universe, and optional rat-to-human mapping.
 #' @return Data frame with HUMAN_ENSEMBL_ID and rank_signed.
 prepare_bulk_signature <- function(...) {
-  module <- load_module("R/bulk_preparation.R", c("data.table", "dplyr", "tibble"))
+  module <- load_module("R/conventional/bulk_preparation.R", c("data.table", "dplyr", "tibble"))
   module$build_bulk_signature(...)
 }

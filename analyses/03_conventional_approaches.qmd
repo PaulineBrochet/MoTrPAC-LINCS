@@ -1,0 +1,120 @@
+---
+title: "Conventional approaches"
+params:
+  rerun: false
+  recompute_enrichment: false
+---
+
+```{r}
+#| include: false
+source("config/project.R")
+knitr::opts_chunk$set(fig.path = figure_dir(config, "conventional", "Figures"))
+collection_coverage <- function(representation) {
+  datasets <- c("PRECAWG", "PASS1AC", "PASS1B", "LINCS", "Knowles", "Bulk")
+  do.call(rbind, lapply(datasets, function(dataset) {
+    count <- function(kind) length(list.files(conventional_dir(config, representation, dataset, kind),
+      pattern = "\\.[Rr][Dd][Ss]$", recursive = FALSE))
+    data.frame(Dataset = dataset, `Enrichment files` = count("Enrichment"),
+      `Connectivity files` = count("Connectivity"), check.names = FALSE)
+  }))
+}
+```
+
+Conventional approaches compare exercise and drug responses using explicit
+features. Gene-level scores preserve individual gene changes; pathway and
+transcription-factor representations summarize coordinated functional changes.
+These views provide interpretable reference approaches alongside the encoder.
+
+Results are organized first by representation and then by dataset. PRECAWG,
+PASS1AC and PASS1B retain their separate exercise contrasts. LINCS contains the
+drug reference results; Knowles and Bulk contain external control analyses.
+Comparisons of retrieval performance are brought together in the benchmark
+section after the encoder analysis.
+
+## Gene level
+
+Direct comparisons use rank correlation and cosine similarity on shared human
+gene identifiers. Signed connectivity analyses emphasize the features that
+support a matching or opposing response. Keeping response direction and the
+gene background explicit allows the results to be interpreted in terms of the
+underlying expression changes.
+
+The exercise-response signatures remain in the prepared data collection.
+Saved control similarities and gene-connectivity evaluations are stored with
+their respective external datasets under the gene-level results.
+
+```{r}
+#| echo: false
+gene_coverage <- do.call(rbind, lapply(c("Knowles", "Bulk"), function(dataset) {
+  d <- read_table(file.path(conventional_dir(config, "gene", dataset, "Tables"), "Cosine_cor_similarity.txt"))
+  data.frame(Dataset = dataset, `Saved profile comparisons` = nrow(d),
+    `Query tissues` = length(unique(d$Tissue)), `Drug labels` = length(unique(d$Drug)), check.names = FALSE)
+}))
+knitr::kable(gene_coverage, caption = "Coverage of the saved direct gene-level comparisons. Rows are profile comparisons, not independent biological replicates.")
+```
+
+## Pathway level
+
+Reactome enrichment summarizes responses over gene sets. Connectivity can then
+compare pathway activity patterns rather than relying on agreement at every
+individual gene. This analysis asks whether coordinated biological responses
+identify useful matches despite differences in individual gene measurements.
+
+Enrichment results and exercise-to-LINCS connectivity results are kept as
+separate collections within each dataset. The table describes saved file
+coverage, rather than the number of significant pathways.
+
+```{r}
+#| echo: false
+knitr::kable(collection_coverage("pathway"), caption = "Saved pathway result collections by dataset.")
+```
+
+## Transcription-factor level
+
+TF activity analyses summarize evidence from regulated target genes. Comparing
+these regulator-level responses provides another view of the transcriptional
+programs associated with exercise and drug perturbation. The saved activity
+and control-evaluation results retain their original analysis settings.
+
+```{r}
+#| echo: false
+knitr::kable(collection_coverage("tf"), caption = "Saved TF result collections by dataset. The separate alternative Windows run is excluded from these primary-file counts.")
+```
+
+The six alternative Windows TF files remain in a distinct run folder under
+the LINCS TF results. They are preserved separately from the primary collection
+so the transfer does not replace an existing result.
+
+::: {.callout-note collapse="true"}
+## Recompute conventional analyses
+
+All result paths are resolved from `R/project.R`. The following examples reuse
+the original connectivity implementations and their settings. They run only
+when `rerun` is true and save each evaluation beside its representation and
+external dataset.
+
+```{r}
+if (isTRUE(params$rerun)) {
+  filenames <- c(gene = "Gene_match.RDS", pathway = "GSEA_match.RDS", tf = "TF_match.RDS")
+  for (representation in names(filenames)) {
+    result <- run_control_benchmarks(config, dataset = "bulk", representation = representation)
+    out <- conventional_dir(config, representation, "Bulk", "Evaluation", create = TRUE)
+    saveRDS(result, file.path(out, filenames[[representation]]))
+  }
+}
+```
+
+Full LINCS enrichment is a separate, expensive step. It also requires the
+optional enrichment packages listed in `config/install.R`. Both switches must
+be true to run it; normal report rendering reuses the saved results.
+
+```{r}
+if (isTRUE(params$rerun) && isTRUE(params$recompute_enrichment)) {
+  source("R/conventional/pathway/enrichment.R")
+  source("R/conventional/tf/enrichment.R")
+  run_lincs_pathway_enrichment(config, workers = 1L)
+  run_lincs_tf_enrichment(config, workers = 1L)
+}
+```
+
+:::

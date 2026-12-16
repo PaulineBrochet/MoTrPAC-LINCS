@@ -1,4 +1,4 @@
-#' Plot the original ASHG overview of top-ranked drug sets.
+#' Plot the overview of top-ranked drug sets.
 #' @param PRECAWG Human acute prediction table.
 #' @param PASS1AC Rat acute prediction table.
 #' @param PASS1B Rat training prediction table.
@@ -31,6 +31,8 @@ pal_orange <- colorRampPalette(c("#fee6ce", "#e6550d"))   # Endurance | Rat
 pal_red    <- colorRampPalette(c("#fee0d2", "#cb181d"))   # both "common" rows
 
 # -------------------- helpers --------------------
+#' Retain the top-ranked compound fraction within each condition.
+#' @keywords internal
 top10_by_condition <- function(df, drop_during = FALSE) {
   if (drop_during) df <- df %>% filter(!grepl("during", Column_name, ignore.case = TRUE))
   df %>%
@@ -39,6 +41,8 @@ top10_by_condition <- function(df, drop_during = FALSE) {
     slice_max(order_by = Score, prop = 0.10, with_ties = TRUE) %>%
     ungroup()
 }
+#' Collect unique top-ranked compounds for each tissue.
+#' @keywords internal
 per_tissue_sets <- function(df_top) {
   df_top %>%
     group_by(Tissue) %>%
@@ -160,7 +164,7 @@ p <- ggplot(main_df, aes(x = Tissue, y = row)) +
   geom_tile(aes(fill = fill_hex), color = "white", linewidth = 0.5, show.legend = FALSE) +
   scale_fill_identity(na.value = "white") +
   geom_text(aes(label = label, fontface = lab_face), size = 3.8, na.rm = TRUE) +
-  # 👇 enforce tissue order exactly as provided
+  # Preserve the configured tissue order.
   scale_x_discrete(limits = tissue_order, drop = FALSE) +
   scale_y_discrete(
     limits = row_order,

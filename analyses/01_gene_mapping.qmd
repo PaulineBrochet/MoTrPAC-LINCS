@@ -1,0 +1,115 @@
+---
+title: "Gene mapping and input preparation"
+params:
+  rerun: false
+---
+
+```{r}
+#| include: false
+source("config/project.R")
+knitr::opts_chunk$set(fig.path = figure_dir(config, "gene_mapping", "Figures"))
+signatures <- read_motrpac_signatures(config)
+gene_metadata <- read_table(file.path(config$data, "02.LINCS/03.Metadata/geneinfo_beta.txt"))
+common_genes <- shared_gene_universe(signatures, gene_metadata$ensembl_id)
+```
+
+Exercise studies and drug-perturbation experiments describe related biology in
+different measurement systems. The first step puts their gene identifiers and
+response signatures into a form that can be compared while retaining each
+study's tissue, sex and time-point labels.
+
+MoTrPAC supplies the exercise-response estimates; LINCS supplies the reference
+drug profiles. Rat genes are linked to human orthologs so both species can be
+represented using common human identifiers. This harmonization defines which
+features can be compared; it does not make the study designs or contrasts
+equivalent.
+
+## Exercise cohorts
+
+```{r}
+#| echo: false
+cohort_coverage <- data.frame(
+  Cohort = c("Human acute exercise", "Rat acute exercise", "Rat endurance training"),
+  Study = names(signatures),
+  Tissues = unname(lengths(signatures)))
+knitr::kable(cohort_coverage, caption = "Exercise cohorts represented in the saved signature collections.")
+```
+
+The acute cohorts describe responses around a single exercise bout, whereas
+the training cohort follows responses over multiple weeks. Keeping these
+contexts separate allows shared and context-specific compound priorities to
+be examined later in the report.
+
+## Shared gene coverage
+
+The cohort-level comparison universe contains **`r format(length(common_genes), big.mark = ",")`
+human Ensembl genes** represented in each cohort's tissue collection and in the
+LINCS gene annotations. Individual tissue comparisons may use fewer eligible
+features. The encoder also has its own saved feature set and gene order; the
+overview count should not be interpreted as the input size of every method.
+
+Response direction is retained in the signatures. Conventional approaches use
+the signed representations defined in their analysis, while encoder queries
+use their prepared response matrices and the model's saved normalization.
+These representations are kept distinct so differences between approaches
+can be interpreted in the context of their inputs.
+
+The gene-mapping results include the selected rat-to-human crosswalk for each
+rat cohort, including the saved orthology type and sequence-identity annotation.
+These tables document the mappings already used in the analysis. Cross-species
+compound overlap is examined separately in the encoder section; gene orthology
+alone does not establish conservation of the exercise response.
+
+::: {.callout-note collapse="true"}
+## Reproduce input preparation
+
+### LINCS download and parsing
+
+```{bash}
+#| eval: false
+python3 python/lincs.py download --url "$LINCS_URL" --output "$LINCS_GCTX"
+python3 python/lincs.py parse --gctx "$LINCS_GCTX" --metadata "$LINCS_PROFILE_METADATA" --output-dir "$LINCS_OUTPUT"
+```
+
+### Ortholog mapping and signatures
+
+```{r}
+if (isTRUE(params$rerun)) {
+  export_saved_orthologs(config)
+  human_symbols <- unique(gene_metadata[c("ensembl_id", "gene_symbol")])
+  names(human_symbols) <- c("HUMAN_ENSEMBL_ID", "HUMAN_SYMBOL")
+  human_symbols <- human_symbols[!duplicated(human_symbols$HUMAN_ENSEMBL_ID), ]
+  for (cohort in c("PRECAWG", "PASS1AC", "PASS1B")) {
+    orthologs <- if (cohort == "PRECAWG") NULL else
+      read_table(file.path(config$analysis$gene_mapping, "Tables", paste0(cohort, "_orthologs.tsv")))
+    d <- prepare_motrpac_cohort(config, cohort, orthologs, human_symbols)
+    dir.create(file.path(config$prepared, "01.Signatures"), recursive = TRUE, showWarnings = FALSE)
+    saveRDS(d, file.path(config$prepared, "01.Signatures", paste0(cohort, ".rds")))
+  }
+}
+```
+
+```{r}
+#| eval: false
+rat_ids <- unique(unlist(lapply(signatures$PASS1B, function(x) x$feature_id)))
+orthologs <- fetch_rat_orthologs(rat_ids, version = NULL)
+# Save a newly retrieved annotation separately; reruns above reuse the saved crosswalks.
+saveRDS(orthologs, file.path(result_dir(config, "gene_mapping", "Tables"), "new_rat_human_orthologs.rds"))
+```
+
+### Encoder input matrices
+
+```{r}
+if (isTRUE(params$rerun)) {
+  for (cohort in c("PRECAWG", "PASS1AC", "PASS1B")) {
+    orthologs <- if (cohort == "PRECAWG") NULL else
+      read_table(file.path(config$analysis$gene_mapping, "Tables", paste0(cohort, "_orthologs.tsv")))
+    d <- prepare_motrpac_cohort(config, cohort, orthologs, human_symbols, statistic = "zscore")
+    matrices <- lapply(d, function(x) signature_matrix(x, intersect(c("comparison_group", "sex"), names(x))))
+    matrix_dir <- file.path(config$encoder$inputs, "03.Signature_matrices")
+    dir.create(matrix_dir, recursive = TRUE, showWarnings = FALSE)
+    saveRDS(matrices, file.path(matrix_dir, paste0(cohort, "_zscore.rds")))
+  }
+}
+```
+:::

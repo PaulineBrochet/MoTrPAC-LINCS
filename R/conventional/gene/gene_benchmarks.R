@@ -1,4 +1,4 @@
-#' get lincs colnames.
+#' Read LINCS profile identifiers from a per-cell expression-table header.
 #' @keywords internal
 get_lincs_colnames <- function(zscore_file) {
   hdr <- data.table::fread(zscore_file, sep = "\t", header = TRUE, nrows = 0, showProgress = FALSE)
@@ -7,7 +7,7 @@ get_lincs_colnames <- function(zscore_file) {
   setdiff(cn, c("rid", "gene_id"))
 }
 
-#' parse time from colname.
+#' Extract numeric treatment hours from LINCS profile names.
 #' @keywords internal
 parse_time_from_colname <- function(x) {
   out <- sub("^.*:", "", x)
@@ -15,7 +15,7 @@ parse_time_from_colname <- function(x) {
   suppressWarnings(as.integer(out))
 }
 
-#' build query from list.
+#' Build a named gene-score query within the selected gene universe.
 #' @keywords internal
 build_query_from_list <- function(df_entry,
                                   id_universe,
@@ -45,7 +45,7 @@ build_query_from_list <- function(df_entry,
   sig[is.finite(sig)]
 }
 
-#' build lincs matrix.
+#' Read and align LINCS profiles to the selected gene universe.
 #' @keywords internal
 build_lincs_matrix <- function(zscore_file,
                                columns_to_keep,
@@ -117,7 +117,7 @@ build_lincs_matrix <- function(zscore_file,
   Z
 }
 
-#' zscore by gene.
+#' Standardize each gene across reference profiles.
 #' @keywords internal
 zscore_by_gene <- function(M) {
   M  <- as.matrix(M)
@@ -128,7 +128,7 @@ zscore_by_gene <- function(M) {
   sweep(sweep(M, 1, mu, "-"), 1, sdg, "/")
 }
 
-#' trim by mass.
+#' Select features using the configured score-mass threshold.
 #' @keywords internal
 trim_by_mass <- function(w, mass_keep = 0.90, min_genes = 25L, max_genes = Inf) {
   if (is.null(w)) return(w)
@@ -147,7 +147,7 @@ trim_by_mass <- function(w, mass_keep = 0.90, min_genes = 25L, max_genes = Inf) 
   out
 }
 
-#' count kept genes.
+#' Count genes retained by the configured score-mass threshold.
 #' @keywords internal
 count_kept_genes <- function(score_vec, p = 1, mass_keep = 0.90,
                              min_genes = 25L, max_genes = Inf) {
@@ -158,7 +158,7 @@ count_kept_genes <- function(score_vec, p = 1, mass_keep = 0.90,
   as.integer(sum(w_up_k > 0) + sum(w_down_k > 0))
 }
 
-#' es weighted.
+#' Calculate the weighted running-sum enrichment score.
 #' @keywords internal
 es_weighted <- function(ranked_genes, gene_weights, rank_tau = NULL) {
   ranked_genes <- as.character(ranked_genes)
@@ -185,7 +185,7 @@ es_weighted <- function(ranked_genes, gene_weights, rank_tau = NULL) {
   if (abs(pos) >= abs(neg)) pos else neg
 }
 
-#' wtcs one direction soft.
+#' Calculate one direction of weighted signed connectivity.
 #' @keywords internal
 wtcs_one_direction_soft <- function(score_A, score_B,
                                     p = 1,
@@ -203,7 +203,7 @@ wtcs_one_direction_soft <- function(score_A, score_B,
   (ES_up + ES_down) / 2
 }
 
-#' tau connectivity soft.
+#' Calculate signed connectivity between aligned query and reference gene scores.
 #' @keywords internal
 tau_connectivity_soft <- function(score_A, score_B,
                                   p = 1,
@@ -221,7 +221,7 @@ tau_connectivity_soft <- function(score_A, score_B,
   ))
 }
 
-#' tau against matrix soft onep.
+#' Score a query against reference profiles at one parameter setting.
 #' @keywords internal
 tau_against_matrix_soft_onep <- function(sigA, lincs_M,
                                          p = 1,
@@ -250,7 +250,7 @@ tau_against_matrix_soft_onep <- function(sigA, lincs_M,
   )
 }
 
-#' tau against matrix soft grid.
+#' Score a query against reference profiles across the parameter grid.
 #' @keywords internal
 tau_against_matrix_soft_grid <- function(sigA, lincs_M,
                                          p_grid             = c(0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5),
@@ -277,7 +277,7 @@ tau_against_matrix_soft_grid <- function(sigA, lincs_M,
   dplyr::bind_rows(out)
 }
 
-#' .ap mrr for group.
+#' Calculate average precision and reciprocal-rank summaries for a query group.
 #' @keywords internal
 .ap_mrr_for_group <- function(scores, labels) {
   n_pos <- sum(labels == 1L, na.rm = TRUE)
@@ -301,7 +301,7 @@ tau_against_matrix_soft_grid <- function(sigA, lincs_M,
   list(AP = AP, MRR = MRR, best_rank = best_rank, n_pos = n_pos, n_all = n_all)
 }
 
-#' evaluate pairs bulk.
+#' Evaluate known drug matches in bulk or perturbation control queries.
 #' @keywords internal
 evaluate_pairs_bulk <- function(pairs_df, mapping_df) {
   # Ensure p / mass_keep columns exist (if missing, create NA)
@@ -373,7 +373,7 @@ evaluate_pairs_bulk <- function(pairs_df, mapping_df) {
   list(pairs = df, per_query = per_query, metrics = out)
 }
 
-#' run tau pipeline soft bulk list.
+#' Run gene-connectivity evaluations for an external control collection.
 #' @keywords internal
 run_tau_pipeline_soft_bulk_list <- function(match_tab,
                                             bulk_controls_zscore,

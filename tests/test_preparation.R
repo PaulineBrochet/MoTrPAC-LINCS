@@ -69,7 +69,7 @@ if (dir.exists(archive)) {
   }
 }
 
-if (file.exists(file.path(config$results, "09.ML_analysis/MoTrPAC_PASS1B/Mimetic/control_scores_long__global.tsv"))) {
+if (file.exists(file.path(encoder_prediction_dir(config, "PASS1B", "mimetic"), "control_scores_long__global.tsv"))) {
   predictions <- read_drug_predictions(config)
   annotations <- read_table("config/drug_annotations.tsv")
   persistent <- persistent_training_drugs(predictions$PASS1B_mimetic)

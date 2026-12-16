@@ -1,16 +1,45 @@
 project:
   type: default
   execute-dir: project
-  output-dir: ../02.Results/10.Report/html
+  output-dir: ..
   render:
-    - analyses/*.qmd
+    - report.qmd
 
 format:
   html:
+    theme:
+      - cosmo
+      - report.scss
     toc: true
+    toc-location: left
+    toc-title: "In this report"
+    toc-depth: 2
+    toc-expand: 1
+    number-sections: true
+    number-depth: 1
+    smooth-scroll: true
     code-fold: true
+    code-summary: "Show analysis code"
+    code-copy: true
+    code-overflow: wrap
+    fig-cap-location: bottom
+    tbl-cap-location: top
     embed-resources: true
+    page-layout: article
+    grid:
+      sidebar-width: 230px
+      body-width: 920px
+      margin-width: 80px
+      gutter-width: 2rem
 
 execute:
   warning: false
   message: false
+  error: false
+  fig-align: center
+  fig-width: 9
+  fig-height: 5.5
+  fig-dpi: 160
+
+language:
+  title-block-published: "Updated"

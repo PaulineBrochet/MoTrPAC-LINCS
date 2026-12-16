@@ -40,7 +40,7 @@ if (!exists("tau_connectivity_terms_soft", mode = "function")) {
   }
 }
 
-#' load lincs tf for cellline.
+#' Load and cache saved LINCS TF activity results for one cell model.
 #' @keywords internal
 load_lincs_tf_for_cellline <- (function() {
   cache <- new.env(parent = emptyenv())
@@ -60,7 +60,7 @@ load_lincs_tf_for_cellline <- (function() {
   }
 })()
 
-#' load knowles tf for tissue.
+#' Load and cache external control TF activity results for one tissue.
 #' @keywords internal
 load_knowles_tf_for_tissue <- (function() {
   cache <- new.env(parent = emptyenv())
@@ -79,7 +79,7 @@ load_knowles_tf_for_tissue <- (function() {
   }
 })()
 
-#' .as tf vector.
+#' Convert a TF activity result into a named score vector.
 #' @keywords internal
 .as_tf_vector <- function(x,
                           score_col_candidates = c("score","activity","NES","stat","t","viper"),
@@ -132,7 +132,7 @@ load_knowles_tf_for_tissue <- (function() {
   numeric(0)
 }
 
-#' .collapse tf table.
+#' Collapse repeated TF activity rows using the configured scoring rule.
 #' @keywords internal
 .collapse_tf_table <- function(tf_obj,
                                score_col = "score",
@@ -144,7 +144,7 @@ load_knowles_tf_for_tissue <- (function() {
                 agg_fun = match.arg(agg_fun))
 }
 
-#' .lincs table to list.
+#' Split a LINCS TF activity table into per-profile results.
 #' @keywords internal
 .lincs_table_to_list <- function(tbl, condition_col = "condition") {
   if (is.data.frame(tbl) && (condition_col %in% names(tbl))) {
@@ -158,7 +158,7 @@ load_knowles_tf_for_tissue <- (function() {
   list()
 }
 
-#' build knowles tf signature.
+#' Prepare a TF activity query from an external control result.
 #' @keywords internal
 build_knowles_tf_signature <- function(knowles_tf_df,
                                        universe_tfs = NULL,
@@ -176,7 +176,7 @@ build_knowles_tf_signature <- function(knowles_tf_df,
   v
 }
 
-#' build lincs tf matrix.
+#' Align LINCS TF activity profiles into a reference matrix.
 #' @keywords internal
 build_lincs_tf_matrix <- function(LINCS_obj,                   # tibble (one per cell line) OR list
                                   columns_to_keep = NULL,      # vector of LINCS "condition" names to keep
@@ -219,7 +219,7 @@ build_lincs_tf_matrix <- function(LINCS_obj,                   # tibble (one per
   M
 }
 
-#' tau against tf matrix soft onep.
+#' Score TF activity queries against references at one parameter setting.
 #' @keywords internal
 tau_against_tf_matrix_soft_onep <- function(sigA, lincs_tf_M,
                                             p = 1, mass_keep = 0.90,
@@ -244,7 +244,7 @@ tau_against_tf_matrix_soft_onep <- function(sigA, lincs_tf_M,
   )
 }
 
-#' tau against tf matrix soft grid.
+#' Score TF activity queries across the configured parameter grid.
 #' @keywords internal
 tau_against_tf_matrix_soft_grid <- function(sigA, lincs_tf_M,
                                             p_grid         = c(0.5, 1.0, 1.25, 1.5, 2.0),
@@ -266,7 +266,7 @@ tau_against_tf_matrix_soft_grid <- function(sigA, lincs_tf_M,
   dplyr::bind_rows(out)
 }
 
-#' evaluate pairs tf.
+#' Evaluate drug retrieval from TF connectivity comparisons.
 #' @keywords internal
 evaluate_pairs_tf <- function(pairs_df, mapping_df) {
   if (!("p" %in% names(pairs_df)))         pairs_df$p <- NA_real_
@@ -347,7 +347,7 @@ evaluate_pairs_tf <- function(pairs_df, mapping_df) {
                   n_yes = total_pos, n_no = total_items - total_pos)
 }
 
-#' run tf match pipeline soft.
+#' Run TF connectivity evaluations for an external control collection.
 #' @keywords internal
 run_tf_match_pipeline_soft <- function(lincs_folder,
                                        knowles_folder,

@@ -1,19 +1,251 @@
 ---
 title: "Encoder"
+params:
+  rerun: false
+  train: false
+  predict: false
+  run: "02.Drug_32epochs"
 ---
 
 ```{r}
+#| include: false
 source("config/project.R")
+knitr::opts_chunk$set(fig.path = figure_dir(config, "encoder", "03.Diagnostics/Figures"))
+response_figures <- result_dir(config, "encoder", "04.Exercise_response/Figures")
+response_tables <- result_dir(config, "encoder", "04.Exercise_response/Tables")
+checked_paths <- validate_encoder_paths(config)
+runs <- encoder_runs(config)
 predictions <- read_drug_predictions(config)
+performance <- encoder_performance_summary(config)
+run_labels <- c("Baseline · 16 epochs", "Drug model · 32 epochs", "Drug × cell-model labels",
+                "Higher input noise", "Temperature 0.05", "Temperature 0.15")
+names(run_labels) <- runs$run
 ```
 
-## Saved predictions
+Gene-level comparisons can be sensitive to noisy or context-dependent changes.
+The encoder provides a complementary representation: it learns a compact space
+from LINCS drug profiles, with training encouraging profiles carrying the same
+label to lie closer together. Exercise signatures can then be projected into
+that space and compared with drug responses.
+
+The saved runs vary the training duration, label definition and augmentation
+settings. Drug-only labels encourage similarity across profiles of the same
+compound, while drug-by-cell-model labels preserve a more specific context.
+This comparison asks how those choices affect the structure learned from LINCS.
+
+## Saved model performance
 
 ```{r}
-coverage <- lapply(names(predictions), function(name) {
-  d <- predictions[[name]]
-  data.frame(Dataset = name, Queries = length(unique(d$Column_name)),
-             Drugs = length(unique(d$Drug)), Scores = nrow(d))
-})
-knitr::kable(do.call(rbind, coverage))
+#| echo: false
+performance_display <- performance
+performance_display$Run <- unname(run_labels[performance_display$Run])
+names(performance_display) <- c("Model", "Cell–drug pairs", "Cell models", "Compounds", "Median AUROC", "Median AUPRC")
+knitr::kable(performance_display, digits = 3, format.args = list(big.mark = ","),
+  caption = "Descriptive learnability summaries from the six saved encoder runs.")
 ```
+
+For the 32-epoch drug model, the median saved AUROC is
+**`r sprintf("%.3f", performance$Median_AUROC[performance$Run == "02.Drug_32epochs"])`**
+and the median AUPRC is
+**`r sprintf("%.3f", performance$Median_AUPRC[performance$Run == "02.Drug_32epochs"])`**.
+These values describe how well compounds separate in the learned representation
+under the saved evaluation procedure.
+
+::: {.callout-note icon=false}
+## Evaluation scope
+
+These evaluations use samples that contributed to fitting the encoder. Each
+positive query is left out of its comparison centroid, but the encoder itself
+was not refitted on an independent held-out training set. The metrics therefore
+describe within-data learnability and should be distinguished from external
+drug-retrieval performance and validation of exercise-associated candidates.
+:::
+
+```{r}
+#| label: fig-encoder-comparison
+#| echo: false
+#| fig-height: 5.6
+#| fig-cap: "Distribution of saved AUROC values across cell–drug pairs. Curves farther to the right indicate higher AUROC in this evaluation; the plot does not provide an independent test of exercise-mimetic activity."
+comparison <- lapply(seq_len(nrow(runs)), function(i) {
+  d <- read_table(file.path(runs$model_dir[i], "per_drug_learnability_latent.tsv"))
+  d$Run <- run_labels[[runs$run[i]]]
+  d
+})
+comparison <- do.call(rbind, comparison)
+comparison$Run <- factor(comparison$Run, levels = unname(run_labels))
+ggplot2::ggplot(comparison, ggplot2::aes(AUROC, colour = Run)) +
+  ggplot2::stat_ecdf(linewidth = .7) + ggplot2::coord_cartesian(xlim = c(0, 1)) +
+  ggplot2::scale_colour_manual(values = c("#244f65", "#1c7876", "#a27541", "#7c6594", "#779153", "#b25d70")) +
+  ggplot2::guides(colour = ggplot2::guide_legend(nrow = 2, byrow = TRUE)) +
+  ggplot2::labs(y = "Cumulative fraction of cell–drug pairs", colour = NULL) +
+  ggplot2::theme_bw(base_size = 12) +
+  ggplot2::theme(legend.position = "bottom", panel.grid.minor = ggplot2::element_blank())
+if (isTRUE(params$rerun)) {
+  dir.create(config$encoder$diagnostics, recursive = TRUE, showWarnings = FALSE)
+  write.table(performance, file.path(config$encoder$diagnostics, "model_performance.tsv"),
+              sep = "\t", row.names = FALSE, quote = FALSE)
+}
+```
+
+## Exercise queries
+
+Both the observed exercise signature and a sign-reversed query are scored with
+the saved model. They provide two candidate-prioritization views: compounds
+whose profiles resemble the exercise response, and compounds resembling its
+opposite. The sign reversal is applied before model normalization; opposing
+scores are not obtained by simply reversing the original compound ranking.
+
+```{r}
+#| echo: false
+cohort_labels <- c(PRECAWG = "Human acute exercise", PASS1AC = "Rat acute exercise", PASS1B = "Rat endurance training")
+coverage <- lapply(names(cohort_labels), function(cohort) {
+  d <- predictions[[paste0(cohort, "_mimetic")]]
+  data.frame(Cohort = cohort_labels[[cohort]], `Condition signatures` = length(unique(d$Column_name)),
+    `Reference compounds` = length(unique(d$Drug)), check.names = FALSE)
+})
+knitr::kable(do.call(rbind, coverage), caption = "Saved exercise-query coverage. Each condition has both response-direction analyses.")
+```
+
+A condition signature summarizes a study contrast, rather than an individual
+participant or animal. Similarity scores support relative ranking within a
+query; they are not calibrated probabilities of a compound's physiological
+effect. The following summaries examine how these rankings vary across exercise
+contexts. External retrieval and specific examples are examined in the next two sections.
+
+The exercise summaries use the global LINCS reference. Tissue–cell-model
+associations inform interpretation and are not an additional filter on these
+rankings. Top-ranked sets and percentile trajectories describe relative
+priorities within the candidate collection.
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(fig.path = figure_dir(config, "encoder", "04.Exercise_response/Figures"))
+```
+
+## Overview across cohorts
+
+The overview summarizes compounds reaching the top 10% in at least one
+condition within a tissue and cohort. Shared sets identify recurring priorities
+across the available cohorts; they do not require an identical peak time or
+constitute a formal test of conserved pharmacological effects.
+
+```{r}
+#| label: fig-compound-overview
+#| echo: false
+#| fig-width: 12
+#| fig-height: 4
+#| fig-cap: "Top-ranked compound sets across the human acute, rat acute and rat training cohorts. Shared sets are intersections among the cohorts available for each tissue; a 'Common' set can involve two cohorts when the third is unavailable. Human during-exercise visits are excluded from this overview."
+overview <- load_module("R/encoder/overview.R", c("dplyr", "tidyr", "tibble", "purrr", "ggplot2"))
+p <- overview$plot_drug_overview(predictions$PRECAWG_mimetic,
+                                predictions$PASS1AC_mimetic, predictions$PASS1B_mimetic)
+if (isTRUE(params$rerun)) ggplot2::ggsave(file.path(response_figures, "Global_results_overview.png"), p, width = 12, height = 4, dpi = 300)
+p
+```
+
+## Acute cross-species overlap
+
+The acute comparison focuses on blood, skeletal muscle and subcutaneous
+adipose at the nominal times used in the original display. The heatmap asks
+how much the selected human and rat compound sets overlap at each displayed
+time, with rat sexes examined separately and as their intersection.
+
+```{r}
+#| echo: false
+include_figures(file.path(file.path(config$encoder$response, "Figures/Saved"), "Acute_cross_species_enrichment.png"),
+  captions = "Overlap of top-10% compound sets at the displayed acute times. Color is the intersection divided by the smaller selected set, rather than Jaccard similarity. Stars mark nominal hypergeometric p < 0.05 in the original analysis; they are not FDR-adjusted. 'Both' uses the intersection of the rat female and male sets. Tissue labels retain the original display harmonization.")
+```
+
+::: {.callout-note collapse="true"}
+## Additional saved overlap diagram
+
+```{r}
+#| echo: false
+include_figures(file.path(file.path(config$encoder$response, "Figures/Saved"), "Acute_cross_species_venny.png"),
+  captions = "The original Venn-diagram view of top-ranked acute compound sets across human and rat sexes.")
+```
+
+:::
+
+## Persistence during training
+
+A compound that ranks highly at one visit may reflect a transient response.
+The persistence analysis instead requires a top-10% position at **all four
+training weeks (1, 2, 4 and 8 weeks)** within a tissue and sex. This rule
+prioritizes consistency over the magnitude of one isolated score.
+
+```{r}
+#| include: false
+persistent <- persistent_training_drugs(predictions$PASS1B_mimetic)
+annotations <- read_table("config/drug_annotations.tsv")
+persistent <- persistent[tolower(persistent$Drug) %in% tolower(annotations$Drug), ]
+if (isTRUE(params$rerun)) write.table(persistent, file.path(response_tables, "persistent_training_drugs.tsv"), sep = "\t", row.names = FALSE)
+```
+
+The current annotated subset contains
+**`r length(unique(persistent$Drug))` compounds** meeting this criterion. The
+table is restricted to the project's annotation list, rather than showing
+every persistent compound. Persistence is a selection rule applied to the
+rankings, not an additional significance test.
+
+```{r}
+#| echo: false
+knitr::kable(persistent, caption = "Annotated compound priorities that meet the four-week persistence rule.")
+```
+
+::: {.callout-note collapse="true"}
+## Inputs, model settings and rerun commands
+
+All paths come from `R/project.R`. Training reuses the existing LINCS matrix
+and profile metadata; prepared queries have one canonical location. Original
+exercise prediction tables remain separate from newly requested reruns.
+
+```{r}
+#| echo: false
+paths <- checked_paths[seq_len(8L), ]
+paths$path <- sub(paste0(config$workspace, "/"), "", paths$path, fixed = TRUE)
+knitr::kable(paths)
+knitr::kable(runs[setdiff(names(runs), "model_dir")])
+```
+
+### Train a new run
+
+Install `python/requirements.txt` and set `MOTRPAC_PYTHON` when using a dedicated
+Python environment. Both `rerun` and `train` must be true to execute training.
+Existing checkpoint directories are protected from replacement.
+
+```{r}
+new_model_dir <- file.path(config$encoder$models, "07.New_run")
+training_command <- encoder_training_command(config, run = params$run,
+                                              outdir = new_model_dir)
+cat(paste(vapply(training_command, shQuote, character(1)), collapse = " "))
+if (isTRUE(params$rerun) && isTRUE(params$train))
+  run_encoder_command(training_command)
+```
+
+### Score exercise queries
+
+The commands below follow the saved drug-model example: maximum-neighbor scores
+without winsorization. Both `rerun` and `predict` must be true to execute them.
+For a newly trained model, pass `model_dir = new_model_dir` explicitly to
+`encoder_prediction_command()`. Control queries use the same function with
+`dataset = "Knowles_zscore"` or `"Bulk_zscore"`.
+
+```{r}
+commands <- list()
+for (cohort in c("PRECAWG", "PASS1AC", "PASS1B")) {
+  for (direction in c("mimetic", "antagonistic")) {
+    name <- paste(cohort, direction, sep = "_")
+    commands[[name]] <- encoder_prediction_command(config, dataset = cohort,
+      run = params$run, direction = direction, score_mode = "nearest", winsor = 0,
+      outdir = file.path(config$encoder$predictions, "04.Reruns", params$run,
+                         cohort, direction))
+  }
+}
+cat(paste(vapply(commands, function(command)
+  paste(vapply(command, shQuote, character(1)), collapse = " "), character(1)),
+  collapse = "\n\n"))
+if (isTRUE(params$rerun) && isTRUE(params$predict))
+  invisible(lapply(commands, run_encoder_command))
+```
+
+:::

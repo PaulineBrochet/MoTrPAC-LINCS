@@ -1,4 +1,4 @@
-#' .standardize gsea df.
+#' Normalize pathway identifier, enrichment-score and significance column names.
 #' @keywords internal
 .standardize_gsea_df <- function(df) {
   stopifnot(is.data.frame(df))
@@ -46,7 +46,7 @@
   out
 }
 
-#' .build term vector.
+#' Convert an enrichment table to a named pathway-score vector.
 #' @keywords internal
 .build_term_vector <- function(gsea_df,
                                universe        = NULL,
@@ -79,7 +79,7 @@
   vec[is.finite(vec)]
 }
 
-#' trim by mass.
+#' Select features using the configured score-mass threshold.
 #' @keywords internal
 trim_by_mass <- function(w, mass_keep = 0.90, min_items = 10L, max_items = Inf) {
   if (is.null(w)) return(w)
@@ -99,7 +99,7 @@ trim_by_mass <- function(w, mass_keep = 0.90, min_items = 10L, max_items = Inf) 
   out
 }
 
-#' count kept items.
+#' Count terms retained by the configured score-mass threshold.
 #' @keywords internal
 count_kept_items <- function(score_vec, p = 1, mass_keep = 0.90,
                              min_items = 10L, max_items = Inf) {
@@ -110,7 +110,7 @@ count_kept_items <- function(score_vec, p = 1, mass_keep = 0.90,
   as.integer(sum(w_up_k > 0) + sum(w_down_k > 0))
 }
 
-#' es weighted.
+#' Calculate the weighted running-sum enrichment score.
 #' @keywords internal
 es_weighted <- function(ranked_ids, id_weights, rank_tau = NULL) {
   ranked_ids <- as.character(ranked_ids)
@@ -137,7 +137,7 @@ es_weighted <- function(ranked_ids, id_weights, rank_tau = NULL) {
   if (abs(pos) >= abs(neg)) pos else neg
 }
 
-#' wtcs one direction both.
+#' Calculate directional weighted connectivity while retaining signed responses.
 #' @keywords internal
 wtcs_one_direction_both <- function(score_A, score_B,
                                     p = 1,
@@ -169,7 +169,7 @@ wtcs_one_direction_both <- function(score_A, score_B,
   c(same = wtcs_same, opposite = wtcs_opp)
 }
 
-#' tau connectivity terms both.
+#' Calculate signed enrichment connectivity between pathway-score vectors.
 #' @keywords internal
 tau_connectivity_terms_both <- function(score_A, score_B,
                                         p = 1,
@@ -196,7 +196,7 @@ tau_connectivity_terms_both <- function(score_A, score_B,
   c(tau_same = tau_same, tau_opposite = tau_opposite)
 }
 
-#' tau against term matrix soft onep.
+#' Score pathway queries against references at one parameter setting.
 #' @keywords internal
 tau_against_term_matrix_soft_onep <- function(sigA, lincs_term_M,
                                               p = 1,
@@ -230,7 +230,7 @@ tau_against_term_matrix_soft_onep <- function(sigA, lincs_term_M,
   )
 }
 
-#' tau against term matrix soft grid.
+#' Score pathway queries across the signed-connectivity parameter grid.
 #' @keywords internal
 tau_against_term_matrix_soft_grid <- function(sigA, lincs_term_M,
                                               p_grid           = c(0.5, 1.0, 1.25, 1.5, 2.0),
@@ -254,7 +254,7 @@ tau_against_term_matrix_soft_grid <- function(sigA, lincs_term_M,
   dplyr::bind_rows(out)
 }
 
-#' build lincs term matrix.
+#' Align per-profile LINCS pathway responses into a reference matrix.
 #' @keywords internal
 build_lincs_term_matrix <- function(LINCS_list,
                                     columns_to_keep = names(LINCS_list),
@@ -293,7 +293,7 @@ build_lincs_term_matrix <- function(LINCS_list,
   M
 }
 
-#' build motrpac term signatures.
+#' Prepare pathway-score queries for the available exercise contrasts.
 #' @keywords internal
 build_motrpac_term_signatures <- function(motrpac_tissue_obj,
                                           universe_terms = NULL,
@@ -345,7 +345,7 @@ build_motrpac_term_signatures <- function(motrpac_tissue_obj,
   out
 }
 
-#' load lincs gsea for cellline.
+#' Load and cache saved LINCS enrichment results for one cell model.
 #' @keywords internal
 load_lincs_gsea_for_cellline <- (function() {
   cache <- new.env(parent = emptyenv())
@@ -367,7 +367,7 @@ load_lincs_gsea_for_cellline <- (function() {
   }
 })()
 
-#' load motrpac gsea for tissue.
+#' Load and cache saved exercise enrichment results for one tissue.
 #' @keywords internal
 load_motrpac_gsea_for_tissue <- (function() {
   cache <- new.env(parent = emptyenv())
@@ -385,7 +385,7 @@ load_motrpac_gsea_for_tissue <- (function() {
   }
 })()
 
-#' run gsea tau pipeline soft motrpac.
+#' Run signed pathway connectivity between exercise and LINCS responses.
 #' @keywords internal
 run_gsea_tau_pipeline_soft_motrpac <- function(mapping_df,
                                                motrpac_folder,

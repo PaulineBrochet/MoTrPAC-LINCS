@@ -97,18 +97,45 @@ map_human_genes <- function(data, mapping = NULL, id_col = "feature_id") {
   data
 }
 
-#' Read the existing prepared MoTrPAC signatures.
+#' Locate saved MoTrPAC signatures, preferring cleaned preparation outputs.
+#' @param config Project configuration.
+#' @param zscore Read encoder-input scores instead of signed ranking scores.
+#' @return Named input paths; no preparation is performed.
+motrpac_signature_paths <- function(config, zscore = FALSE) {
+  cohorts <- c(PRECAWG = "Human", PASS1AC = "PASS1AC", PASS1B = "PASS1B")
+  filename <- if (zscore) "Zscore_DA_files.RDS" else "DA_files.RDS"
+  setNames(vapply(names(cohorts), function(cohort) {
+    cached <- file.path(config$prepared, "01.Signatures", paste0(cohort, ".rds"))
+    if (!zscore && file.exists(cached)) return(cached)
+    file.path(config$data, "01.MoTrPAC", cohorts[[cohort]], filename)
+  }, character(1)), names(cohorts))
+}
+
+#' Read saved MoTrPAC signatures without rebuilding missing inputs.
 #' @param config Project configuration.
 #' @param zscore Read encoder-input scores instead of signed ranking scores.
 #' @return Named list of PRECAWG, PASS1AC, and PASS1B tissue lists.
 read_motrpac_signatures <- function(config, zscore = FALSE) {
-  cohorts <- c(PRECAWG = "Human", PASS1AC = "PASS1AC", PASS1B = "PASS1B")
-  filename <- if (zscore) "Zscore_DA_files.RDS" else "DA_files.RDS"
-  lapply(cohorts, function(cohort) {
-    path <- file.path(config$data, "01.MoTrPAC", cohort, filename)
+  lapply(motrpac_signature_paths(config, zscore), function(path) {
     if (!file.exists(path)) stop("Missing prepared signatures: ", path)
     readRDS(path)
   })
+}
+
+#' Export the selected crosswalks already used in the saved rat signatures.
+#' @param config Project configuration.
+#' @return Invisibly returns paths to two cohort-specific crosswalk tables.
+export_saved_orthologs <- function(config) {
+  signatures <- read_motrpac_signatures(config)
+  columns <- c("feature_id", "HUMAN_ENSEMBL_ID", "HUMAN_SYMBOL", "ORTHOLOGY_TYPE", "ORTHO_PERC_ID")
+  paths <- vapply(c("PASS1AC", "PASS1B"), function(cohort) {
+    mapping <- unique(do.call(rbind, lapply(signatures[[cohort]], function(d) d[columns])))
+    if (anyDuplicated(mapping$feature_id)) stop("Conflicting saved ortholog annotations in ", cohort)
+    path <- file.path(result_dir(config, "gene_mapping", "Tables"), paste0(cohort, "_orthologs.tsv"))
+    write.table(mapping, path, sep = "\t", row.names = FALSE, quote = FALSE)
+    path
+  }, character(1))
+  invisible(paths)
 }
 
 #' Define the gene intersection using each cohort's own tissue tables.

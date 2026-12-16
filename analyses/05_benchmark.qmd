@@ -1,0 +1,124 @@
+---
+title: "Benchmark"
+params:
+  rerun: false
+---
+
+```{r}
+#| include: false
+source("config/project.R")
+knitr::opts_chunk$set(fig.path = figure_dir(config, "benchmark", "Figures"))
+benchmarks <- read_benchmarks(config)
+metrics <- benchmark_metrics(benchmarks)
+cell_similarity <- read_table(file.path(conventional_dir(config, "gene", "Knowles", "Tables"), "Cosine_cor_similarity.txt"))
+bulk_similarity <- read_table(file.path(conventional_dir(config, "gene", "Bulk", "Tables"), "Cosine_cor_similarity.txt"))
+```
+
+This analysis brings the approaches together using external perturbation and
+bulk-expression controls. It asks whether a known drug response retrieves the
+corresponding LINCS compound, and how retrieval changes with the representation
+and experimental context. Conventional method results remain with their
+respective gene, pathway or TF analyses; this section collects the comparisons.
+
+The saved encoder control predictions are also retained for these evaluations.
+External retrieval is distinct from the within-data encoder learnability
+summaries shown in the preceding section. Candidate backgrounds and parameter
+settings must be considered when comparing the saved figures.
+
+## Control coverage
+
+```{r}
+#| echo: false
+control_coverage <- do.call(rbind, lapply(c("Cell-model controls", "Bulk-tissue controls"), function(label) {
+  d <- if (label == "Cell-model controls") cell_similarity else bulk_similarity
+  data.frame(Context = label, `Saved profile comparisons` = nrow(d),
+    `Query tissues` = length(unique(d$Tissue)), `Drug labels` = length(unique(d$Drug)), check.names = FALSE)
+}))
+knitr::kable(control_coverage)
+```
+
+Each profile comparison is a saved query–reference score; the rows are not
+independent biological replicates. The controls provide a check on drug
+retrieval before the methods are used to generate exercise-related hypotheses.
+
+## Retrieval performance
+
+**AUROC and AUPRC** describe separation of known matching and nonmatching
+references. **Mean average precision and rank summaries** describe where
+matching compounds appear in the ordered candidate list. Their values depend
+on the candidate background, number of positives, cell context and analysis
+settings.
+
+The following table summarizes the ranges in the saved evaluations. Each row
+corresponds to one result collection and retains its original parameter
+configurations; these ranges do not select a single best method across
+different control sets.
+
+```{r}
+#| echo: false
+metric_range <- function(x) {
+  x <- x[is.finite(x)]
+  if (!length(x)) return("—")
+  paste(formatC(range(x), digits = 3, format = "f"), collapse = "–")
+}
+benchmark_overview <- do.call(rbind, lapply(split(metrics, metrics$File), function(d) {
+  name <- sub("\\.[Rr][Dd][Ss]$", "", basename(d$File[1]))
+  data.frame(Context = if (grepl("/Knowles/", d$File[1], fixed = TRUE)) "Cell models" else "Bulk tissue",
+    Analysis = gsub("_", " ", name), Settings = nrow(d),
+    `AUROC range` = metric_range(d$AUROC), `AUPRC range` = metric_range(d$AUPRC), check.names = FALSE)
+}))
+rownames(benchmark_overview) <- NULL
+knitr::kable(benchmark_overview)
+```
+
+::: {.callout-note collapse="true"}
+## Inspect individual saved evaluations
+
+The complete table contains `r nrow(metrics)` configuration-level evaluations.
+
+::: {.table-scroll}
+
+```{r}
+#| echo: false
+columns <- intersect(c("File", "cell_line", "p", "mass_keep", "AUROC", "AUPRC", "MAP", "MedianBestRank", "n_queries"), names(metrics))
+knitr::kable(metrics[columns], digits = 3)
+```
+
+:::
+:::
+
+## External-control comparisons
+
+The saved figures summarize how the approaches behave in the external
+perturbation and bulk-expression datasets. Consistent retrieval across
+contexts provides a more useful starting point for exercise queries than an
+isolated high score in one configuration.
+
+::: {.panel-tabset}
+
+### Known perturbations
+
+```{r}
+#| echo: false
+include_figures(file.path(file.path(config$analysis$benchmark, "Figures"), "Knowles_drug_performances.png"),
+  captions = "Saved retrieval comparison using the external Knowles perturbation queries.")
+```
+
+### Bulk controls
+
+```{r}
+#| echo: false
+include_figures(file.path(file.path(config$analysis$benchmark, "Figures"), "Bulk_drug_performances.png"),
+  captions = "Saved performance comparison for the bulk-tissue control queries.")
+```
+
+### Cell-model context
+
+```{r}
+#| echo: false
+include_figures(file.path(file.path(config$analysis$benchmark, "Figures"), "Bulk_drug_performances_cells.png"),
+  captions = "The corresponding bulk-control comparison across LINCS cell-model contexts.")
+```
+
+:::
+

@@ -12,7 +12,7 @@
 build_bulk_signature <- function(expr_file,
                                  metadata_df,
                                  drug_label,                 # e.g., "atorvastatin" (must match Group values)
-                                 id_universe,                # character vector of HUMAN ensembl ids you allow
+                                 id_universe,                # Human Ensembl gene universe.
                                  rat2human_map = NULL,       # data.frame(ensembl_gene_id, HUMAN_ENSEMBL_ID) OR NULL to infer with biomaRt
                                  landmarks = NULL,
                                  zscore_genes = TRUE,

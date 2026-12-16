@@ -2,6 +2,12 @@
 #' @param config Project configuration.
 #' @return Male, female, and curated final association tables.
 read_tissue_associations <- function(config) {
+  cached <- file.path(config$analysis$tissue_cell_mapping, "Tables/associations.rds")
+  if (file.exists(cached)) {
+    result <- readRDS(cached)
+    stopifnot(all(c("male", "female", "final") %in% names(result)))
+    return(result)
+  }
   root <- file.path(config$data, "02.LINCS", "03.Metadata")
   list(male = read_table(file.path(root, "All_LINCS_MoTrPAC_associations_male.txt")),
        female = read_table(file.path(root, "All_LINCS_MoTrPAC_associations_female.txt")),

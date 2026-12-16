@@ -1,4 +1,4 @@
-#' .standardize gsea df.
+#' Normalize pathway identifier, enrichment-score and significance column names.
 #' @keywords internal
 .standardize_gsea_df <- function(df) {
   stopifnot(is.data.frame(df))
@@ -28,7 +28,7 @@
   out
 }
 
-#' .build term vector.
+#' Convert an enrichment table to a named pathway-score vector.
 #' @keywords internal
 .build_term_vector <- function(gsea_df,
                                universe        = NULL,
@@ -61,7 +61,7 @@
   vec[is.finite(vec)]
 }
 
-#' trim by abs mass.
+#' Retain terms carrying the requested fraction of absolute score mass.
 #' @keywords internal
 trim_by_abs_mass <- function(v, mass_keep = 0.90, min_items = 10L, max_items = Inf) {
   if (is.null(v)) return(v)
@@ -80,14 +80,14 @@ trim_by_abs_mass <- function(v, mass_keep = 0.90, min_items = 10L, max_items = I
   out
 }
 
-#' count kept abs.
+#' Count terms retained by an absolute score-mass threshold.
 #' @keywords internal
 count_kept_abs <- function(v, mass_keep = 0.90, min_items = 10L, max_items = Inf) {
   vv <- trim_by_abs_mass(v, mass_keep, min_items, max_items)
   sum(vv != 0, na.rm = TRUE)
 }
 
-#' compute idf weights.
+#' Compute inverse-frequency weights for terms in the reference collection.
 #' @keywords internal
 compute_idf_weights <- function(M, thr = 0) {
   N  <- ncol(M)
@@ -97,7 +97,7 @@ compute_idf_weights <- function(M, thr = 0) {
   w
 }
 
-#' cosine terms.
+#' Calculate cosine similarity between aligned term-score vectors.
 #' @keywords internal
 cosine_terms <- function(a, b, w = NULL) {
   common <- intersect(names(a), names(b))
@@ -113,7 +113,7 @@ cosine_terms <- function(a, b, w = NULL) {
   num / den
 }
 
-#' tau connectivity terms cosine.
+#' Compare signed pathway responses using cosine similarity.
 #' @keywords internal
 tau_connectivity_terms_cosine <- function(score_A, score_B,
                                           mass_keep = 0.90,
@@ -125,7 +125,7 @@ tau_connectivity_terms_cosine <- function(score_A, score_B,
   cosine_terms(a, b, w = weights)   # +1 mimic, −1 reverse
 }
 
-#' tau against term matrix cosine.
+#' Score a query against the pathway reference matrix.
 #' @keywords internal
 tau_against_term_matrix_cosine <- function(sigA, lincs_term_M,
                                            mass_keep = 0.90,
@@ -158,7 +158,7 @@ tau_against_term_matrix_cosine <- function(sigA, lincs_term_M,
   )
 }
 
-#' tau against term matrix cosine grid.
+#' Score pathway queries across the configured parameter grid.
 #' @keywords internal
 tau_against_term_matrix_cosine_grid <- function(sigA, lincs_term_M,
                                                 mass_keep_grid = c(0.25, 0.50, 0.75, 0.90),
@@ -174,7 +174,7 @@ tau_against_term_matrix_cosine_grid <- function(sigA, lincs_term_M,
   dplyr::bind_rows(out)
 }
 
-#' build lincs term matrix.
+#' Align per-profile LINCS pathway responses into a reference matrix.
 #' @keywords internal
 build_lincs_term_matrix <- function(LINCS_list,
                                     columns_to_keep,
@@ -214,7 +214,7 @@ build_lincs_term_matrix <- function(LINCS_list,
   M
 }
 
-#' build knowles term signature.
+#' Prepare an external control pathway-score query.
 #' @keywords internal
 build_knowles_term_signature <- function(knowles_gsea_df,
                                          universe_terms = NULL,
@@ -227,7 +227,7 @@ build_knowles_term_signature <- function(knowles_gsea_df,
                      zscore_terms = FALSE)   # <- keep raw
 }
 
-#' evaluate pairs gsea.
+#' Evaluate drug retrieval from pathway-connectivity comparisons.
 #' @keywords internal
 evaluate_pairs_gsea <- function(pairs_df, mapping_df) {
   if (!("p" %in% names(pairs_df)))         pairs_df$p <- NA_real_
@@ -320,7 +320,7 @@ evaluate_pairs_gsea <- function(pairs_df, mapping_df) {
   list(pairs = df, per_query = per_query, metrics = out)
 }
 
-#' load lincs gsea for cellline.
+#' Load and cache saved LINCS enrichment results for one cell model.
 #' @keywords internal
 load_lincs_gsea_for_cellline <- (function() {
   cache <- new.env(parent = emptyenv())
@@ -343,7 +343,7 @@ load_lincs_gsea_for_cellline <- (function() {
   }
 })()
 
-#' load knowles gsea for tissue.
+#' Load and cache external control enrichment results for one tissue.
 #' @keywords internal
 load_knowles_gsea_for_tissue <- (function() {
   cache <- new.env(parent = emptyenv())
@@ -366,7 +366,7 @@ load_knowles_gsea_for_tissue <- (function() {
   }
 })()
 
-#' run gsea match pipeline cosine.
+#' Run external-control pathway retrieval using cosine connectivity.
 #' @keywords internal
 run_gsea_match_pipeline_cosine <- function(lincs_folder,
                                            knowles_folder,
